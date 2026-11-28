@@ -69,6 +69,11 @@ on:
         type: choice
         options: [both, 'on', 'off', 'mcp', 'codex', 'codex-gil']
         default: both
+      cpu_codex_model:
+        description: 'Three-CPU preset, codex arms: the model Codex runs (OpenAI model id)'
+        required: false
+        default: 'gpt-5.6-luna'
+        type: string
       cpu_trials:
         description: 'Three-CPU preset: independent trials per task and arm'
         type: choice
@@ -604,6 +609,7 @@ jobs:
           TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/debug/gil
           PYTHONUNBUFFERED: '1'
           TB_BUDGET_USD: ${{ inputs.cpu_budget_usd }}
+          TB_CODEX_MODEL: ${{ inputs.cpu_codex_model }}
         run: |
           export PATH="$RUNNER_TEMP/harbor/bin:$PATH"
           tools/benchmark/harbor/tb41/coding_run.sh

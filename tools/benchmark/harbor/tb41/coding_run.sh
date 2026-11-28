@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The model id reaches a command line: letters, digits, dot, dash and underscore only.
+if [[ -n ${TB_CODEX_MODEL:-} && ! $TB_CODEX_MODEL =~ ^[A-Za-z0-9._-]+$ ]]; then echo "TB_CODEX_MODEL is not a model id" >&2; exit 2; fi
 case "$TB_TASK" in
   react-lead-form|ks-solver-cpp|vf2-speedup-networkx) ;;
   *) exit 2 ;;
