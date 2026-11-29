@@ -8,7 +8,7 @@ GIL의 관리 단위는 선택된 프로젝트다. 새 세션에서 “기존 �
 ## 프로젝트에 남는 안내
 
 - 새 CLI/MCP `start`는 프로젝트 잠금 아래 Codex `AGENTS.md`와 Claude `CLAUDE.md`의 끝에
-  `GIL PROJECT RESUME v1` 블록을 추가한 뒤 최초 Snapshot을 만든다. 기존 `AGENTS.override.md`가
+  `GIL PROJECT RESUME v2` 블록을 추가한 뒤 최초 Snapshot을 만든다. 이미 온전한 v1 블록이 있으면 그대로 두고 준비된 것으로 본다(이미 있는 bytes는 다시 쓰지 않는다). v2는 `gil_context`를 파일을 바꿀 때마다가 아니라 세션을 시작할 때 한 번 부르게 한다. 기존 `AGENTS.override.md`가
   있으면 Codex가 우선하는 그 파일을 사용한다. 기존 앞부분 bytes·개행·권한은 다시 쓰지 않는다.
 - 라이브러리의 저층 생성 API는 자동 안내를 추가하지 않는다. 제품 CLI/MCP 진입점의 동작이다.
 - 기존 프로젝트의 `context`·`status`는 안내를 설치하지 않는다. 다음 정상 `gil_open Verify`가

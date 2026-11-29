@@ -668,3 +668,45 @@ fn a_refused_verify_or_analysis_shows_the_fields_the_exploration_contract_asks_f
     let bare = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":{"verdict":"failure","lesson":"나머지는 보지 못했다","next_direction.action":"close_cycle","next_direction.reason":"판정을 마쳤다"}}})), "a failure without what it changed");
     assert!(everything(&bare).contains("changed"), "{bare}");
 }
+
+/// A success that saw less than the item's own observation does not solve the item: the item stays
+/// unsolved, a later Interview asks what is untried, and the Chain is not proposed closed as a success.
+#[cfg(all(feature = "tracking-policy", unix))]
+#[test]
+fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
+    let mut r = rig("unattended-weaker", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
+    ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    interview(&mut r, &["R1"]);
+    let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+    let n = r.open_experiment("R1");
+    ok(r.model("gil_open", json!({"kind":"define","contract":CONTRACT})), "define");
+    ok(r.model("gil_close", json!({"report":{"problem":"입력 파일이 있는가?","success_condition":"data/in.txt 를 읽을 수 있다"}})), "close define");
+    ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "hypothesis");
+    ok(r.model("gil_close", json!({"report":{"hypothesis":"읽으면 된다","change":"none","rationale":"파일이 있다","guardrail":"다른 파일은 두지 않는다"}})), "close hypothesis");
+    ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
+    r.write("evidence/C.md", "있다\n");
+    ok(r.model("gil_close", json!({"report":{"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":"evidence/C.md"}})), "close verify");
+    let analysis = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    assert!(everything(&analysis).contains("against_item"), "the Analysis receipt names against_item: {analysis}");
+    ok(raw(&mut r, json!({"hypothesis_fit":"yes","problem_solved":"true","success_condition_met":"true","unverified":"none",
+        "against_item":"weaker: only that the file exists, not the item's saved result","guardrail_triggered":"no","interpretation":"파일은 있다"})), "a narrower success");
+    let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
+    ok(r.model("gil_close", json!({"report":outcome_report(false)})), "close outcome");
+    ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, None)})), "close experiment");
+
+    // R1 is not solved by that success: the later Interview lists it and asks what is untried.
+    ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview");
+    let question = step_ref(&ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question"), "question");
+    ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
+    let opened = ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
+    let interpretation = step_ref(&opened, "interpretation");
+    assert!(everything(&opened).contains("R1") && everything(&opened).contains("untried"), "R1 is listed as unsolved: {opened}");
+    ok(raw(&mut r, json!({"interpretation":"닫자고 해 본다","unresolved":"없음","untried":"none","why_nothing_more":"시험한다",
+        "whole_check":format!("cycle:C{n} ran cat data/in.txt on the final files")})), "an Interpretation that may close");
+    ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    let basis = vec![question, interpretation];
+    let refused_close = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "success")])})), "a success close over a weaker success"));
+    assert!(refused_close.contains("R1") && refused_close.contains("against_item"), "{refused_close}");
+}
