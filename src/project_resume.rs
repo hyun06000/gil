@@ -2,6 +2,11 @@
 //! after a Verify has been durably opened, under the Project lock. Readers never install.
 use std::{fs::{self, File}, io::{self, Read, Seek, SeekFrom, Write}, path::Path};
 const BLOCK: &str = include_str!("project_resume.md");
+/// The block as v1 wrote it. Bytes already in a file are never rewritten, so an intact v1 block
+/// stays as it is and counts as ready; new projects get the current block. v2 asks for `gil_context`
+/// once at a session's start instead of before every file change: a trial called it 22 times
+/// (2026-11-30).
+const BLOCK_V1: &str = include_str!("project_resume_v1.md");
 const MARKER: &str = "GIL PROJECT RESUME";
 const LIMIT: u64 = 24 * 1024; // leave room under the default Host instruction budget
 
@@ -27,7 +32,7 @@ fn inspect(file: &mut File, name: &str) -> io::Result<bool> {
         return Err(io::Error::other("empty override must not hide existing AGENTS.md"));
     }
     if text.contains(MARKER) {
-        if text.matches(MARKER).count() == 2 && text.contains(BLOCK) { return Ok(true); }
+        if text.matches(MARKER).count() == 2 && (text.contains(BLOCK) || text.contains(BLOCK_V1)) { return Ok(true); }
         return Err(io::Error::other("existing or interrupted GIL block requires review; preserved"));
     }
     if bytes.len() + BLOCK.len() + 2 > LIMIT as usize { return Err(io::Error::other("instruction budget requires review")); }
@@ -162,6 +167,15 @@ mod tests {
             assert!(ensure(&t.0).contains("review_required"));
             assert_eq!(fs::read(t.0.join("CLAUDE.md")).unwrap(), bad);
         }
+    }
+    #[test]
+    fn an_intact_v1_block_is_ready_and_left_as_it_is() {
+        let t = Temp::new();
+        let v1 = format!("custom rules\n\n{BLOCK_V1}");
+        for name in ["AGENTS.md", "CLAUDE.md"] { fs::write(t.0.join(name), &v1).unwrap(); }
+        assert!(ensure(&t.0).contains("ready") && !ensure(&t.0).contains("added"), "{}", ensure(&t.0));
+        for name in ["AGENTS.md", "CLAUDE.md"] { assert_eq!(fs::read_to_string(t.0.join(name)).unwrap(), v1); }
+        assert!(BLOCK.contains("v2") && BLOCK.contains("once") && !BLOCK_V1.contains("v2"));
     }
     #[test]
     fn empty_override_does_not_hide_existing_guidance() {

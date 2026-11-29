@@ -308,7 +308,7 @@ fn legacy_project_resumes_without_rewriting_guides_or_old_snapshot() {
     }
     let before=objects(&root.join(".gil/artifacts"));
     let verify=r.walk_to_verify("charts");
-    assert!(std::fs::read_to_string(root.join("AGENTS.md")).unwrap().contains("GIL PROJECT RESUME v1"));
+    assert!(std::fs::read_to_string(root.join("AGENTS.md")).unwrap().contains("GIL PROJECT RESUME v2"));
     assert!(std::fs::read(root.join("CLAUDE.md")).unwrap().starts_with(b"Keep old rules\r\n"));
     r.finish_experiment(n,"charts",&verify,&document);
     for (path,bytes) in before {assert_eq!(std::fs::read(path).unwrap(),bytes);}

@@ -1917,7 +1917,7 @@ fn onedrive_working_folder_stays_put_and_workspace_prep_still_needs_approval() {
     let mut expected = before;
     for name in ["AGENTS.md", "CLAUDE.md"] {
         expected.push(name.into());
-        assert!(std::fs::read_to_string(selected.join(name)).unwrap().contains("GIL PROJECT RESUME v1"));
+        assert!(std::fs::read_to_string(selected.join(name)).unwrap().contains("GIL PROJECT RESUME v2"));
     }
     after.sort(); expected.sort(); assert_eq!(after, expected);
     assert!(matches!(open_product(&selected).world_state().unwrap(), gil::WorldState::Clean {..}));
@@ -2072,7 +2072,7 @@ fn registry_declared_sync_root_stays_selected_without_inline_records() {
     let mut expected = before;
     for name in ["AGENTS.md", "CLAUDE.md"] {
         expected.push(name.into());
-        assert!(std::fs::read_to_string(selected.join(name)).unwrap().contains("GIL PROJECT RESUME v1"));
+        assert!(std::fs::read_to_string(selected.join(name)).unwrap().contains("GIL PROJECT RESUME v2"));
     }
     after.sort(); expected.sort(); assert_eq!(after, expected);
     assert!(matches!(open_product(&selected).world_state().unwrap(), gil::WorldState::Clean {..}));
