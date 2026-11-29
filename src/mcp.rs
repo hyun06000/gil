@@ -264,7 +264,8 @@ impl GilServer {
             };
             #[cfg(not(feature = "approved-plan"))]
             let copying = true;
-            unattended::concise(&name, &mut result, copying, input.get("project_root").and_then(Value::as_str));
+            // In the project's language, as every other text of the answer.
+            locale::with(locale, || unattended::concise(&name, &mut result, copying, input.get("project_root").and_then(Value::as_str)));
             #[cfg(feature = "approved-plan")]
             if succeeded && matches!(name.as_str(), "gil_close" | "gil_revisit") {
                 if let Some(root) = input.get("project_root").and_then(Value::as_str).map(str::to_owned) {

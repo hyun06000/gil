@@ -1553,6 +1553,17 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     {
         out.push_str(text("cmd.opened_close_needs"));
         out.push_str(&contract.constraints("  "));
+        // What the exploration contract asks beyond the grammar is listed here too: left out, every
+        // trial was refused for the same fields on its first Experiment and again after each
+        // context compaction (2026-11-30).
+        let mut extra = serde_json::json!({});
+        exploration_fields(&mut extra, opened.kind.as_str(), Some(session.project()));
+        let listed = contract.field_names();
+        if let Some(extra) = extra.as_object() {
+            for (field, hint) in extra.iter().filter(|(field, _)| !listed.contains(&field.as_str())) {
+                out.push_str(&format!("  {field}: {}\n", hint.as_str().unwrap_or_default().replace('\n', " ")));
+            }
+        }
     }
     // **`실행` 블록을 두지 않는다.** 여기서 `gil close` 를 강조하면 실제 작업 전에 Node 부터
     // 닫는 오류가 난다(Agent UX Model §4.2) — 다음 수는 CLI 가 아니라 실제 세계에 있다.
