@@ -133,6 +133,39 @@ pub(super) fn pending(root: &Path) -> Vec<Value> {
 const REPEATED: [&str; 6] = ["guide.file_boundary.rules", "guide.file_boundary.applicability", "cmd.opened_boundary",
     "cmd.opened_no_artifacts", "cmd.opened_verify_evidence", "cmd.opened_verify_do"];
 
+/// What a receipt says the same way every time and that names no next call: the rules of a step
+/// kind, of a Report, of the closing. An unattended session hears each once per project; the
+/// receipts that follow keep only what is new and the next call. In measured trials these texts
+/// came back about 200 times each, some 220k characters a trial (2026-11-30).
+const SAID_ONCE: [&str; 20] = ["guide.define_exploration", "cmd.opened_define_note", "guide.report_brief", "guide.report_fields",
+    "guide.closing_results_first", "cmd.opened_experiment_scope", "cmd.opened_analysis_boolean", "cmd.skeleton_cycle",
+    "cmd.opened_outcome_note", "guide.verify_change", "guide.outcome_changed", "guide.hypothesis_change", "guide.interview_atomic",
+    "guide.interview_deepen", "cmd.opened_interview_note", "cmd.opened_synthesis_note", "cmd.opened_question_note",
+    "cmd.opened_interpretation_note", "cmd.closed_interview_note", "cycle.basis_refs_rules"];
+
+/// Which [`SAID_ONCE`] texts each project has already been told in this server.
+static TOLD: std::sync::Mutex<std::collections::BTreeMap<String, std::collections::BTreeSet<&'static str>>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Leaves out of `blocks` each [`SAID_ONCE`] text this project was told before, and notes the rest as told.
+fn said_once(root: &str, blocks: &mut [String]) {
+    let Ok(mut told) = TOLD.lock() else { return };
+    let told = told.entry(root.to_owned()).or_default();
+    let mut now = Vec::new();
+    for key in SAID_ONCE {
+        for locale in crate::locale::Locale::ALL {
+            let text = crate::locale::text_in(locale, key).trim();
+            if text.is_empty() || !blocks.iter().any(|block| block.contains(text)) { continue; }
+            if told.contains(key) {
+                for block in blocks.iter_mut() { *block = block.replace(text, ""); }
+            } else {
+                now.push(key);
+            }
+        }
+    }
+    told.extend(now);
+}
+
 fn without_repeats(said: &str) -> String {
     let mut out = said.to_owned();
     for locale in crate::locale::Locale::ALL {
@@ -158,7 +191,7 @@ fn without_repeats(said: &str) -> String {
 ///   while a Synthesis that copies the items is open (`copying_items`). `pending` lists
 ///   ids, `requirements` keeps each item's id, place in the tree and linked Experiments, and
 ///   `executed_cycles` (the same links again) is left out.
-pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bool) {
+pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bool, root: Option<&str>) {
     let before = result.structured_content.as_ref().map(Value::to_string);
     if let Some(fields) = result.structured_content.as_mut().and_then(Value::as_object_mut) {
         if name.starts_with("gil_plan_") {
@@ -168,9 +201,18 @@ pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bo
             if let Some(requirements) = fields.get_mut("requirements").and_then(Value::as_array_mut) {
                 for requirement in requirements.iter_mut().filter_map(Value::as_object_mut) {
                     for text in ["question", "observation", "done_when", "command", "source"] { requirement.remove(text); }
+                    // Each linked Experiment's selection text is the contract the agent wrote when it
+                    // opened it; echoed back on every read it was the largest field at a close.
+                    if let Some(experiments) = requirement.get_mut("experiments").and_then(Value::as_array_mut) {
+                        for experiment in experiments.iter_mut().filter_map(Value::as_object_mut) { experiment.remove("selection"); }
+                    }
                 }
             }
             fields.remove("executed_cycles");
+            // A proposal's answer does not send the agent's own draft back to it.
+            if name == "gil_plan_propose" && let Some(proposal) = fields.get_mut("proposal").and_then(Value::as_object_mut) {
+                proposal.remove("draft");
+            }
             // The approved proposal is the active plan: its draft repeats every item.
             let active_revision = fields.get("active_plan").and_then(|plan| plan.get("revision")).cloned();
             if let Some(proposal) = fields.get_mut("proposal").and_then(Value::as_object_mut)
@@ -198,6 +240,22 @@ pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bo
         Some(said) => rmcp::model::ContentBlock::text(without_repeats(&said.text)),
         None => block.clone(),
     }).collect();
+    // Said once per project: the text blocks and the structured `said` lose the same texts.
+    if let Some(root) = root {
+        let said = result.structured_content.as_ref().and_then(|v| v.get("said")).and_then(Value::as_str).map(str::to_owned);
+        let mut blocks: Vec<String> = result.content.iter().filter_map(|block| block.as_text().map(|t| t.text.clone())).collect();
+        let texts = blocks.len();
+        blocks.extend(said);
+        said_once(root, &mut blocks);
+        if blocks.len() > texts && let Some(fields) = result.structured_content.as_mut().and_then(Value::as_object_mut) {
+            fields.insert("said".into(), without_repeats(&blocks[texts]).into());
+        }
+        let mut next = blocks.into_iter().take(texts);
+        result.content = result.content.iter().map(|block| match block.as_text() {
+            Some(_) => rmcp::model::ContentBlock::text(without_repeats(&next.next().unwrap_or_default())),
+            None => block.clone(),
+        }).collect();
+    }
 }
 
 /// The fields as JSON text with the shortest first. An agent's harness cuts a long tool answer

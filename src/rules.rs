@@ -131,7 +131,7 @@ impl FieldConstraint {
     pub fn meaning_of(&self, value: &str) -> &str {
         self.value_descriptions
             .get(value)
-            .map(String::as_str)
+            .map(|said| crate::locale::spec(said))
             .unwrap_or_default()
     }
 

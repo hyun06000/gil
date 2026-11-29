@@ -245,19 +245,19 @@ fn fail(code: &str) -> CallToolResult {
 }
 fn fail_with(code: &str, reason: Option<String>) -> CallToolResult {
     let said = if code == "verify_evidence_required" {
-        "단계는 닫히지 않았다. Verify는 실제 저장한 비어 있지 않은 파일을 evidence_files에 상대 경로로 명시해야 하며, 적어도 하나는 이전 Snapshot보다 새롭거나 달라야 한다. 읽기만 한 작업도 관측 결과를 파일로 남긴다. Analysis의 interpretation과 Outcome의 lesson은 비어 있을 수 없고 실제 계보의 근거를 참조한다. gil_context로 현재 단계를 확인하고 누락된 증거·해석·배움을 보완한다."
+        crate::locale::text("authoring.verify_evidence_required")
     } else if code == "invalid_report" {
-        "Report 입력 오류로 실행하지 않았고 아무 단계도 닫히지 않았다. report는 문자열 칸들의 객체다. 한 파일은 {\"evidence_files\": \"evidence/result.md\"} 처럼 적고, 여러 파일은 {\"evidence_files\": \"evidence/one.md\\nevidence/two.md\"} 처럼 한 문자열 안에서 줄을 바꾼다. 실제 저장한 경로만 적는다. 현재 대상이 여전히 열려 있으면 칸을 고쳐 같은 gil_close를 한 번 제출한다. typed 입력의 expected_owner와 visuals도 함께 유지한다."
+        crate::locale::text("authoring.invalid_report")
     } else if code == "unachieved_refused" {
         crate::locale::text("mcp.unachieved_refused")
     } else if code == "visual_upgrade_required" {
         // The project has no visual registry (a tracked-scope project, or an older format). Nothing about
         // `visuals` can be corrected into an accepted close: the only close this project takes is the plain one.
-        "이 프로젝트는 보고서에 이미지를 보관하지 않는 종류다. 닫힌 것은 없다. visuals 를 고쳐 다시 보내도 같은 거절이다. visuals 와 expected_owner 를 빼고 같은 Report 를 {project_root, report} 만으로 gil_close 에 한 번 다시 보낸다. 이미지를 만들었다면 Verify 의 evidence_files 에 그 파일 경로를 적어 파일 증거로 남길 수 있다. 첨부·인용은 이 프로젝트에 없다. 프로젝트를 다른 종류로 바꾸거나 기록을 고치지 않는다."
+        crate::locale::text("authoring.visual_upgrade_required")
     } else if code.starts_with("visual_") {
-        "시각 자료 계약이 거절했다. 닫힌 것은 없다. 아래 이유대로 visuals(선언·첨부·인용)를 고쳐 같은 gil_close를 한 번 다시 보낸다. 규칙은 gil_help topic report/visuals 에 있다."
+        crate::locale::text("authoring.visual_refused")
     } else {
-        "시각 보고서 요청을 완료하지 못했다. gil_report_visuals로 예상 보고서의 확정 여부를 확인한다. close를 자동 반복하지 않는다."
+        crate::locale::text("authoring.visual_incomplete")
     };
     let said = match reason {
         Some(reason) => format!("{said}\n{reason}"),

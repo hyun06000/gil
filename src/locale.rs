@@ -152,6 +152,14 @@ pub fn text_in(locale: Locale, key: &str) -> &'static str {
 /// One sentence in the current locale.
 pub fn text(key: &str) -> &'static str { text_in(current(), key) }
 
+/// A sentence of the grammar in the current locale. The grammar (`spec/gil-spec.yaml`) is written
+/// in Korean; its translation is the table's `spec:<sentence>`, or the sentence as written when
+/// there is none. English sessions read those descriptions in Korean on every receipt (2026-11-30).
+pub fn spec(sentence: &str) -> &str {
+    let key = format!("spec:{}", sentence.trim());
+    table(current()).get(key.as_str()).map(String::as_str).unwrap_or(sentence)
+}
+
 /// Replace `{name}` placeholders. Unknown placeholders and other braces stay as written.
 pub fn fill(template: &str, args: &[(&str, &dyn Display)]) -> String {
     let mut out = template.to_owned();

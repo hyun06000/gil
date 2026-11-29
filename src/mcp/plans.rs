@@ -139,7 +139,8 @@ pub(super) fn next_link(root: &str) -> Option<String> {
     let s = session(root).ok()?;
     let p = s.project();
     if !p.exploration_contract() || !p.current_cycle().is_closed() { return None; }
-    let chain = p.current_chain()?;
+    // A closed Chain has no next Experiment: its Report said what follows.
+    let chain = p.current_chain().filter(|chain| !chain.is_closed())?;
     let state = p.approved_plan()?;
     let plan = state.active(chain)?;
     let ids = |items: &[crate::approved_plan::Item]| items.iter().map(|item| item.id.as_str()).collect::<Vec<_>>().join(", ");

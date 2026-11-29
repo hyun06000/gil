@@ -125,8 +125,25 @@ impl ProjectSession {
         // check was good: that is the model's judgment.
         #[cfg(feature = "approved-plan")]
         if node.kind == NodeKind::Interpretation && self.project.exploration_contract() && self.project.plan_approved_in_chain() {
-            if report.get("whole_check").is_none_or(|value| value.trim().is_empty()) {
-                return Err(SessionError::Evidence(crate::locale::text("evidence.whole_check_required").into()));
+            // When this Interview may close the Chain (nothing unsolved, or nothing more to try), the
+            // whole deliverable has been checked on the files as they are: whole_check names the
+            // Experiment that did it, and that Experiment's world is the current one. Written as a
+            // citation of earlier runs, it caught nothing in nine trials (2026-11-30); a Cycle whose
+            // files are the delivered files is something the Core can read.
+            let closing = self.project.unsolved_items().is_empty() || report.get("untried").is_some_and(|said| said.trim().eq_ignore_ascii_case("none"));
+            // Before any Experiment closed, no Verify changed the files: there is no whole to check yet.
+            let worked = self.project.current_chain().is_some_and(|chain| chain.cycles().nodes().iter()
+                .any(|cycle| cycle.kind() == CycleKind::Experiment && cycle.is_closed()));
+            if closing && worked {
+                let named = report.get("whole_check").unwrap_or("");
+                let now = self.project.world_manifest(self.project.world_snapshot()).cloned();
+                let current = self.project.current_chain().into_iter().flat_map(|chain| chain.cycles().nodes().iter())
+                    .filter(|cycle| cycle.kind() == CycleKind::Experiment && cycle.is_closed())
+                    .filter(|cycle| named.split(|c: char| !(c.is_alphanumeric() || c == ':')).any(|word| word == cycle.id().to_ref().to_string()))
+                    .any(|cycle| now.is_some() && self.project.world_manifest(cycle.world_snapshot()).cloned() == now);
+                if !current {
+                    return Err(SessionError::Evidence(crate::locale::text("evidence.whole_check_required").into()));
+                }
             }
             let outside = self.outside_record();
             if !outside.is_empty() && report.get("outside_record").is_none_or(|value| value.trim().is_empty()) {
@@ -140,15 +157,6 @@ impl ProjectSession {
         #[cfg(feature = "approved-plan")]
         if self.project.exploration_contract() {
             const ANSWERS: [&str; 2] = ["problem_solved", "success_condition_met"];
-            /// `none`, also with words after it that place it ("none for this Define; X lies outside
-            /// it"): agents wrote that after being told to keep what lies outside the Define out of
-            /// unverified, and were refused as if they had named something unseen (2026-11-29).
-            /// "none of …" names what was not seen, so it is not none.
-            fn says_none(unverified: &str) -> bool {
-                let mut words = unverified.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty());
-                words.next().is_some_and(|first| first.eq_ignore_ascii_case("none"))
-                    && !words.next().is_some_and(|second| second.eq_ignore_ascii_case("of"))
-            }
             fn plain(value: Option<&str>) -> Option<&str> { value.map(str::trim).filter(|answer| matches!(*answer, "true" | "false" | "unknown")) }
             if node.kind == NodeKind::Analysis {
                 for field in ANSWERS {
@@ -162,13 +170,26 @@ impl ProjectSession {
                 if unverified.is_empty() {
                     return Err(refused(crate::locale::text("evidence.unverified_required")));
                 }
-                let nothing_left = says_none(unverified);
+                // Exactly none. A none qualified by words after it ("none for this Define's fixed
+                // benchmark") let a speed check that had dropped the graded pairs close as true
+                // (2026-11-30); what the item asks and this Define left out is said in against_item.
+                let nothing_left = unverified.eq_ignore_ascii_case("none");
                 if !nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("true")) {
                     return Err(refused(crate::locale::text("evidence.unverified_but_true")));
                 }
                 // unknown says the deciding observation was not made; then what was not seen is named.
                 if nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("unknown")) {
                     return Err(refused(crate::locale::text("evidence.unknown_needs_unverified")));
+                }
+                // How what was seen compares with the approved item's own observation. A Define may
+                // decide a smaller part of an item; then this says what of the item it left out, and
+                // the closing Interview's ledger shows it beside the verdict. Self-made checks drifted
+                // from what the item (and the grader) asked, and every step still read as success
+                // (2026-11-30). The Core reads that it is written, not whether it is right.
+                #[cfg(feature = "approved-plan")]
+                if self.project.exploration_contract() && self.project.current_plan_item().is_some()
+                    && report.get("against_item").is_none_or(|value| value.trim().is_empty()) {
+                    return Err(refused(crate::locale::text("evidence.against_item_required")));
                 }
             }
             // A Hypothesis names the change it will make: an Experiment brings a state about, it does
