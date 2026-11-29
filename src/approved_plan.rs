@@ -694,6 +694,13 @@ impl Project {
                 return Err(bad(&crate::tr!("plan.err.closing_success_needs_experiments", ids = open.join(", "))));
             }
         }
+        // A Chain is not proposed closed as a failure while its Interview named methods not yet tried
+        // for what is unsolved: those methods are new problems of the plan, so the proposal adds them
+        // and the work goes on. Only an Interview that found nothing more to try closes as failure.
+        if state.exploration() && draft.synthesis.get("chain_verdict").map(String::as_str) == Some("failure")
+            && self.interpreted("untried").is_some_and(|untried| !untried.trim().eq_ignore_ascii_case("none")) {
+            return Err(bad(crate::locale::text("plan.err.failure_with_untried")));
+        }
         if let Some(last) = state.proposals.last().filter(|p| p.synthesis_ref == target) {
             if last.draft == draft {
                 return Ok(last.clone());
@@ -779,9 +786,24 @@ impl Project {
     }
     /// The major problems the nearest closed Interpretation of the current Cycle listed, as written.
     pub fn listed_major_problems(&self) -> Option<String> {
+        self.interpreted("major_problems")
+    }
+    /// A field the nearest closed Interpretation of the current Cycle wrote, as written.
+    pub fn interpreted(&self, field: &str) -> Option<String> {
         let cycle = self.current_cycle();
         cycle.steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Interpretation)
-            .find_map(|node| node.report.as_ref()?.get("major_problems").map(str::to_owned))
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned))
+    }
+    /// The items of the Chain's approved plan that no Experiment has closed as a success yet, each
+    /// with the last Cycle linked to it (if any). Empty outside an exploration Chain with a plan.
+    pub fn unsolved_items(&self) -> Vec<(Item, Option<crate::CycleRef>)> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        let Some(plan) = state.active(chain).filter(|_| state.exploration()) else { return Vec::new() };
+        let cycle_of = |execution: &Execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref);
+        plan.draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution)
+            .is_some_and(|cycle| cycle.is_closed() && cycle.report().and_then(|report| report.get("verdict")) == Some("success"))))
+            .map(|item| (item.clone(), state.linked(&item.id).filter_map(|execution| cycle_of(execution)).last().map(|cycle| cycle.id().to_ref())))
+            .collect()
     }
     pub(crate) fn check_plan_close(&self, kind: NodeKind, report: &Report) -> Result<(), String> {
         let Some(s) = self.approved_plan() else {

@@ -209,7 +209,13 @@ fn reinterview_notice(project: &Project) -> Option<String> {
 fn next_call_here(project: &Project) -> String {
     if let Some(chain) = project.current_chain() {
         if chain.is_closed() {
-            return text("ctx.next.chain_closed").into();
+            // What follows the Chain is what its Report wrote.
+            return match chain.declared_action() {
+                Some("open_chain") => text("cmd.closed_chain_next.open_chain").trim().into(),
+                Some("revisit") if project.world_snapshot() != chain.exit_snapshot().unwrap_or(project.world_snapshot()) => crate::tr!("cmd.closed_chain_next.revisit",
+                    target = chain.report().and_then(|r| r.get("next_direction.target_cycle_ref")).unwrap_or("")).trim().into(),
+                _ => text("ctx.next.chain_closed").into(),
+            };
         }
         if chain.awaiting_report() {
             // The verdict is the one the user approved in the closing Synthesis, never the
