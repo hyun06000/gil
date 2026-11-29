@@ -1269,5 +1269,7 @@
   "cmd.opened_interpretation_whole": "  在 Chain 继续或关闭之前，把工作作为整体来看。现在在项目文件夹中、但不在记录里的(随文件夹一起交付，GIL 不会还原):\n{outside}  在 whole_check 中写下：在当前文件上，按请求将要评判的方式使用整个交付物的命令(完整测试、不带 mock 的真实入口、与参考实现的比较)，以及它显示了什么。逐项的检查不能说明各部分能一起工作；这里显示失败的会成为新条目。在 outside_record 中为上面的每个路径写明它是否属于交付物(列表为空时写 none)；不属于的会成为删除它的条目。\n",
   "cmd.outside_record_none": "    (无)\n",
   "evidence.whole_check_required": "Interpretation 没有 whole_check。在这个 Chain 继续或关闭之前，在当前文件上运行一个按请求评判方式使用整个交付物的命令，并写下命令和它显示的内容。逐项的检查不能说明各部分能一起工作。",
-  "evidence.outside_record_required": "Interpretation 没有 outside_record。以下内容在项目文件夹中、不在记录里，并会随文件夹一起交付: {paths}。为每一项写明它是否属于交付物；不属于的会成为删除它的条目。"
+  "evidence.outside_record_required": "Interpretation 没有 outside_record。以下内容在项目文件夹中、不在记录里，并会随文件夹一起交付: {paths}。为每一项写明它是否属于交付物；不属于的会成为删除它的条目。",
+  "cmd.opened_define_item": "  条目: {question}\n    观测: {observation}\n    命令: {command}\n    出处: {source}\n",
+  "plan_tool.items_in_full": "这里只用 id、位置和问题来指称条目。条目全文在 plan/approved-plan.md 以及负责该条目的 Define 的回执中；Synthesis 打开期间，计划视图会显示全文。"
 }

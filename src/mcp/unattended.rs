@@ -154,10 +154,11 @@ fn without_repeats(said: &str) -> String {
 /// The answer as this session's model reads it: the same facts, said once.
 ///
 /// - The texts of [`REPEATED`] are left out of every receipt.
-/// - A plan view names each approved item's text once, in `active_plan.items`. `pending` lists
+/// - A plan view names each approved item's text once, in `active_plan.items`, and in full only
+///   while a Synthesis that copies the items is open (`copying_items`). `pending` lists
 ///   ids, `requirements` keeps each item's id, place in the tree and linked Experiments, and
 ///   `executed_cycles` (the same links again) is left out.
-pub(super) fn concise(name: &str, result: &mut CallToolResult) {
+pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bool) {
     let before = result.structured_content.as_ref().map(Value::to_string);
     if let Some(fields) = result.structured_content.as_mut().and_then(Value::as_object_mut) {
         if name.starts_with("gil_plan_") {
@@ -170,6 +171,24 @@ pub(super) fn concise(name: &str, result: &mut CallToolResult) {
                 }
             }
             fields.remove("executed_cycles");
+            // The approved proposal is the active plan: its draft repeats every item.
+            let active_revision = fields.get("active_plan").and_then(|plan| plan.get("revision")).cloned();
+            if let Some(proposal) = fields.get_mut("proposal").and_then(Value::as_object_mut)
+                && active_revision.is_some() && proposal.get("revision") == active_revision.as_ref() {
+                proposal.remove("draft");
+            }
+            // Outside a Synthesis that copies them, an item is named by its id, place and question.
+            // Its observation, command and source are in the plan document and in the receipt of the
+            // Define that serves it. Read seven times a trial, the full items were a quarter of all
+            // GIL said to the model (2026-11-30).
+            if !copying_items {
+                if let Some(items) = fields.get_mut("active_plan").and_then(|plan| plan.get_mut("items")).and_then(Value::as_array_mut) {
+                    for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                        item.retain(|key, _| matches!(key.as_str(), "id" | "part_of" | "question"));
+                    }
+                    fields.insert("items_in_full".into(), json!(crate::locale::text("plan_tool.items_in_full")));
+                }
+            }
         }
         if let Some(said) = fields.get("said").and_then(Value::as_str).map(without_repeats) { fields.insert("said".into(), said.into()); }
     }

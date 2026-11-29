@@ -1269,5 +1269,7 @@
   "cmd.opened_interpretation_whole": "  在 Chain 繼續或關閉之前，把工作作為整體來看。現在在專案資料夾中、但不在紀錄裡的(隨資料夾一起交付，GIL 不會還原):\n{outside}  在 whole_check 中寫下：在目前檔案上，按請求將要評判的方式使用整個交付物的命令(完整測試、不帶 mock 的真實入口、與參考實作的比較)，以及它顯示了什麼。逐項的檢查不能說明各部分能一起運作；這裡顯示失敗的會成為新項目。在 outside_record 中為上面的每個路徑寫明它是否屬於交付物(清單為空時寫 none)；不屬於的會成為刪除它的項目。\n",
   "cmd.outside_record_none": "    (無)\n",
   "evidence.whole_check_required": "Interpretation 沒有 whole_check。在這個 Chain 繼續或關閉之前，在目前檔案上執行一個按請求評判方式使用整個交付物的命令，並寫下命令和它顯示的內容。逐項的檢查不能說明各部分能一起運作。",
-  "evidence.outside_record_required": "Interpretation 沒有 outside_record。以下內容在專案資料夾中、不在紀錄裡，並會隨資料夾一起交付: {paths}。為每一項寫明它是否屬於交付物；不屬於的會成為刪除它的項目。"
+  "evidence.outside_record_required": "Interpretation 沒有 outside_record。以下內容在專案資料夾中、不在紀錄裡，並會隨資料夾一起交付: {paths}。為每一項寫明它是否屬於交付物；不屬於的會成為刪除它的項目。",
+  "cmd.opened_define_item": "  項目: {question}\n    觀測: {observation}\n    命令: {command}\n    出處: {source}\n",
+  "plan_tool.items_in_full": "這裡只用 id、位置和問題來指稱項目。項目全文在 plan/approved-plan.md 以及負責該項目的 Define 的回執中；Synthesis 開啟期間，計畫檢視會顯示全文。"
 }

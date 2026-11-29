@@ -415,10 +415,17 @@ fn answers_say_each_thing_once() {
     assert_eq!(read["pending"], json!(["R1", "R2"]), "pending lists ids");
     assert!(read["requirements"][0]["question"].is_null() && read["requirements"][0]["id"] == "R1", "{}", read["requirements"]);
     assert!(read["active_plan"]["items"][0]["question"].is_string() && read["executed_cycles"].is_null());
+    // Outside a Synthesis an item is named by id, place and question; the approved proposal does
+    // not repeat the plan, and the answer says where each item is in full.
+    let item = read["active_plan"]["items"][0].as_object().unwrap();
+    assert!(item.keys().all(|key| matches!(key.as_str(), "id" | "part_of" | "question")), "{item:?}");
+    assert!(read["proposal"]["draft"].is_null(), "{}", read["proposal"]);
+    assert!(read["items_in_full"].as_str().is_some_and(|said| said.contains("plan/approved-plan.md")), "{read}");
 
     let n = r.open_experiment("R1");
     let define = everything(&ok(r.model("gil_open", json!({"kind":"define","contract":CONTRACT})), "define"));
     for repeated in ["GIL 훅은 설치하지", "진행 경계", "installs no hooks", "Progress boundary"] { assert!(!define.contains(repeated), "{repeated} is repeated in a receipt: {define}"); }
+    assert!(define.contains("evidence 파일에 항목 R1 결과가 저장된다"), "the Define names its item in full: {define}");
     ok(r.model("gil_close", json!({"report":{"problem":"입력 파일이 있는가?","success_condition":"data/in.txt 를 읽을 수 있다"}})), "close define");
     ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "hypothesis");
     ok(r.model("gil_close", json!({"report":{"hypothesis":"읽으면 된다","change":"none","rationale":"파일이 있다","guardrail":"다른 파일은 두지 않는다"}})), "close hypothesis");
@@ -559,6 +566,9 @@ fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure(
     ok(raw(&mut r, whole), "a method not yet tried, the whole checked");
 
     ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    // While a Synthesis that keeps the items is open, the plan view carries them in full to copy.
+    let copy = r.read();
+    assert!(copy["active_plan"]["items"][0]["observation"].is_string() && copy["items_in_full"].is_null(), "{copy}");
     let basis = vec![question, interpretation];
     let closing = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "failure")])})), "a failure close while a method is listed"));
     assert!(closing.contains("untried") && closing.contains("chain_verdict"), "{closing}");

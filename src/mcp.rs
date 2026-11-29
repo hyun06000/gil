@@ -257,7 +257,14 @@ impl GilServer {
         // Unattended: the answer says each thing once, and at a Cycle boundary names the link the next
         // Experiment opens with, so that the whole plan is not read again for a revision and a digest.
         if self.monitor.unattended && !unattended::NAMES.contains(&name.as_str()) {
-            unattended::concise(&name, &mut result);
+            #[cfg(feature = "approved-plan")]
+            let copying = match input.get("project_root").and_then(Value::as_str).map(str::to_owned) {
+                Some(root) if name.starts_with("gil_plan_") => tokio::task::spawn_blocking(move || plans::copying_items(&root)).await.unwrap_or(true),
+                _ => true,
+            };
+            #[cfg(not(feature = "approved-plan"))]
+            let copying = true;
+            unattended::concise(&name, &mut result, copying);
             #[cfg(feature = "approved-plan")]
             if succeeded && matches!(name.as_str(), "gil_close" | "gil_revisit") {
                 if let Some(root) = input.get("project_root").and_then(Value::as_str).map(str::to_owned) {
