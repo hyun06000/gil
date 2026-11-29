@@ -122,7 +122,7 @@ class McpArmTests(unittest.TestCase):
             said = yield call("gil_close", report={"execution": "고치고 검사했다", "result": "통과", "command": "python3 -B -c ...", "observed": "exit 0", "plan_document": PLAN, "evidence_files": "evidence/C2.md"})
             seen["verify"] = said["result"]
             yield call("gil_open", kind="analysis", contract=CONTRACT)
-            yield call("gil_close", report={"hypothesis_fit": "yes", "problem_solved": True, "success_condition_met": True, "unverified": "none", "guardrail_triggered": "no", "interpretation": "검사가 통과했다"})
+            yield call("gil_close", report={"hypothesis_fit": "yes", "problem_solved": True, "success_condition_met": True, "unverified": "none", "against_item": "same", "guardrail_triggered": "no", "interpretation": "검사가 통과했다"})
             said = yield call("gil_open", kind="outcome", contract=CONTRACT)
             outcome = __import__("re").search(r"step:C\d+/S\d+", said["result"]).group(0)
             yield call("gil_close", report={"verdict": "success", "lesson": "키 함수로 풀렸다", "next_direction.action": "close_cycle", "next_direction.reason": "판정을 마쳤다"})

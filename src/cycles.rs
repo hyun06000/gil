@@ -1180,24 +1180,11 @@ impl fmt::Display for CycleTargetError {
                 "{NEXT_TARGET} 의 {value:?} 는 Cycle 주소로 읽히지 않는다 — {source}.\n\
                  여기 적을 것: {NEXT_TARGET}: {suggestion}"
             ),
-            CycleTargetError::UnknownTarget(target) => write!(
-                f,
-                "{NEXT_TARGET} 가 가리키는 {target} 은(는) 이 Cycle Graph 에 없다"
-            ),
+            CycleTargetError::UnknownTarget(target) => f.write_str(&crate::tr!("cycles.target.unknown", field = NEXT_TARGET, target = target)),
             CycleTargetError::TargetInOtherChain { target, chain } => f.write_str(&crate::tr!("cycles.dir.other_chain", target = target, chain = chain)),
-            CycleTargetError::TargetIsOpen(target) => write!(
-                f,
-                "{target} 은(는) 아직 열려 있다 — 확정된 Cycle 로만 되돌아갈 수 있다"
-            ),
-            CycleTargetError::TargetIsItself(target) => write!(
-                f,
-                "{target} 은(는) 지금 닫는 그 Cycle 이다 — 자기 자신으로는 되돌아갈 수 없다.\n\
-                 되돌아갈 곳은 이 Cycle 의 조상이다"
-            ),
-            CycleTargetError::TargetNotAnAncestor(target) => write!(
-                f,
-                "{target} 은(는) 이 Cycle 의 조상이 아니다 — 걸어온 길 위의 Cycle 로만 되돌아간다"
-            ),
+            CycleTargetError::TargetIsOpen(target) => f.write_str(&crate::tr!("cycles.target.open", target = target)),
+            CycleTargetError::TargetIsItself(target) => f.write_str(&crate::tr!("cycles.target.itself", target = target)),
+            CycleTargetError::TargetNotAnAncestor(target) => f.write_str(&crate::tr!("cycles.target.not_ancestor", target = target)),
             CycleTargetError::TargetCannotBranch { target, declared } => write!(
                 f,
                 "{target} 아래에서는 새 Cycle 이 날 수 없다 — 적어 둔 다음 방향이 {} 다.\n\

@@ -753,7 +753,7 @@ fn cycle_choices(session: &Session, kinds: &[CycleKind]) -> String {
         .map(|kind| {
             let description = rules
                 .cycle_rules(*kind)
-                .map(|rules| rules.description.as_str())
+                .map(|rules| crate::locale::spec(&rules.description))
                 .unwrap_or_default();
             format!("{:<width$}  {description}", kind.as_str(), width = width)
         })
@@ -1506,6 +1506,10 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     #[cfg(feature = "approved-plan")]
     if opened.kind == crate::NodeKind::Analysis && session.project().exploration_contract() {
         out.push_str(text("cmd.opened_analysis_boolean"));
+        // The item this Experiment serves, as approved: what was seen is set beside it.
+        if let Some(item) = session.project().current_plan_item() {
+            out.push_str(&tr!("cmd.opened_analysis_item", item = item.id, observation = item.done_when));
+        }
     }
     #[cfg(feature = "approved-plan")]
     if matches!(opened.kind, crate::NodeKind::Verify | crate::NodeKind::Analysis) && session.project().exploration_contract() {
@@ -1707,7 +1711,7 @@ fn step_description(cycle: &crate::Cycle, kind: NodeKind) -> &str {
     cycle
         .rules()
         .rules(cycle.kind(), kind)
-        .map(|rules| rules.description.as_str())
+        .map(|rules| crate::locale::spec(&rules.description))
         .unwrap_or_default()
 }
 
@@ -1771,7 +1775,10 @@ fn chain_ledger(project: &crate::Project) -> String {
     for item in &plan.draft.items {
         let judged: Vec<String> = state.linked(&item.id).filter_map(|link| {
             let cycle = chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == link.cycle_ref)?;
-            Some(format!("{} {}", link.cycle_ref, cycle.report().and_then(|report| report.get("verdict")).unwrap_or("open")))
+            let against = cycle.steps().nodes().iter().rev().find(|node| node.kind == crate::NodeKind::Analysis)
+                .and_then(|node| node.report.as_ref()).and_then(|report| report.get("against_item"))
+                .map(|said| format!(" — against the item: {}", said.split_whitespace().collect::<Vec<_>>().join(" "))).unwrap_or_default();
+            Some(format!("{} {}{against}", link.cycle_ref, cycle.report().and_then(|report| report.get("verdict")).unwrap_or("open")))
         }).collect();
         let place = if item.part_of.is_empty() { String::new() } else { format!(" [{}]", item.part_of) };
         lines.push_str(&format!("  {}{place}: {}\n", item.id, if judged.is_empty() { "no Experiment".to_owned() } else { judged.join(", ") }));
@@ -1795,7 +1802,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             fields.insert("why_nothing_more".into(), "with untried none only: why nothing more can be tried".into());
         }
         if subject.contains("interpretation") && project.plan_approved_in_chain() {
-            fields.insert("whole_check".into(), "the command run on the files as they are that uses the whole deliverable as it will be judged, and what it showed".into());
+            fields.insert("whole_check".into(), "when this may close the Chain: the cycle:C… of the Experiment that ran the whole deliverable as it will be judged on the files as they are now, and what it showed".into());
             fields.insert("outside_record".into(), "for each path the receipt listed outside the record: belongs in what is delivered or not | none".into());
         }
         if subject.contains("interpretation") && !project.plan_approved_in_chain() {
@@ -1835,6 +1842,9 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
         if subject.contains("analysis") {
             for answer in ["problem_solved", "success_condition_met"] { fields.insert(answer.into(), "true | false | unknown".into()); }
             fields.insert("unverified".into(), "none | what was not seen".into());
+            if project.current_plan_item().is_some() {
+                fields.insert("against_item".into(), "same as the item's observation | what of it this did not show, and how what was seen is weaker or different".into());
+            }
         }
     }
     let _ = (report, subject, project);

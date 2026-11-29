@@ -439,6 +439,20 @@ fn answers_say_each_thing_once() {
     let closed = everything(&ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, None)})), "close experiment"));
     let digest = read["active_plan"]["digest"].as_str().unwrap();
     assert!(closed.contains(digest) && closed.contains("Items with no Experiment yet: R2"), "the next link is not in the closing receipt: {closed}");
+
+    // An Interview that may close the Chain names the Experiment that checked the whole on the files
+    // as they are. A citation of a command names none; the Experiment just closed is that world.
+    ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview");
+    ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
+    ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
+    ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
+    let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+    let mut ending = json!({"interpretation":"R2 는 할 수 없다","unresolved":"없음","untried":"none","why_nothing_more":"R2 의 입력이 없다",
+        "whole_check":"cat data/in.txt — printed input"});
+    let cited = refused(raw(&mut r, ending.clone()), "a whole check that names no Experiment");
+    assert!(everything(&cited).contains("whole_check") && everything(&cited).contains("cycle:C"), "{cited}");
+    ending["whole_check"] = json!(format!("cycle:C{n} ran cat data/in.txt on the final files — printed input"));
+    ok(raw(&mut r, ending), "a whole check that names the Experiment whose world is the current one");
 }
 
 /// A result that could not be judged is not a failure: it closes as inconclusive, keeps the files and
@@ -468,9 +482,13 @@ fn an_unjudged_result_hands_on_and_a_failed_chain_goes_back_to_a_named_world() {
     let unnamed = refused(raw(&mut r, json!({"hypothesis_fit":"모른다","problem_solved":"unknown","success_condition_met":"unknown","unverified":"none","guardrail_triggered":"no","interpretation":"잴 수단이 없었다"})), "unknown with nothing unverified");
     assert!(everything(&unnamed).contains("unverified"), "{unnamed}");
     // `none` with words that place it is still none: here it contradicts unknown, as a bare none does.
-    let placed = refused(raw(&mut r, json!({"hypothesis_fit":"모른다","problem_solved":"unknown","success_condition_met":"unknown","unverified":"none for this Define; speed lies outside it","guardrail_triggered":"no","interpretation":"잴 수단이 없었다"})), "unknown with a placed none");
-    assert!(everything(&placed).contains("unknown"), "{placed}");
-    ok(raw(&mut r, json!({"hypothesis_fit":"모른다","problem_solved":"unknown","success_condition_met":"unknown","unverified":"속도를 잴 기준 구현이 없었다","guardrail_triggered":"no","interpretation":"잴 수단이 없었다"})), "an Analysis that could not judge");
+    // Only an exact none is none: "none for this Define; …" names something, and beside true it is refused.
+    let placed = refused(raw(&mut r, json!({"hypothesis_fit":"yes","problem_solved":"true","success_condition_met":"true","unverified":"none for this Define's fixed benchmark","against_item":"same","guardrail_triggered":"no","interpretation":"빠르다"})), "true beside a qualified none");
+    assert!(everything(&placed).contains("unverified"), "{placed}");
+    // An Analysis sets what it saw beside the approved item's observation.
+    let bare = refused(raw(&mut r, json!({"hypothesis_fit":"모른다","problem_solved":"unknown","success_condition_met":"unknown","unverified":"속도를 잴 기준 구현이 없었다","guardrail_triggered":"no","interpretation":"잴 수단이 없었다"})), "no against_item");
+    assert!(everything(&bare).contains("against_item"), "{bare}");
+    ok(raw(&mut r, json!({"hypothesis_fit":"모른다","problem_solved":"unknown","success_condition_met":"unknown","unverified":"속도를 잴 기준 구현이 없었다","against_item":"the item's speed observation was not made","guardrail_triggered":"no","interpretation":"잴 수단이 없었다"})), "an Analysis that could not judge");
     let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
     let as_failure = refused(raw(&mut r, json!({"verdict":"failure","lesson":"못 쟀다","changed":"app.py","next_direction.action":"close_cycle","next_direction.reason":"판정"})), "an unjudged result called a failure");
     assert!(everything(&as_failure).contains("inconclusive"), "{as_failure}");
@@ -556,14 +574,12 @@ fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure(
     assert!(everything(&bare).contains("untried"), "{bare}");
     refused(raw(&mut r, json!({"interpretation":"닫자","unresolved":"없음","untried":"none"})), "none without why_nothing_more");
     let tried = json!({"interpretation":"R1 은 작은 시험부터 다시 한다","unresolved":"없음","untried":"R1: 입력 하나로 좁힌 시험"});
-    let partial = refused(raw(&mut r, tried.clone()), "no check of the whole");
-    assert!(everything(&partial).contains("whole_check"), "{partial}");
-    let mut whole = tried.clone();
-    whole["whole_check"] = json!("python3 app.py — printed first");
-    let left = refused(raw(&mut r, whole.clone()), "nothing said of what lies outside the record");
+    // Going on with a method needs no whole check yet, but says what lies outside the record.
+    let left = refused(raw(&mut r, tried.clone()), "nothing said of what lies outside the record");
     assert!(everything(&left).contains("node_modules/"), "{left}");
-    whole["outside_record"] = json!("node_modules/: not delivered, an item removes it");
-    ok(raw(&mut r, whole), "a method not yet tried, the whole checked");
+    let mut going_on = tried.clone();
+    going_on["outside_record"] = json!("node_modules/: not delivered, an item removes it");
+    ok(raw(&mut r, going_on), "a method not yet tried");
 
     ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
     // While a Synthesis that keeps the items is open, the plan view carries them in full to copy.
@@ -639,12 +655,12 @@ fn a_refused_verify_or_analysis_shows_the_fields_the_exploration_contract_asks_f
     for field in ["\\\"command\\\"", "\\\"observed\\\"", "plan/approved-plan.md"] { assert!(shown.contains(field), "{field} is not in the skeleton: {shown}"); }
     ok(r.model("gil_close", json!({"report":{"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":"evidence/C2.md"}})), "close verify");
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
-    let hedged = refused(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":true,"success_condition_met":true,"unverified":"the rest was not checked","guardrail_triggered":"no","interpretation":"봤다"}})), "true beside something unverified");
+    let hedged = refused(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":true,"success_condition_met":true,"unverified":"the rest was not checked","against_item":"same","guardrail_triggered":"no","interpretation":"봤다"}})), "true beside something unverified");
     let shown = everything(&hedged);
     assert!(shown.contains("unverified") && shown.contains("true | false"), "{shown}");
     // "none of …" names what was not seen.
-    refused(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":true,"success_condition_met":true,"unverified":"none of the edge cases were run","guardrail_triggered":"no","interpretation":"봤다"}})), "true beside none of");
-    ok(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":false,"success_condition_met":false,"unverified":"the rest was not checked","guardrail_triggered":"no","interpretation":"봤다"}})), "false beside something unverified");
+    refused(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":true,"success_condition_met":true,"unverified":"none of the edge cases were run","against_item":"same","guardrail_triggered":"no","interpretation":"봤다"}})), "true beside none of");
+    ok(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":false,"success_condition_met":false,"unverified":"the rest was not checked","against_item":"same","guardrail_triggered":"no","interpretation":"봤다"}})), "false beside something unverified");
     // An Outcome cannot call that a success, and the Chain cannot be proposed closed as one.
     ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
     refused(r.model("gil_close", json!({"report":outcome_report(false)})), "success after a false Analysis");

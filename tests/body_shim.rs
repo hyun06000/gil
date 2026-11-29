@@ -44,7 +44,9 @@ pub fn objects(name: &str, mut arguments: Value) -> Value {
             if fields.contains_key("interpretation") && !fields.contains_key("hypothesis_fit") && !fields.contains_key("evidence.verify_ref") {
                 fields.entry("untried").or_insert_with(|| json!("none"));
                 fields.entry("why_nothing_more").or_insert_with(|| json!("a fixture has nothing more to try"));
-                fields.entry("whole_check").or_insert_with(|| json!("the fixture's whole check — passed"));
+                // A fixture does not know which Experiment checked the whole; it names them all and the
+                // Core takes the one whose world is the current one.
+                fields.entry("whole_check").or_insert_with(|| json!((1..=60).map(|n| format!("cycle:C{n}")).collect::<Vec<_>>().join(" ")));
                 fields.entry("outside_record").or_insert_with(|| json!("none"));
                 for (field, value) in [("major_problems", "M1: the fixture's result — judged by the fixture's check"), ("anti_goals", "none in a fixture"),
                     ("edge_cases", "none in a fixture"), ("hardest", "nothing in a fixture"), ("not_observable_here", "none")] {
@@ -68,6 +70,7 @@ pub fn objects(name: &str, mut arguments: Value) -> Value {
             }
             if fields.contains_key("problem_solved") {
                 fields.entry("unverified").or_insert_with(|| json!("none"));
+                fields.entry("against_item").or_insert_with(|| json!("same"));
             }
             arguments[field] = Value::Object(fields);
         }
