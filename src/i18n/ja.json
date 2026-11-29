@@ -1265,5 +1265,9 @@
   "help.err.not_an_address": "{input} はヘルプの主題のアドレスではない — {why}",
   "help.err.no_such_topic": "そのヘルプの主題はない: {input}。主題なしで呼んだ gil_help が、いまの位置に合う主題を示す。",
   "help.err.broken": "同梱のヘルプが完全ではない — {said}",
-  "help.err.no_grammar": "同梱の仕様を読めなかった — {said}"
+  "help.err.no_grammar": "同梱の仕様を読めなかった — {said}",
+  "cmd.opened_interpretation_whole": "  Chain を続けるか閉じる前に、仕事を全体として見る。いまプロジェクトフォルダーにあり記録から外れているもの(フォルダーと一緒に渡され、GIL は戻さない):\n{outside}  whole_check には、いまのファイルのままで、要求が判定するやり方で成果物全体を使うコマンド(全体の試験、mock なしの実際の入口、基準実装との比較)を実行したそのコマンドと結果を書く。項目ひとつずつの確認は、部分が一緒に動くことを示さない。ここで失敗と分かったものは新しい項目になる。outside_record には上の各パスが渡すものに属するかを書く(一覧が空なら none)。属さないものは、それを消す項目になる。\n",
+  "cmd.outside_record_none": "    (なし)\n",
+  "evidence.whole_check_required": "Interpretation に whole_check がない。この Chain を続けるか閉じる前に、いまのファイルのままで要求が判定するやり方で成果物全体を使うコマンドをひとつ実行し、そのコマンドと結果を書く。項目ひとつずつの確認は、部分が一緒に動くことを示さない。",
+  "evidence.outside_record_required": "Interpretation に outside_record がない。次はプロジェクトフォルダーにあり、記録から外れ、フォルダーと一緒に渡される: {paths}。それぞれ渡すものに属するかを書く。属さないものは、それを消す項目になる。"
 }

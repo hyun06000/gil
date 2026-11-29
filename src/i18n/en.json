@@ -1265,5 +1265,9 @@
   "help.err.not_an_address": "{input} is not the address of a help topic — {why}",
   "help.err.no_such_topic": "There is no help topic {input}. gil_help without a topic lists the topics for where the project stands.",
   "help.err.broken": "The bundled help is not intact — {said}",
-  "help.err.no_grammar": "The bundled specification could not be read — {said}"
+  "help.err.no_grammar": "The bundled specification could not be read — {said}",
+  "cmd.opened_interpretation_whole": "  Look at the work as a whole before the Chain goes on or closes. In the project folder now and left out of the record (delivered with the folder, never restored by GIL):\n{outside}  Write in whole_check the command you ran on the files as they are that uses the whole deliverable the way the request will judge it (the full test suite, the real entry point without mocks, a comparison with a reference), and what it showed. Checks of one item at a time do not show that the parts work together; what this shows failing becomes a new item. Write in outside_record, for each path above, whether it belongs in what is delivered (none if the list is empty); what does not becomes an item that removes it.\n",
+  "cmd.outside_record_none": "    (none)\n",
+  "evidence.whole_check_required": "The Interpretation has no whole_check. Before this Chain goes on or closes, run one command on the files as they are that uses the whole deliverable the way the request will judge it, and write the command and what it showed. Checks of one item at a time do not show that the parts work together.",
+  "evidence.outside_record_required": "The Interpretation has no outside_record. These are in the project folder, left out of the record, and delivered with it: {paths}. Write for each whether it belongs in what is delivered; what does not becomes an item that removes it."
 }

@@ -1483,6 +1483,15 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
             }).collect();
             out.push_str(&tr!("cmd.opened_interpretation_unsolved", lines = lines));
         }
+        // Before the Chain goes on or closes, the work is looked at as a whole: what each item's
+        // Experiments showed, and what the folder holds that the record does not. Item checks one
+        // at a time left a method the grader calls unwritten, and a folder left in the project made
+        // the submission refused (2026-11-29).
+        let outside = session.outside_record();
+        let outside = if outside.is_empty() { text("cmd.outside_record_none").to_owned() }
+            else { outside.iter().map(|path| format!("    {path}\n")).collect() };
+        out.push_str(&chain_ledger(session.project()));
+        out.push_str(&tr!("cmd.opened_interpretation_whole", outside = outside));
     }
     #[cfg(feature = "approved-plan")]
     if opened.kind == crate::NodeKind::Define && session.project().exploration_contract() {
@@ -1780,6 +1789,10 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
         if subject.contains("interpretation") && project.plan_approved_in_chain() && !project.unsolved_items().is_empty() {
             fields.insert("untried".into(), "for each unsolved problem, a method not yet tried (a stand-in for a check that cannot be made here counts) | none".into());
             fields.insert("why_nothing_more".into(), "with untried none only: why nothing more can be tried".into());
+        }
+        if subject.contains("interpretation") && project.plan_approved_in_chain() {
+            fields.insert("whole_check".into(), "the command run on the files as they are that uses the whole deliverable as it will be judged, and what it showed".into());
+            fields.insert("outside_record".into(), "for each path the receipt listed outside the record: belongs in what is delivered or not | none".into());
         }
         if subject.contains("interpretation") && !project.plan_approved_in_chain() {
             fields.insert("major_problems".into(), "M1: <a result the request asks for> — judged by <what shows it is done>\nM2: …".into());
