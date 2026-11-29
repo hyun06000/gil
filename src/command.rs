@@ -1778,7 +1778,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             if project.plan_document().is_some() { fields.insert("plan_document".into(), PLAN_DOCUMENT_PATH.into()); }
         }
         if subject.contains("interpretation") && project.plan_approved_in_chain() && !project.unsolved_items().is_empty() {
-            fields.insert("untried".into(), "for each unsolved problem, a method not yet tried | none".into());
+            fields.insert("untried".into(), "for each unsolved problem, a method not yet tried (a stand-in for a check that cannot be made here counts) | none".into());
             fields.insert("why_nothing_more".into(), "with untried none only: why nothing more can be tried".into());
         }
         if subject.contains("interpretation") && !project.plan_approved_in_chain() {
