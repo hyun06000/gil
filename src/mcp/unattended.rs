@@ -166,7 +166,26 @@ fn said_once(root: &str, blocks: &mut [String]) {
     told.extend(now);
 }
 
+/// Sentences that send the agent to a Monitor button and to end its turn. An unattended session has
+/// no Monitor, and the decision arrives in the same answer; the receipt said both at once (2026-11-30).
+const MONITOR_WAITS: [&str; 2] = ["guide.plan.waiting", "ctx.plan.waiting"];
+
+fn without_monitor_waits(said: &str) -> String {
+    let mut out = said.to_owned();
+    for locale in crate::locale::Locale::ALL {
+        for key in MONITOR_WAITS {
+            let template = crate::locale::text_in(locale, key).trim();
+            if template.is_empty() { continue; }
+            let pattern = template.split(|c| c == '{' || c == '}').enumerate()
+                .map(|(i, part)| if i % 2 == 0 { regex::escape(part) } else { ".*?".to_owned() }).collect::<String>();
+            if let Ok(re) = regex::Regex::new(&pattern) { out = re.replace_all(&out, "").into_owned(); }
+        }
+    }
+    out
+}
+
 fn without_repeats(said: &str) -> String {
+    let said = &without_monitor_waits(said);
     let mut out = said.to_owned();
     for locale in crate::locale::Locale::ALL {
         for key in REPEATED {
@@ -209,9 +228,17 @@ pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bo
                 }
             }
             fields.remove("executed_cycles");
-            // A proposal's answer does not send the agent's own draft back to it.
-            if name == "gil_plan_propose" && let Some(proposal) = fields.get_mut("proposal").and_then(Value::as_object_mut) {
-                proposal.remove("draft");
+            // A proposal's answer does not send the agent's own draft back to it, nor the plan's items.
+            if name == "gil_plan_propose" {
+                if let Some(proposal) = fields.get_mut("proposal").and_then(Value::as_object_mut) { proposal.remove("draft"); }
+                if let Some(plan) = fields.get_mut("active_plan").and_then(Value::as_object_mut) { plan.remove("items"); }
+            }
+            // A pending proposal that keeps the items unchanged (a closing one) does not carry them
+            // a second time beside the active plan: at a close the two made a 34k answer (2026-11-30).
+            let active_items = fields.get("active_plan").and_then(|plan| plan.get("items")).cloned();
+            if let Some(draft) = fields.get_mut("proposal").and_then(|proposal| proposal.get_mut("draft")).and_then(Value::as_object_mut)
+                && active_items.is_some() && draft.get("items") == active_items.as_ref() {
+                draft.insert("items".into(), json!("unchanged: active_plan.items"));
             }
             // The approved proposal is the active plan: its draft repeats every item.
             let active_revision = fields.get("active_plan").and_then(|plan| plan.get("revision")).cloned();

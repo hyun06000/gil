@@ -891,8 +891,12 @@ impl ProjectSession {
         if let (Ok(Some(policy)), Ok(root)) = (self.approved_policy(), self.root())
             && let Ok(evaluation) = artifact::evaluate_scope(&root, &policy) {
             use crate::artifact::start_policy::ExclusionReason;
+            // Regenerated caches and OS metadata are left out: listed, each trial took a
+            // `__pycache__/` for something to remove and opened a second closing round (2026-11-30).
+            let harmless: Vec<String> = crate::artifact::start_policy::catalog().into_iter()
+                .filter(|rec| matches!(rec.category.code(), "cache" | "os_metadata")).flat_map(|rec| rec.rules).collect();
             return evaluation.excluded().iter()
-                .filter(|entry| matches!(entry.reason, ExclusionReason::Rule(_)))
+                .filter(|entry| matches!(&entry.reason, ExclusionReason::Rule(rule) if !harmless.contains(&rule.pattern)))
                 .map(|entry| format!("{}{}", entry.path.as_str(), if entry.kind.code() == "directory" { "/" } else { "" }))
                 .collect();
         }

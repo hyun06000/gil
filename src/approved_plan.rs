@@ -686,12 +686,18 @@ impl Project {
         // problem is already in the record; whether its success was deserved is not judged here.
         if state.exploration() && draft.synthesis.get("chain_verdict").map(String::as_str) == Some("success") {
             let chain = self.current_chain().expect("an approved plan lives in a Chain");
-            let succeeded = |execution: &Execution| chain.cycles().nodes().iter()
-                .find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref)
-                .is_some_and(|cycle| cycle.is_closed() && cycle.report().and_then(|report| report.get("verdict")) == Some("success"));
-            let open: Vec<&str> = draft.items.iter().filter(|item| !state.linked(&item.id).any(succeeded)).map(|item| item.id.as_str()).collect();
+            let cycle_of = |execution: &Execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref);
+            let open: Vec<&str> = draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution)
+                .is_some_and(|cycle| cycle.is_closed() && cycle.report().and_then(|report| report.get("verdict")) == Some("success"))))
+                .map(|item| item.id.as_str()).collect();
             if !open.is_empty() {
                 return Err(bad(&crate::tr!("plan.err.closing_success_needs_experiments", ids = open.join(", "))));
+            }
+            // A success that saw less than the item's own observation does not solve the item.
+            let weaker: Vec<&str> = draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution).is_some_and(solves_item)))
+                .map(|item| item.id.as_str()).collect();
+            if !weaker.is_empty() {
+                return Err(bad(&crate::tr!("plan.err.success_not_same", items = weaker.join(", "))));
             }
         }
         // A Chain is not proposed closed as a failure while its Interview named methods not yet tried
@@ -800,8 +806,7 @@ impl Project {
         let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
         let Some(plan) = state.active(chain).filter(|_| state.exploration()) else { return Vec::new() };
         let cycle_of = |execution: &Execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref);
-        plan.draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution)
-            .is_some_and(|cycle| cycle.is_closed() && cycle.report().and_then(|report| report.get("verdict")) == Some("success"))))
+        plan.draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution).is_some_and(solves_item)))
             .map(|item| (item.clone(), state.linked(&item.id).filter_map(|execution| cycle_of(execution)).last().map(|cycle| cycle.id().to_ref())))
             .collect()
     }
@@ -991,4 +996,17 @@ pub(crate) fn report_text(report: &Report) -> String {
             )
         })
         .collect()
+}
+
+
+/// Whether this Experiment solved the item it served: it closed as a success, and its Analysis set
+/// what it saw beside the approved item's observation as `same`. A success of a check easier than
+/// the item (a stand-in, a narrower benchmark) closed Chains as successes with the graded criterion
+/// never observed (2026-11-30); it leaves the item unsolved, so a later Interview asks what is left
+/// untried. An Analysis written before `against_item` existed counts as `same`.
+fn solves_item(cycle: &crate::Cycle) -> bool {
+    if !cycle.is_closed() || cycle.report().and_then(|report| report.get("verdict")) != Some("success") { return false; }
+    let against = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis)
+        .and_then(|node| node.report.as_ref()).and_then(|report| report.get("against_item"));
+    against.is_none_or(|said| said.trim().split(|c: char| !c.is_alphanumeric()).next().is_some_and(|word| word.eq_ignore_ascii_case("same")))
 }
