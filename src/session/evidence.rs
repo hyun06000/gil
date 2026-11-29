@@ -105,6 +105,20 @@ impl ProjectSession {
                 return Err(SessionError::Evidence(crate::locale::text("evidence.major_problems_shape").into()));
             }
         }
+        // A later Interview of a Chain whose plan still has unsolved problems answers, before
+        // anything is proposed, what has not been tried for them; or, when nothing is left to try,
+        // why. Closing a Chain as a failure had become the way out while time was left (2026-11-29).
+        #[cfg(feature = "approved-plan")]
+        if node.kind == NodeKind::Interpretation && self.project.exploration_contract() && self.project.plan_approved_in_chain()
+            && !self.project.unsolved_items().is_empty() {
+            let untried = report.get("untried").map(str::trim).unwrap_or("");
+            if untried.is_empty() {
+                return Err(SessionError::Evidence(crate::locale::text("evidence.untried_required").into()));
+            }
+            if untried.eq_ignore_ascii_case("none") && report.get("why_nothing_more").is_none_or(|why| why.trim().is_empty()) {
+                return Err(SessionError::Evidence(crate::locale::text("evidence.why_nothing_more_required").into()));
+            }
+        }
         if cycle.kind() != CycleKind::Experiment { return Ok(report); }
         // Exploration contract: the Analysis answers the Define's one observation with a boolean,
         // true or false, and an Outcome is a success only when neither answer was false. The Core

@@ -1465,6 +1465,25 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
             out.push_str(&tr!("cmd.opened_synthesis_tree", majors = indent(listed.trim())));
         }
     }
+    // A later Interview's Interpretation sees what is still unsolved and what each last attempt
+    // reflected, where it is asked what has not been tried.
+    #[cfg(feature = "approved-plan")]
+    if opened.kind == crate::NodeKind::Interpretation && session.project().exploration_contract() && session.project().plan_approved_in_chain() {
+        let unsolved = session.project().unsolved_items();
+        if !unsolved.is_empty() {
+            let cycles = session.project().cycles();
+            let lines: String = unsolved.iter().map(|(item, last)| {
+                let place = if item.part_of.is_empty() { String::new() } else { format!(" [{}]", item.part_of) };
+                let tried = last.and_then(|at| cycles.nodes().iter().find(|cycle| cycle.id().to_ref() == at)).map(|cycle| {
+                    let report = cycle.report();
+                    let said = |field: &str| report.and_then(|r| r.get(field)).map(|v| v.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect::<String>()).unwrap_or_default();
+                    format!("{} {}: {}", cycle.id().to_ref(), said("verdict"), said("reflection"))
+                }).unwrap_or_else(|| "no Experiment".into());
+                format!("  {}{place}: {}\n    {tried}\n", item.id, item.question)
+            }).collect();
+            out.push_str(&tr!("cmd.opened_interpretation_unsolved", lines = lines));
+        }
+    }
     #[cfg(feature = "approved-plan")]
     if opened.kind == crate::NodeKind::Define && session.project().exploration_contract() {
         if let Some(item) = session.project().current_plan_item() {
@@ -1757,6 +1776,10 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             fields.insert("command".into(), "…".into());
             fields.insert("observed".into(), "…".into());
             if project.plan_document().is_some() { fields.insert("plan_document".into(), PLAN_DOCUMENT_PATH.into()); }
+        }
+        if subject.contains("interpretation") && project.plan_approved_in_chain() && !project.unsolved_items().is_empty() {
+            fields.insert("untried".into(), "for each unsolved problem, a method not yet tried | none".into());
+            fields.insert("why_nothing_more".into(), "with untried none only: why nothing more can be tried".into());
         }
         if subject.contains("interpretation") && !project.plan_approved_in_chain() {
             fields.insert("major_problems".into(), "M1: <a result the request asks for> — judged by <what shows it is done>\nM2: …".into());

@@ -519,6 +519,47 @@ fn an_unjudged_result_hands_on_and_a_failed_chain_goes_back_to_a_named_world() {
     ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "its Interview goes on from a clean folder");
 }
 
+/// While problems of the plan are unsolved, a later Interview asks what has not been tried; a
+/// method named there becomes a new item instead of the Chain being closed as a failure.
+#[cfg(all(feature = "tracking-policy", unix))]
+#[test]
+fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure() {
+    let mut r = rig("unattended-go-on", &[("app.py", "print('first')\n")], json!({"start_kind":"tracked_scope"}));
+    ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    interview(&mut r, &["R1"]);
+    let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+
+    ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview with R1 unsolved");
+    let question = step_ref(&ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question"), "question");
+    ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
+    let opened = ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
+    let interpretation = step_ref(&opened, "interpretation");
+    let shown = everything(&opened);
+    assert!(shown.contains("R1") && shown.contains("untried") && shown.contains("no Experiment"), "the unsolved problems are listed: {shown}");
+    let bare = refused(raw(&mut r, json!({"interpretation":"닫자","unresolved":"없음"})), "an Interpretation without untried");
+    assert!(everything(&bare).contains("untried"), "{bare}");
+    refused(raw(&mut r, json!({"interpretation":"닫자","unresolved":"없음","untried":"none"})), "none without why_nothing_more");
+    ok(raw(&mut r, json!({"interpretation":"R1 은 작은 시험부터 다시 한다","unresolved":"없음","untried":"R1: 입력 하나로 좁힌 시험"})), "a method not yet tried");
+
+    ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    let basis = vec![question, interpretation];
+    let closing = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "failure")])})), "a failure close while a method is listed"));
+    assert!(closing.contains("untried") && closing.contains("chain_verdict"), "{closing}");
+    let proposed = ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1", "R2"], &basis, &[])})), "the method as a new item");
+    assert_eq!(awaiting(&proposed), json!(["plan"]));
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "plan", &waits[0]["digest"], "approve"), "runner approves the new item");
+    let read = r.read();
+    ok(r.model("gil_close", json!({"report":read["close_report"]})), "close synthesis");
+    let synthesis = read["proposal"]["synthesis_ref"].as_str().unwrap().to_owned();
+    let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
+    ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 새 방법을 항목으로 더했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 이어 간다\n")})), "close outcome");
+    ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome}\nhandoff_summary: R2 로 이어 간다\nnext_direction.action: open_child\nnext_direction.reason: 새 항목의 실험\n")})), "close the Interview");
+    r.open_experiment("R2");
+}
+
 /// Two refusals say what is wrong in words an agent can act on: an item id outside the allowed
 /// characters is named with the rule, and an evidence file that is not there is said to be not there.
 #[cfg(all(feature = "tracking-policy", unix))]
