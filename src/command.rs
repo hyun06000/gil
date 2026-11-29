@@ -1497,6 +1497,10 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     if opened.kind == crate::NodeKind::Define && session.project().exploration_contract() {
         if let Some(item) = session.project().current_plan_item() {
             out.push_str(&tr!("cmd.opened_define_requirement", marker = text("receipt.marker.exploration"), item = item.id));
+            // The item this Define serves, in full: a plan view outside a Synthesis names items by
+            // id, place and question only.
+            out.push_str(&tr!("cmd.opened_define_item", question = item.question, observation = item.done_when,
+                command = if item.command.is_empty() { "—" } else { &item.command }, source = if item.source.is_empty() { "—" } else { &item.source }));
         }
     }
     #[cfg(feature = "approved-plan")]

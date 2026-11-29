@@ -148,6 +148,17 @@ pub(super) fn next_link(root: &str) -> Option<String> {
         plan.revision, plan.digest, if unopened.is_empty() { "none".to_owned() } else { ids(&unopened.iter().map(|item| (*item).clone()).collect::<Vec<_>>()) }, ids(&plan.draft.items)))
 }
 
+/// Whether the plan's items are copied now: a Synthesis is open in a Chain that already has an
+/// approved plan, and its proposal keeps the existing items unchanged. Only then does a plan view
+/// carry every item in full.
+pub(super) fn copying_items(root: &str) -> bool {
+    let Ok(s) = session(root) else { return true };
+    let p = s.project();
+    let cycle = p.current_cycle();
+    let synthesis_open = cycle.step_now_open().and_then(|at| cycle.steps().node(at)).is_some_and(|node| node.kind == crate::NodeKind::Synthesis);
+    !p.plan_approved_in_chain() || synthesis_open
+}
+
 /// The stored name of an item's observation, as the model reads it.
 fn observation_named(value: &mut Value) {
     match value {
