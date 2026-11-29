@@ -686,19 +686,13 @@ pub enum HelpError {
 impl fmt::Display for HelpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            HelpError::NotAnAddress { input, why } => {
-                write!(f, "{input:?} 는 도움말 주제의 주소가 아니다 — {why}")
-            }
-            // 무관한 전체 목록을 늘어놓지 않는다. 여기서 필요한 것은 그 주제가 없다는 사실뿐이다.
-            HelpError::NoSuchTopic { input } => {
-                write!(f, "그 도움말 주제는 없다: {input}")
-            }
-            HelpError::Broken { said } => {
-                write!(f, "함께 실린 도움말이 온전하지 않다 — {said}")
-            }
-            HelpError::NoGrammar(source) => {
-                write!(f, "함께 실린 명세를 읽지 못했다 — {source}")
-            }
+            // 세션의 말로 한다 — en 세션의 모델이 한국어 거절을 받고 같은 주제를 거듭 물었다(2026-11-29).
+            HelpError::NotAnAddress { input, why } => f.write_str(&crate::locale::text("help.err.not_an_address")
+                .replace("{input}", &format!("{input:?}")).replace("{why}", why)),
+            // 무관한 전체 목록을 늘어놓지 않는다. 그 주제가 없다는 사실과, 지금 위치의 주제를 찾는 길만 말한다.
+            HelpError::NoSuchTopic { input } => f.write_str(&crate::locale::text("help.err.no_such_topic").replace("{input}", input)),
+            HelpError::Broken { said } => f.write_str(&crate::locale::text("help.err.broken").replace("{said}", said)),
+            HelpError::NoGrammar(source) => f.write_str(&crate::locale::text("help.err.no_grammar").replace("{said}", &source.to_string())),
             HelpError::State { said } => write!(f, "{said}"),
         }
     }

@@ -1261,5 +1261,9 @@
   "scope.halt_record_missing": "此次中止没有可供确认的记录,暂不能解除。请在 Monitor 中重新记录该中止,然后在该界面确认。未做任何更改。",
   "scope.state_unconfirmed": "此请求之后无法回读记录,因此当前状态未确认。本次尝试所确认的事实另行列出;其余不作假设。",
   "scope.next.state_unconfirmed": "在做任何事之前请重新读取 gil_scope_status。不要重复请求。",
-  "scope.halt_stopped_before_approval_save": "在应用此批准期间收到立即归档中止请求,因此未保存或应用新策略。批准响应仍已记录;解除中止后需批准新提案。"
+  "scope.halt_stopped_before_approval_save": "在应用此批准期间收到立即归档中止请求,因此未保存或应用新策略。批准响应仍已记录;解除中止后需批准新提案。",
+  "help.err.not_an_address": "{input} 不是帮助主题的地址 — {why}",
+  "help.err.no_such_topic": "没有这个帮助主题: {input}。不带主题调用 gil_help 会列出适合当前位置的主题。",
+  "help.err.broken": "随附的帮助不完整 — {said}",
+  "help.err.no_grammar": "无法读取随附的规格 — {said}"
 }

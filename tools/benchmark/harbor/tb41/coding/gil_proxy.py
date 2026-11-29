@@ -32,7 +32,7 @@ class Proxy:
         self.logs = Path(logs)
         self.logs.mkdir(parents=True, exist_ok=True)
         self.record = self.logs / "gil-record"
-        self.gil = Gil(binary, root, record=self.record)
+        self.gil = Gil(binary, root, record=self.record, whole=True)
         self.calls = (self.logs / "gil-calls.jsonl").open("a")
         self.closed = False
         # The product server's own tool definitions, minus the runner's, plus the stand-in user.

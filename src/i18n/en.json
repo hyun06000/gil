@@ -1261,5 +1261,9 @@
   "scope.halt_record_missing": "This halt has no record to confirm against, so it cannot be released yet. Record the halt again in the Monitor, then confirm on that screen. Nothing was changed.",
   "scope.state_unconfirmed": "The record could not be read back after this request, so the current state is not confirmed. What the attempt itself established is listed separately; nothing else is assumed.",
   "scope.next.state_unconfirmed": "Read gil_scope_status again before doing anything. Do not repeat the request.",
-  "scope.halt_stopped_before_approval_save": "An archive halt was requested while this approval was being applied, so the new policy was not saved or applied. The approval response stays recorded; after the halt is released a new proposal must be approved."
+  "scope.halt_stopped_before_approval_save": "An archive halt was requested while this approval was being applied, so the new policy was not saved or applied. The approval response stays recorded; after the halt is released a new proposal must be approved.",
+  "help.err.not_an_address": "{input} is not the address of a help topic — {why}",
+  "help.err.no_such_topic": "There is no help topic {input}. gil_help without a topic lists the topics for where the project stands.",
+  "help.err.broken": "The bundled help is not intact — {said}",
+  "help.err.no_grammar": "The bundled specification could not be read — {said}"
 }

@@ -173,12 +173,25 @@ pub(super) fn concise(name: &str, result: &mut CallToolResult) {
         }
         if let Some(said) = fields.get("said").and_then(Value::as_str).map(without_repeats) { fields.insert("said".into(), said.into()); }
     }
-    let after = result.structured_content.as_ref().map(Value::to_string);
+    let after = result.structured_content.as_ref().map(short_fields_first);
     result.content = result.content.iter().map(|block| match block.as_text() {
         Some(said) if Some(&said.text) == before.as_ref() => rmcp::model::ContentBlock::text(after.clone().unwrap_or_default()),
         Some(said) => rmcp::model::ContentBlock::text(without_repeats(&said.text)),
         None => block.clone(),
     }).collect();
+}
+
+/// The fields as JSON text with the shortest first. An agent's harness cuts a long tool answer
+/// (Codex keeps about 10k tokens), and the fields are otherwise written in name order: at the
+/// close of a Chain `active_plan` with every item came before `close_report`, and the cut took the
+/// report the agent was told to copy (2026-11-29, 3 of 15 Chains never closed). Written this way, a
+/// cut answer loses only the end of its longest field.
+fn short_fields_first(fields: &Value) -> String {
+    let Some(map) = fields.as_object() else { return fields.to_string() };
+    let mut written: Vec<(String, String)> = map.iter()
+        .map(|(key, value)| (Value::String(key.clone()).to_string(), value.to_string())).collect();
+    written.sort_by_key(|(_, value)| value.len());
+    format!("{{{}}}", written.iter().map(|(key, value)| format!("{key}:{value}")).collect::<Vec<_>>().join(","))
 }
 
 pub(super) fn note(waits: &[Value]) -> Option<(String, Value)> {
@@ -264,4 +277,18 @@ pub(super) fn catalog(tools: &[Tool]) -> Vec<Tool> {
             "_meta":{"ui":{"visibility":["runner"]}}})).expect("unattended catalog"));
     }
     kept
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cut_answer_loses_only_the_end_of_its_longest_field() {
+        let fields = json!({"active_plan":{"items":["x".repeat(5000)]}, "close_report":{"approved":"yes"}, "ok":true});
+        let written = short_fields_first(&fields);
+        assert_eq!(serde_json::from_str::<Value>(&written).unwrap(), fields, "the same fields");
+        let report = written.find("close_report").unwrap();
+        assert!(written.find("\"ok\"").unwrap() < report && report < written.find("active_plan").unwrap(), "{written}");
+    }
 }

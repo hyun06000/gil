@@ -460,6 +460,9 @@ fn an_unjudged_result_hands_on_and_a_failed_chain_goes_back_to_a_named_world() {
     verify(&mut r, c2, "print('second')\n");
     let unnamed = refused(raw(&mut r, json!({"hypothesis_fit":"모른다","problem_solved":"unknown","success_condition_met":"unknown","unverified":"none","guardrail_triggered":"no","interpretation":"잴 수단이 없었다"})), "unknown with nothing unverified");
     assert!(everything(&unnamed).contains("unverified"), "{unnamed}");
+    // `none` with words that place it is still none: here it contradicts unknown, as a bare none does.
+    let placed = refused(raw(&mut r, json!({"hypothesis_fit":"모른다","problem_solved":"unknown","success_condition_met":"unknown","unverified":"none for this Define; speed lies outside it","guardrail_triggered":"no","interpretation":"잴 수단이 없었다"})), "unknown with a placed none");
+    assert!(everything(&placed).contains("unknown"), "{placed}");
     ok(raw(&mut r, json!({"hypothesis_fit":"모른다","problem_solved":"unknown","success_condition_met":"unknown","unverified":"속도를 잴 기준 구현이 없었다","guardrail_triggered":"no","interpretation":"잴 수단이 없었다"})), "an Analysis that could not judge");
     let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
     let as_failure = refused(raw(&mut r, json!({"verdict":"failure","lesson":"못 쟀다","changed":"app.py","next_direction.action":"close_cycle","next_direction.reason":"판정"})), "an unjudged result called a failure");
@@ -617,6 +620,8 @@ fn a_refused_verify_or_analysis_shows_the_fields_the_exploration_contract_asks_f
     let hedged = refused(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":true,"success_condition_met":true,"unverified":"the rest was not checked","guardrail_triggered":"no","interpretation":"봤다"}})), "true beside something unverified");
     let shown = everything(&hedged);
     assert!(shown.contains("unverified") && shown.contains("true | false"), "{shown}");
+    // "none of …" names what was not seen.
+    refused(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":true,"success_condition_met":true,"unverified":"none of the edge cases were run","guardrail_triggered":"no","interpretation":"봤다"}})), "true beside none of");
     ok(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":false,"success_condition_met":false,"unverified":"the rest was not checked","guardrail_triggered":"no","interpretation":"봤다"}})), "false beside something unverified");
     // An Outcome cannot call that a success, and the Chain cannot be proposed closed as one.
     ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
