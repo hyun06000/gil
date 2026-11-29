@@ -1265,5 +1265,9 @@
   "help.err.not_an_address": "{input} 는 도움말 주제의 주소가 아니다 — {why}",
   "help.err.no_such_topic": "그 도움말 주제는 없다: {input}. 주제 없이 부른 gil_help 가 지금 위치에 맞는 주제들을 보여 준다.",
   "help.err.broken": "함께 실린 도움말이 온전하지 않다 — {said}",
-  "help.err.no_grammar": "함께 실린 명세를 읽지 못했다 — {said}"
+  "help.err.no_grammar": "함께 실린 명세를 읽지 못했다 — {said}",
+  "cmd.opened_interpretation_whole": "  Chain 을 이어 가거나 닫기 전에 일을 전체로 본다. 지금 프로젝트 폴더에 있고 기록에서 빠진 것(폴더와 함께 전달되고, GIL 이 되돌리지 않는다):\n{outside}  whole_check 에는 지금 파일 그대로에서, 요청이 판정할 방식대로 결과물 전체를 쓰는 명령(전체 시험, mock 없는 실제 진입점, 기준 구현과의 비교)을 실행한 그 명령과 결과를 적는다. 항목 하나씩의 확인은 부분들이 함께 동작함을 보여 주지 않는다. 여기서 실패로 드러난 것은 새 항목이 된다. outside_record 에는 위 경로마다 전달물에 속하는지 적는다(목록이 비었으면 none). 속하지 않는 것은 그것을 지우는 항목이 된다.\n",
+  "cmd.outside_record_none": "    (없음)\n",
+  "evidence.whole_check_required": "Interpretation 에 whole_check 가 없다. 이 Chain 을 이어 가거나 닫기 전에, 지금 파일 그대로에서 요청이 판정할 방식대로 결과물 전체를 쓰는 명령 하나를 실행하고 그 명령과 결과를 적는다. 항목 하나씩의 확인은 부분들이 함께 동작함을 보여 주지 않는다.",
+  "evidence.outside_record_required": "Interpretation 에 outside_record 가 없다. 다음은 프로젝트 폴더에 있고 기록에서 빠졌으며 폴더와 함께 전달된다: {paths}. 각각 전달물에 속하는지 적는다. 속하지 않는 것은 그것을 지우는 항목이 된다."
 }

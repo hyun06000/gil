@@ -1265,5 +1265,9 @@
   "help.err.not_an_address": "{input} 不是帮助主题的地址 — {why}",
   "help.err.no_such_topic": "没有这个帮助主题: {input}。不带主题调用 gil_help 会列出适合当前位置的主题。",
   "help.err.broken": "随附的帮助不完整 — {said}",
-  "help.err.no_grammar": "无法读取随附的规格 — {said}"
+  "help.err.no_grammar": "无法读取随附的规格 — {said}",
+  "cmd.opened_interpretation_whole": "  在 Chain 继续或关闭之前，把工作作为整体来看。现在在项目文件夹中、但不在记录里的(随文件夹一起交付，GIL 不会还原):\n{outside}  在 whole_check 中写下：在当前文件上，按请求将要评判的方式使用整个交付物的命令(完整测试、不带 mock 的真实入口、与参考实现的比较)，以及它显示了什么。逐项的检查不能说明各部分能一起工作；这里显示失败的会成为新条目。在 outside_record 中为上面的每个路径写明它是否属于交付物(列表为空时写 none)；不属于的会成为删除它的条目。\n",
+  "cmd.outside_record_none": "    (无)\n",
+  "evidence.whole_check_required": "Interpretation 没有 whole_check。在这个 Chain 继续或关闭之前，在当前文件上运行一个按请求评判方式使用整个交付物的命令，并写下命令和它显示的内容。逐项的检查不能说明各部分能一起工作。",
+  "evidence.outside_record_required": "Interpretation 没有 outside_record。以下内容在项目文件夹中、不在记录里，并会随文件夹一起交付: {paths}。为每一项写明它是否属于交付物；不属于的会成为删除它的条目。"
 }

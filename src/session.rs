@@ -881,6 +881,24 @@ impl ProjectSession {
         capture(root, store)
     }
 
+    /// What is in the project folder now and left out of the record by the approved `.gilignore`
+    /// (GIL's own system entries aside): a directory as `name/`, its inside not looked at, nothing
+    /// read. It is delivered with the folder and never restored. A trial's `.venv` left there made
+    /// the grader refuse the whole submission, and GIL had not seen it (2026-11-29). Empty without a
+    /// tracking policy or when the folder cannot be evaluated.
+    pub fn outside_record(&self) -> Vec<String> {
+        #[cfg(all(feature = "tracking-policy", unix))]
+        if let (Ok(Some(policy)), Ok(root)) = (self.approved_policy(), self.root())
+            && let Ok(evaluation) = artifact::evaluate_scope(&root, &policy) {
+            use crate::artifact::start_policy::ExclusionReason;
+            return evaluation.excluded().iter()
+                .filter(|entry| matches!(entry.reason, ExclusionReason::Rule(_)))
+                .map(|entry| format!("{}{}", entry.path.as_str(), if entry.kind.code() == "directory" { "/" } else { "" }))
+                .collect();
+        }
+        Vec::new()
+    }
+
     /// 형식 10/11 의 적용 정책을 원문 객체에서 다시 해석한다(load 가 이미 검사한 같은 판). 다른 형식은 `None`.
     #[cfg(all(feature = "tracking-policy", unix))]
     pub(crate) fn approved_policy(&self) -> Result<Option<crate::artifact::start_policy::ApprovedPolicy>, SessionError> {

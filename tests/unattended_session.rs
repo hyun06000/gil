@@ -537,14 +537,26 @@ fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure(
     ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview with R1 unsolved");
     let question = step_ref(&ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question"), "question");
     ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
+    // Something the record leaves out, as an installed package folder is.
+    r.write("node_modules/left.js", "x\n");
     let opened = ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
     let interpretation = step_ref(&opened, "interpretation");
     let shown = everything(&opened);
     assert!(shown.contains("R1") && shown.contains("untried") && shown.contains("no Experiment"), "the unsolved problems are listed: {shown}");
+    // The work is looked at as a whole: the ledger, and what the folder holds outside the record.
+    assert!(shown.contains("whole_check") && shown.contains("node_modules/") && shown.contains("outside_record"), "{shown}");
     let bare = refused(raw(&mut r, json!({"interpretation":"닫자","unresolved":"없음"})), "an Interpretation without untried");
     assert!(everything(&bare).contains("untried"), "{bare}");
     refused(raw(&mut r, json!({"interpretation":"닫자","unresolved":"없음","untried":"none"})), "none without why_nothing_more");
-    ok(raw(&mut r, json!({"interpretation":"R1 은 작은 시험부터 다시 한다","unresolved":"없음","untried":"R1: 입력 하나로 좁힌 시험"})), "a method not yet tried");
+    let tried = json!({"interpretation":"R1 은 작은 시험부터 다시 한다","unresolved":"없음","untried":"R1: 입력 하나로 좁힌 시험"});
+    let partial = refused(raw(&mut r, tried.clone()), "no check of the whole");
+    assert!(everything(&partial).contains("whole_check"), "{partial}");
+    let mut whole = tried.clone();
+    whole["whole_check"] = json!("python3 app.py — printed first");
+    let left = refused(raw(&mut r, whole.clone()), "nothing said of what lies outside the record");
+    assert!(everything(&left).contains("node_modules/"), "{left}");
+    whole["outside_record"] = json!("node_modules/: not delivered, an item removes it");
+    ok(raw(&mut r, whole), "a method not yet tried, the whole checked");
 
     ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
     let basis = vec![question, interpretation];

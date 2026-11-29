@@ -119,6 +119,20 @@ impl ProjectSession {
                 return Err(SessionError::Evidence(crate::locale::text("evidence.why_nothing_more_required").into()));
             }
         }
+        // Every later Interview looks at the work as a whole before the Chain goes on or closes:
+        // one check of the whole deliverable on the files as they are, and a word on each path the
+        // folder holds outside the record. The Core reads that they are written, not whether the
+        // check was good: that is the model's judgment.
+        #[cfg(feature = "approved-plan")]
+        if node.kind == NodeKind::Interpretation && self.project.exploration_contract() && self.project.plan_approved_in_chain() {
+            if report.get("whole_check").is_none_or(|value| value.trim().is_empty()) {
+                return Err(SessionError::Evidence(crate::locale::text("evidence.whole_check_required").into()));
+            }
+            let outside = self.outside_record();
+            if !outside.is_empty() && report.get("outside_record").is_none_or(|value| value.trim().is_empty()) {
+                return Err(SessionError::Evidence(crate::tr!("evidence.outside_record_required", paths = outside.join(", "))));
+            }
+        }
         if cycle.kind() != CycleKind::Experiment { return Ok(report); }
         // Exploration contract: the Analysis answers the Define's one observation with a boolean,
         // true or false, and an Outcome is a success only when neither answer was false. The Core
