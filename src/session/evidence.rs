@@ -126,6 +126,15 @@ impl ProjectSession {
         #[cfg(feature = "approved-plan")]
         if self.project.exploration_contract() {
             const ANSWERS: [&str; 2] = ["problem_solved", "success_condition_met"];
+            /// `none`, also with words after it that place it ("none for this Define; X lies outside
+            /// it"): agents wrote that after being told to keep what lies outside the Define out of
+            /// unverified, and were refused as if they had named something unseen (2026-11-29).
+            /// "none of …" names what was not seen, so it is not none.
+            fn says_none(unverified: &str) -> bool {
+                let mut words = unverified.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty());
+                words.next().is_some_and(|first| first.eq_ignore_ascii_case("none"))
+                    && !words.next().is_some_and(|second| second.eq_ignore_ascii_case("of"))
+            }
             fn plain(value: Option<&str>) -> Option<&str> { value.map(str::trim).filter(|answer| matches!(*answer, "true" | "false" | "unknown")) }
             if node.kind == NodeKind::Analysis {
                 for field in ANSWERS {
@@ -139,7 +148,7 @@ impl ProjectSession {
                 if unverified.is_empty() {
                     return Err(refused(crate::locale::text("evidence.unverified_required")));
                 }
-                let nothing_left = unverified.eq_ignore_ascii_case("none");
+                let nothing_left = says_none(unverified);
                 if !nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("true")) {
                     return Err(refused(crate::locale::text("evidence.unverified_but_true")));
                 }

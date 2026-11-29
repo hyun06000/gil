@@ -88,8 +88,12 @@ class Server:
 
 
 class Gil:
-    def __init__(self, binary, root, record=None):
+    def __init__(self, binary, root, record=None, whole=False):
+        """`whole`: hand answers on uncut. An agent with its own harness (the proxy) cuts long answers
+        itself, and GIL writes them so that a cut loses the least; cutting here as well took the middle
+        of 151 answers and with it the report to close a Chain with (2026-11-29)."""
         self.root = str(root)
+        self.whole = whole
         self.record = record
         # What the folder already held under these names is the task's own, and stays.
         self.own = {name for name in ADDED if (Path(root) / name).exists()}
@@ -114,7 +118,7 @@ class Gil:
         if not isinstance(arguments, dict):
             raise ValueError("Tool arguments must be an object")
         refused, text, structured = self.server.call(name, arguments)
-        said = ("REFUSED: " if refused else "") + shortened(text)
+        said = ("REFUSED: " if refused else "") + (text if self.whole else shortened(text))
         answered = self.answer(structured.get("awaiting_user") or [])
         self.log.append({"tool": name, "refused": refused, "answered": answered})
         if answered:

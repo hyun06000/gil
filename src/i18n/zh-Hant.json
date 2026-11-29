@@ -1261,5 +1261,9 @@
   "scope.halt_record_missing": "此次中止沒有可供確認的記錄,暫不能解除。請在 Monitor 中重新記錄該中止,然後在該畫面確認。未做任何變更。",
   "scope.state_unconfirmed": "此請求之後無法回讀記錄,因此目前狀態未確認。本次嘗試所確認的事實另行列出;其餘不作假設。",
   "scope.next.state_unconfirmed": "在做任何事之前請重新讀取 gil_scope_status。不要重複請求。",
-  "scope.halt_stopped_before_approval_save": "在套用此核准期間收到立即封存中止請求,因此未儲存或套用新政策。核准回應仍已記錄;解除中止後需核准新提案。"
+  "scope.halt_stopped_before_approval_save": "在套用此核准期間收到立即封存中止請求,因此未儲存或套用新政策。核准回應仍已記錄;解除中止後需核准新提案。",
+  "help.err.not_an_address": "{input} 不是說明主題的位址 — {why}",
+  "help.err.no_such_topic": "沒有這個說明主題: {input}。不帶主題呼叫 gil_help 會列出適合目前位置的主題。",
+  "help.err.broken": "隨附的說明不完整 — {said}",
+  "help.err.no_grammar": "無法讀取隨附的規格 — {said}"
 }

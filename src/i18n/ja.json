@@ -1261,5 +1261,9 @@
   "scope.halt_record_missing": "この停止には確認の基になる記録がないため、まだ解除できません。Monitor で停止の記録を残し直してから、その画面で確認します。何も変更していません。",
   "scope.state_unconfirmed": "この要求の後に記録を読み直せなかったため、現在の状態は未確認です。試行で確認された事実は別に示します。それ以外は仮定しません。",
   "scope.next.state_unconfirmed": "何かをする前に gil_scope_status を読み直します。要求を繰り返しません。",
-  "scope.halt_stopped_before_approval_save": "この承認の適用中に即時アーカイブ停止が要求されたため、新しいポリシーは保存・適用されていません。承認応答は記録済みです。停止の解除後、新しい提案の承認が必要です。"
+  "scope.halt_stopped_before_approval_save": "この承認の適用中に即時アーカイブ停止が要求されたため、新しいポリシーは保存・適用されていません。承認応答は記録済みです。停止の解除後、新しい提案の承認が必要です。",
+  "help.err.not_an_address": "{input} はヘルプの主題のアドレスではない — {why}",
+  "help.err.no_such_topic": "そのヘルプの主題はない: {input}。主題なしで呼んだ gil_help が、いまの位置に合う主題を示す。",
+  "help.err.broken": "同梱のヘルプが完全ではない — {said}",
+  "help.err.no_grammar": "同梱の仕様を読めなかった — {said}"
 }

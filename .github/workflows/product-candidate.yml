@@ -506,7 +506,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y musl-tools
           rustup target add x86_64-unknown-linux-musl
-          cargo build --locked -p gil --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
+          # Release: the product ships optimized. Unoptimized, every GIL call that observes the folder
+          # took seconds once a trial installed packages in it (2026-11-29).
+          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
       - name: Install Harbor
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"
@@ -514,7 +516,7 @@ jobs:
       - name: Run and grade the pinned sound-change task
         env:
           GIL_HARBOR_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/debug/gil
+          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/gil
           PYTHONUNBUFFERED: '1'
         run: |
           export PATH="$RUNNER_TEMP/harbor/bin:$PATH"
@@ -598,7 +600,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y musl-tools
           rustup target add x86_64-unknown-linux-musl
-          cargo build --locked -p gil --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
+          # Release: the product ships optimized. Unoptimized, every GIL call that observes the folder
+          # took seconds once a trial installed packages in it (2026-11-29).
+          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
       - name: Install Harbor
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"
@@ -606,7 +610,7 @@ jobs:
       - name: Run and grade the pinned CPU task
         env:
           GIL_HARBOR_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/debug/gil
+          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/gil
           PYTHONUNBUFFERED: '1'
           TB_BUDGET_USD: ${{ inputs.cpu_budget_usd }}
           TB_CODEX_MODEL: ${{ inputs.cpu_codex_model }}

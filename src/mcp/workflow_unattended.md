@@ -4,7 +4,7 @@ GIL records how a problem gets solved: an Interview agrees what to solve, then s
 
 ### Bodies
 
-`gil_open` takes `contract` and `gil_close` takes `report` as JSON objects of fields, never as one text. A contract is `{"objective": "…", "next_action": "…", "done_when": "…"}`. A refusal shows the object to fill in: correct the field it names and send the call once more.
+`gil_open` takes `contract` and `gil_close` takes `report` as JSON objects of fields, never as one text. A contract is `{"objective": "…", "next_action": "…", "done_when": "…"}`. A refusal shows the object to fill in: correct the named field and send again.
 
 ### Start
 
@@ -12,9 +12,9 @@ GIL records how a problem gets solved: an Interview agrees what to solve, then s
 
 ### Interview
 
-Steps: question → interpretation → (another question only if something that changes the work is still unknown) → synthesis → outcome → the Cycle Report.
+Steps: question → interpretation → (another question only if something that changes the work is unknown) → synthesis → outcome → the Cycle Report.
 
-Look before you ask: before the first Question, read what the request points at and the files of the project it touches, until you can say how the relevant parts work today. Do not ask what the request or the project already answers.
+Look before you ask: before the first Question, read what the request points at and the files of the project it touches, until you can say how the relevant parts work today.
 
 - Question: ask the user only what would change what gets built, and close with the user's actual answer.
 - Interpretation: say what the answer settled. In the Interview that draws the first plan, lay the work out from the top:
@@ -23,7 +23,7 @@ Look before you ask: before the first Question, read what the request points at 
   - `edge_cases`: inputs and conditions the request implies but does not spell out (empty, boundary, malformed, repeated), one per line.
   - `hardest`: the part most likely to fail, and why.
   - `not_observable_here`: what cannot be observed here yet, and the means you will build to observe it, or none.
-- Synthesis: propose the plan as a tree with `gil_plan_propose({project_root, draft: {scope, items, synthesis}})`. Take the major problems one by one and split each into branches, and a branch again, until ONE observation decides each leaf. `items` are the leaves: `{id, part_of, question, observation, command, source}`. `part_of` is the leaf's path, major problem first (`M2 > timestamps > rollover`); every major problem needs at least one leaf. `observation` is the ONE observation that decides the question, `command` a command that can actually be run here to make it (not a placeholder), `source` the sentence of the request it comes from. Each anti-goal and each edge case belongs to some leaf. If nothing here can observe a leaf yet, the leaf that builds the means to observe it comes first; it is not a reason to leave the problem out. Once approved, `gil_plan_read.close_report` is the Report to close the Synthesis with, unchanged.
+- Synthesis: propose the plan as a tree with `gil_plan_propose({project_root, draft: {scope, items, synthesis}})`. Take the major problems one by one and split each into branches, and a branch again, until ONE observation decides each leaf. `items` are the leaves: `{id, part_of, question, observation, command, source}`. `part_of` is the leaf's path, major problem first (`M2 > timestamps > rollover`); every major problem needs at least one leaf. `observation` is the ONE observation that decides the question, `command` a command runnable here that makes it (not a placeholder), `source` the sentence of the request it comes from. Each anti-goal and each edge case belongs to some leaf. If nothing here can observe a leaf yet, the leaf that builds the means to observe it comes first; it is not a reason to leave the problem out. Once approved, `gil_plan_read.close_report` is the Report to close the Synthesis with, unchanged.
 - Outcome, then the Cycle Report with `next_direction.action: open_child`.
 
 The list of problems changes only in an Interview. To change it later, open a new Interview at a Cycle boundary (`gil_open(kind: interview)`) and propose again, copying the existing items unchanged from `gil_plan_read.active_plan.items` and adding new ones. A new Interview keeps the files as they are.
@@ -39,11 +39,11 @@ One Experiment answers one small question. Open it with `gil_open(kind: experime
 - Outcome: `verdict` is success (both answers true), failure (something was seen not to hold) or inconclusive (an unknown and no false: it could not be judged), and the lesson. On a failure, `changed` says what this Experiment changed in the files: going back returns the files, and only this record reaches the next Hypothesis.
 - The Cycle Report repeats the verdict and says what was and was not established (`analysis`), why it went that way and what you would do differently (`reflection`), and what follows. After a success, `next_direction.action: open_child` and open the next small Experiment. After an inconclusive result, also `open_child`: the files stay, and the next Experiment makes the missing observation. After a failure, `next_direction.action: revisit` with `next_direction.target_cycle_ref`, then call `gil_revisit` once: it puts the files back as that Cycle left them. Then open a new Experiment with a smaller problem or another method; do not repeat a method that failed.
 
-A success of one Experiment does not finish a requirement; several small Experiments may serve one.
+One Experiment's success does not finish a requirement; several may serve one.
 
 ### The files
 
-Only a Verify may change project files. If a close is refused because files changed outside a Verify, call `gil_restore`: it returns the tracked files to the recorded world, with no approval. Whatever you want to keep, make again in the next Verify.
+Only a Verify may change project files. If a close is refused because files changed outside a Verify, call `gil_restore`: it returns the tracked files to the recorded world. Whatever you want to keep, make again in the next Verify. Install what only checking needs (packages, a venv) outside the project folder: inside it, every GIL call reads it and it is delivered.
 
 ### Ending
 
