@@ -92,6 +92,9 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
         }
         let closed = ok(r.model("gil_close", json!({"report":report})), kind);
         assert!(awaiting(&closed).is_null(), "nothing waits for the user yet: {closed}");
+        // The plan's items are what the request judges, not atomic pieces: no receipt asks to split
+        // them further (Experiments split down to a smallest act in their own Define).
+        assert!(!everything(&closed).contains("원자 단위") && !everything(&closed).contains("Atomic check"), "{closed}");
     }
     let opened = ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
     let synthesis = step_ref(&opened, "synthesis");
@@ -99,6 +102,9 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
         // The first plan is a tree under the major problems the Interpretation listed: the receipt
         // puts them back, and a leaf that hangs under none of them is refused by name.
         assert!(everything(&opened).contains("M1: the fixture's result"), "{opened}");
+        for split in ["관측 하나가 잎 하나를 판정할 때까지", "until ONE observation decides each leaf", "원자 단위", "Atomic check", "as small as they can be made", "가능한 한 작게"] {
+            assert!(!everything(&opened).contains(split), "the Synthesis asks to split into atomic leaves ({split}): {opened}");
+        }
         let mut loose = draft(ids, &basis, &[]);
         loose["items"] = json!(ids.iter().map(|id| json!({"id":id,"question":"q","observation":"o","command":"true","source":"s"})).collect::<Vec<_>>());
         let no_path = r.c.request("tools/call", json!({"name":"gil_plan_propose","arguments":{"project_root":r.root,"draft":loose.clone()}}));
