@@ -1362,13 +1362,16 @@ impl Project {
         let node = cycle.steps().node(at).expect("방금 자리를 받아 왔다");
         let (kind, target) = (node.kind, cycle.step_ref(at));
         let (cycle_kind, cycle_ref) = (cycle.kind(), cycle.id().to_ref());
+        // The Synthesis Report gets the approval fields it left out before anything reads it; a
+        // plan-state refusal still comes after the tracking ones, as it always did.
+        let completed = self.complete_plan_close(kind, report.clone());
         // 형식 10/11: 중단 표식이 있으면 닫지 않고(T12), 기준점 보관을 기다리는 동안에는 종료 Synthesis 승인으로 나아가지 않는다(O-3).
         #[cfg(feature = "tracking-policy")]
         {
             self.refuse_while_halted().map_err(ActionError::Tracking)?;
-            self.refuse_closing_approval_while_waiting(kind, &report).map_err(ActionError::Tracking)?;
+            self.refuse_closing_approval_while_waiting(kind, completed.as_ref().unwrap_or(&report)).map_err(ActionError::Tracking)?;
         }
-        self.check_plan_close(kind, &report).map_err(ActionError::Plan)?;
+        let report = completed.map_err(ActionError::Plan)?;
         let result = match unachieved {
             Some(_) => EndResult::Unachieved,
             None => EndResult::Achieved,
