@@ -30,10 +30,10 @@ const LINE_LISTS: &[&str] = &["evidence_files", "basis_refs", "exploration_check
 
 /// A list value as the Report stores it: a list of one is that value, a list of paths or
 /// references is one per line, and any other list is points (`- `), one short fact each.
-fn list_text(name: &str, items: &[Value]) -> Result<String, &'static str> {
-    let items: Vec<&str> = items.iter().map(Value::as_str).collect::<Option<_>>().ok_or("a list holds strings only")?;
+fn list_text(name: &str, items: &[Value]) -> Result<String, String> {
+    let items: Vec<&str> = items.iter().map(Value::as_str).collect::<Option<_>>().ok_or_else(|| format!("the list in '{name}' holds strings only"))?;
     match items.as_slice() {
-        [] => Err("a list holds at least one string"),
+        [] => Err(format!("the list in '{name}' holds at least one string")),
         [one] => Ok(one.trim().to_owned()),
         _ if LINE_LISTS.contains(&name) => Ok(items.iter().map(|item| item.trim()).collect::<Vec<_>>().join("\n")),
         _ => Ok(items.iter().map(|item| format!("- {}", item.trim())).collect::<Vec<_>>().join("\n")),
@@ -42,14 +42,16 @@ fn list_text(name: &str, items: &[Value]) -> Result<String, &'static str> {
 
 /// The Report text of an object of string fields. Every value is written as a block, so nothing
 /// in a value — a colon, a leading space, a lone `|` — can be read as grammar.
-pub(crate) fn to_text(fields: &Map<String, Value>) -> Result<String, &'static str> {
+pub(crate) fn to_text(fields: &Map<String, Value>) -> Result<String, String> {
     let mut text = String::new();
     for (name, value) in fields {
         // A boolean answer (an Analysis's problem_solved, for one) is written as its word.
         let word = value.as_bool().map(|answer| if answer { "true".to_owned() } else { "false".to_owned() });
         let listed = match value.as_array() { Some(items) => Some(list_text(name, items)?), None => None };
-        let Some(value) = word.or(listed).or(value.as_str().map(str::to_owned)) else { return Err("every field value is a string, a list of strings or a boolean") };
-        if !name_ok(name) { return Err("a field name has no space and no colon") }
+        // visuals is an argument of an image report beside report, never a Report field.
+        if name == "visuals" { return Err("'visuals' is not a Report field; a project that keeps no images sends no visuals: leave it out and send the same report".into()) }
+        let Some(value) = word.or(listed).or(value.as_str().map(str::to_owned)) else { return Err(format!("'{name}' is not a string, a list of strings or a boolean")) };
+        if !name_ok(name) { return Err("a field name has no space and no colon".into()) }
         // Space around a value is not content in the Report grammar; a block's first line also sets its width.
         let value = value.trim();
         if value.contains('\n') || value.is_empty() || value == "|" {
@@ -143,6 +145,16 @@ mod tests {
         for bad in [json!({"a":[]}), json!({"a":[1]}), json!({"a":[["x"]]})] {
             assert!(to_text(bad.as_object().unwrap()).is_err(), "{bad}");
         }
+    }
+
+    /// A refused value names its field; visuals inside a report is not a Report field at all
+    /// (an agent moved it to the top level next and was refused again, 2026-11-30).
+    #[test]
+    fn a_refused_value_names_its_field() {
+        let said = to_text(json!({"result":"ok", "count":3}).as_object().unwrap()).unwrap_err();
+        assert!(said.contains("'count'"), "{said}");
+        let said = to_text(json!({"result":"ok", "visuals":{"uses":[]}}).as_object().unwrap()).unwrap_err();
+        assert!(said.contains("'visuals'") && said.contains("leave it out"), "{said}");
     }
 
     #[test]
