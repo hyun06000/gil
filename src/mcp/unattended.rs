@@ -53,7 +53,7 @@ const TOOLS: &[(&str, &str)] = &[
     ("gil_plan_read", "Read the proposal and its decision, the approved plan, which Experiments served which requirement, close_report (the Report to close an approved Synthesis with) and experiment_link (the contract to open an Experiment with)."),
     ("gil_plan_request_interview", "Record, during an Experiment, that the list of problems needs to change. It changes nothing by itself: finish the Cycle, then open a new Interview."),
     ("gil_revisit", "After an Experiment closed as failure with next_direction revisit: go back. The changed files are preserved and the tracked files return to the target Cycle's world. No approval. Then open a new Cycle."),
-    ("gil_restore", "Return the tracked files to the recorded world of the current place, discarding changes made outside a Verify (or an open Verify's unconfirmed changes). No approval."),
+    ("gil_restore", "Return the tracked files to the recorded world of the current place, discarding changes made outside a Verify (or an open Verify's unconfirmed changes); a copy of what it discards is kept and the receipt names the folder. No approval."),
     ("gil_report_read", "Read one stored Report by its reference, or how a Cycle sits in the Chain. Changes nothing."),
     ("gil_evidence_read", "Read the stored bytes of a file a closed Verify named in evidence_files. Changes nothing."),
 ];
@@ -137,15 +137,43 @@ const REPEATED: [&str; 6] = ["guide.file_boundary.rules", "guide.file_boundary.a
 /// kind, of a Report, of the closing. An unattended session hears each once per project; the
 /// receipts that follow keep only what is new and the next call. In measured trials these texts
 /// came back about 200 times each, some 220k characters a trial (2026-11-30).
-const SAID_ONCE: [&str; 20] = ["guide.define_exploration", "cmd.opened_define_note", "guide.report_brief", "guide.report_fields",
+const SAID_ONCE: &[&str] = &["guide.define_exploration", "cmd.opened_define_note", "guide.report_brief", "guide.report_fields",
     "guide.closing_results_first", "cmd.opened_experiment_scope", "cmd.opened_analysis_boolean", "cmd.skeleton_cycle",
     "cmd.opened_outcome_note", "guide.verify_change", "guide.outcome_changed", "guide.hypothesis_change", "guide.interview_atomic",
     "guide.interview_deepen", "cmd.opened_interview_note", "cmd.opened_synthesis_note", "cmd.opened_question_note",
-    "cmd.opened_interpretation_note", "cmd.closed_interview_note", "cycle.basis_refs_rules"];
+    "cmd.opened_interpretation_note", "cmd.closed_interview_note", "cycle.basis_refs_rules",
+    // The guidance of each step kind and of each close, the same every time it opens or closes,
+    // and the notice of the project resume block: about a third of what nine trials received
+    // was these, once per Experiment (2026-11-30). The skeleton and the next call stay.
+    "guide.opened.experiment", "guide.opened.hypothesis", "guide.opened.verify", "guide.opened.analysis",
+    "guide.closed.verify", "guide.closed.outcome_cycle", "guide.closed.experiment_open_cycle_exploration",
+    "cmd.exploration_after_success", "cmd.opened_define_requirement", "resume.ensured",
+    // What each allowed value of a verdict and a direction means, listed beside every skeleton.
+    "spec:미리 정한 성공 조건이 충족되었다 (Step 계층의 관측 판정)", "spec:미리 정한 성공 조건이 충족되지 않았다 (Step 계층의 관측 판정)",
+    "spec:이 Cycle 의 Step Graph 를 끝내고 Cycle Report 경계로 옮겨 선다 (Step 계층 · Cycle 자체는 아직 열려 있다)",
+    "spec:이 Cycle 안의 유효한 조상으로 돌아가 새 형제 가설을 시작한다 (Step 계층 · 대상은 `step:C2/S4` 꼴)"];
 
 /// Which [`SAID_ONCE`] texts each project has already been told in this server.
 static TOLD: std::sync::Mutex<std::collections::BTreeMap<String, std::collections::BTreeSet<&'static str>>> =
     std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// The fixed sentences of a text: the whole text, or for a template with `{slots}` the pieces
+/// between them that are long enough to be a sentence and not a word.
+fn fixed_parts(template: &str) -> Vec<&str> {
+    if !template.contains('{') { return vec![template.trim()]; }
+    let mut parts = Vec::new();
+    let mut rest = template;
+    while !rest.is_empty() {
+        let (piece, after) = match rest.find('{') {
+            Some(at) => (&rest[..at], rest[at..].find('}').map_or("", |end| &rest[at + end + 1..])),
+            None => (rest, ""),
+        };
+        let piece = piece.trim();
+        if piece.chars().count() >= 40 { parts.push(piece); }
+        rest = after;
+    }
+    parts
+}
 
 /// Leaves out of `blocks` each [`SAID_ONCE`] text this project was told before, and notes the rest as told.
 fn said_once(root: &str, blocks: &mut [String]) {
@@ -154,12 +182,13 @@ fn said_once(root: &str, blocks: &mut [String]) {
     let mut now = Vec::new();
     for key in SAID_ONCE {
         for locale in crate::locale::Locale::ALL {
-            let text = crate::locale::text_in(locale, key).trim();
-            if text.is_empty() || !blocks.iter().any(|block| block.contains(text)) { continue; }
-            if told.contains(key) {
-                for block in blocks.iter_mut() { *block = block.replace(text, ""); }
-            } else {
-                now.push(key);
+            for text in fixed_parts(crate::locale::text_in(locale, key)) {
+                if text.is_empty() || !blocks.iter().any(|block| block.contains(text)) { continue; }
+                if told.contains(key) {
+                    for block in blocks.iter_mut() { *block = block.replace(text, ""); }
+                } else {
+                    now.push(*key);
+                }
             }
         }
     }
@@ -184,8 +213,32 @@ fn without_monitor_waits(said: &str) -> String {
     out
 }
 
+/// The shell around a receipt's fields, for an MCP session: a `gil close <<'EOF'` skeleton keeps
+/// its fields under the subject it names, and a `Run` block of gil commands is left out.
+fn without_cli(said: &str) -> String {
+    let headings: Vec<&str> = crate::locale::Locale::ALL.iter().map(|locale| crate::locale::text_in(*locale, "receipt.run_heading").trim()).collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut lines = said.lines().peekable();
+    while let Some(line) = lines.next() {
+        let bare = line.trim();
+        if headings.contains(&bare) && lines.peek().is_some_and(|next| next.trim_start().starts_with("gil ")) {
+            while lines.peek().is_some_and(|next| next.trim_start().starts_with("gil ")) { lines.next(); }
+            continue;
+        }
+        if let Some(rest) = bare.strip_prefix("gil close <<'EOF'").or_else(|| bare.strip_prefix("gil open").and_then(|open| open.split_once("<<'EOF'").map(|(_, rest)| rest))) {
+            let subject = rest.trim().trim_start_matches('#').trim();
+            let indent = &line[..line.len() - line.trim_start().len()];
+            out.push(if subject.is_empty() { format!("{indent}report:") } else { format!("{indent}report ({subject}):") });
+            continue;
+        }
+        if bare == "EOF" { continue; }
+        out.push(line.to_owned());
+    }
+    out.join("\n") + if said.ends_with('\n') { "\n" } else { "" }
+}
+
 fn without_repeats(said: &str) -> String {
-    let said = &without_monitor_waits(said);
+    let said = &without_cli(&without_monitor_waits(said));
     let mut out = said.to_owned();
     for locale in crate::locale::Locale::ALL {
         for key in REPEATED {
@@ -386,6 +439,47 @@ pub(super) fn catalog(tools: &[Tool]) -> Vec<Tool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The guidance says what the product does now: a restore keeps what it took away, an out-of-date
+    /// whole check is named in untried, and a Define is not a copy of its item (2026-11-30).
+    #[test]
+    fn the_unattended_guidance_says_what_the_product_does() {
+        for said in ["keeps a copy of what it took away", "name it in `untried`", "not a copy of the item"] {
+            assert!(INSTRUCTIONS.contains(said), "{said}");
+        }
+        assert!(!INSTRUCTIONS.contains("make again in the next Verify"), "a restore no longer loses what it took away");
+    }
+
+    /// A third of the characters nine trials received were the same step guidance again, once per
+    /// Experiment (2026-11-30). It is said the first time; a text with a slot is matched by its
+    /// fixed sentences.
+    #[test]
+    fn step_guidance_and_slotted_notices_are_said_once_per_project() {
+        let verify = crate::locale::text_in(crate::locale::Locale::En, "guide.opened.verify").to_owned();
+        let notice = crate::locale::with(crate::locale::Locale::En, || crate::tr!("resume.ensured", results = "AGENTS.md ready"));
+        let receipt = format!("{verify}\nOpened: step:C2/S3 · verify\n{notice}");
+        let root = "/said-once-test";
+        let mut first = vec![receipt.clone()];
+        said_once(root, &mut first);
+        assert!(first[0].contains("Now actually perform") && first[0].contains("It applies from the next session"), "{}", first[0]);
+        let mut second = vec![receipt.replace("C2", "C3")];
+        said_once(root, &mut second);
+        assert!(!second[0].contains("Now actually perform") && !second[0].contains("It applies from the next session"), "{}", second[0]);
+        assert!(second[0].contains("Opened: step:C3/S3 · verify"), "{}", second[0]);
+    }
+
+    /// The receipts a CLI and an MCP session share told the MCP agent to run `gil open` and to
+    /// write a heredoc (1,209 times in nine trials, 2026-11-30), while the workflow says never to
+    /// run a gil command. The MCP answer keeps the fields and drops the shell around them.
+    #[test]
+    fn an_mcp_answer_carries_no_shell_command() {
+        let said = "Closed: step:C1/S4\n\nNext\n  Write the Report. In MCP, use gil_close(project_root, report).\n\n  gil close <<'EOF'   # cycle:C1 · interview\n  verdict: …\n  outcome_ref: step:C1/S4\n  EOF\n\nRun\n  gil close\n";
+        let out = without_cli(said);
+        assert!(!out.contains("<<'EOF'") && !out.contains("\n  EOF") && !out.contains("Run\n") && !out.contains("  gil close\n"), "{out}");
+        assert!(out.contains("verdict: …") && out.contains("outcome_ref: step:C1/S4") && out.contains("cycle:C1 · interview"), "{out}");
+        let ko = without_cli("다음\n  gil open hypothesis\n\n실행\n  gil open <kind>\n");
+        assert!(!ko.contains("실행") && !ko.contains("gil open <kind>"), "{ko}");
+    }
 
     #[test]
     fn a_cut_answer_loses_only_the_end_of_its_longest_field() {

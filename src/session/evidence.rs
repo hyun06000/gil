@@ -130,7 +130,12 @@ impl ProjectSession {
             // Experiment that did it, and that Experiment's world is the current one. Written as a
             // citation of earlier runs, it caught nothing in nine trials (2026-11-30); a Cycle whose
             // files are the delivered files is something the Core can read.
-            let closing = self.project.unsolved_items().is_empty() || report.get("untried").is_some_and(|said| said.trim().eq_ignore_ascii_case("none"));
+            // With nothing unsolved, an Interview may still go on: what it names in untried (a whole
+            // check to run again, say) becomes a new item. Without that way a whole check that went out
+            // of date left no move at all: no close, and no Experiment while the Interview is open
+            // (2026-11-30).
+            let untried = report.get("untried").map(str::trim).unwrap_or("");
+            let closing = untried.eq_ignore_ascii_case("none") || (self.project.unsolved_items().is_empty() && untried.is_empty());
             // Before any Experiment closed, no Verify changed the files: there is no whole to check yet.
             let worked = self.project.current_chain().is_some_and(|chain| chain.cycles().nodes().iter()
                 .any(|cycle| cycle.kind() == CycleKind::Experiment && cycle.is_closed()));
