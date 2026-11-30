@@ -808,11 +808,7 @@ impl std::error::Error for CycleCloseError {
 /// 여기서 내미는 수는 **실제로 밟을 수 있는 것**이다. 되돌아온 자리에서 할 일은 하나뿐이고,
 /// 그것을 말하지 않으면 사람은 무엇이 막혔는지만 알고 무엇을 해야 하는지는 모른다.
 fn pending_says(from: CycleRef, target: CycleRef) -> String {
-    format!(
-        "{from} 에서 {target} 로 이미 되돌아온 자리다.\n\
-         지금 할 일: 이 자리 아래에 새 Cycle 을 연다 — \
-         `gil open interview` · `gil open experiment`"
-    )
+    crate::tr!("cycles.pending", from = from, target = target)
 }
 
 /// 적어 둔 Cycle 계층의 되돌아감을 밟을 수 없는 이유.
@@ -846,30 +842,15 @@ impl fmt::Display for CycleRevisitError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             CycleRevisitError::PlanBinding => write!(f, "Cycle retry bindings are not supported in the approved-plan profile; current state is preserved"),
-            CycleRevisitError::StillOpen(id) => write!(
-                f,
-                "{id} 이(가) 아직 열려 있다 — 되돌아감은 닫힌 판정에서만 시작한다.\n\
-                 먼저 이 Cycle 을 Cycle Report 로 닫는다: `gil close`"
-            ),
-            CycleRevisitError::NoDirection(id) => {
-                write!(f, "{id} 에 다음 방향이 적혀 있지 않다 — 밟을 것이 없다")
-            }
-            CycleRevisitError::NotTheDeclaredDirection { from, declared } => write!(
-                f,
-                "{from} 이(가) 적어 둔 다음 방향은 {} 라 되돌아감이 아니다",
-                match declared {
-                    Some(action) => format!("{action:?}"),
-                    None => "없다".to_string(),
-                }
-            ),
+            CycleRevisitError::StillOpen(id) => f.write_str(&crate::tr!("cycles.revisit.still_open", id = id)),
+            CycleRevisitError::NoDirection(id) => f.write_str(&crate::tr!("cycles.no_direction", id = id)),
+            CycleRevisitError::NotTheDeclaredDirection { from, declared } => f.write_str(&crate::tr!("cycles.revisit.not_declared", from = from,
+                declared = declared.as_ref().map_or_else(|| crate::locale::text("cycles.none").to_string(), |action| format!("{action:?}")))),
             CycleRevisitError::NextDirection(err) => write!(f, "{err}"),
             CycleRevisitError::AlreadyPending { from, target } => {
                 write!(f, "{}", pending_says(*from, *target))
             }
-            CycleRevisitError::TargetHasNoExitWorld(id) => write!(
-                f,
-                "{id} 이(가) 닫혔는데 확정한 Artifact 세계가 없다 — 되돌아갈 자리가 없다"
-            ),
+            CycleRevisitError::TargetHasNoExitWorld(id) => f.write_str(&crate::tr!("cycles.revisit.no_exit_world", id = id)),
         }
     }
 }
@@ -925,38 +906,19 @@ pub enum OpenAfterRevisitError {
 impl fmt::Display for OpenAfterRevisitError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            OpenAfterRevisitError::PlanBinding => write!(f, "승인 계획의 재시도 바인딩 계약이 아직 없다. 기존 기록을 보존한다"),
+            OpenAfterRevisitError::PlanBinding => f.write_str(crate::locale::text("cycles.after.plan_binding")),
             OpenAfterRevisitError::Plan(reason) => write!(f, "{reason}"),
-            OpenAfterRevisitError::NothingPending => {
-                write!(f, "되돌아온 적이 없다 — 소비할 결정이 없다")
-            }
+            OpenAfterRevisitError::NothingPending => f.write_str(crate::locale::text("cycles.after.nothing_pending")),
             OpenAfterRevisitError::NextDirection(err) => write!(f, "{err}"),
             OpenAfterRevisitError::NotWhereItSaid {
                 from,
                 here,
                 declared,
-            } => write!(
-                f,
-                "{from} 에서 되돌아왔다는데 서 있는 자리는 {here} 이고, {from} 이(가) 적어 둔 \
-                 되돌아갈 곳은 {} 다 — 밟지 않은 되돌아감이다",
-                match declared {
-                    Some(target) => target.to_string(),
-                    None => "없다".to_string(),
-                }
-            ),
-            OpenAfterRevisitError::TargetCannotBranch { target, declared } => write!(
-                f,
-                "{target} 아래에서는 새 Cycle 이 날 수 없다 — 적어 둔 다음 방향이 {} 다",
-                match declared {
-                    Some(action) => format!("{action:?}"),
-                    None => "없다".to_string(),
-                }
-            ),
-            OpenAfterRevisitError::TargetHasNoExitWorld(id) => write!(
-                f,
-                "{id} 이(가) 닫혔는데 확정한 Artifact 세계가 없다 — \
-                 새 Cycle 이 출발할 자리가 없다"
-            ),
+            } => f.write_str(&crate::tr!("cycles.after.not_where", from = from, here = here,
+                declared = declared.as_ref().map_or_else(|| crate::locale::text("cycles.none").to_string(), |target| target.to_string()))),
+            OpenAfterRevisitError::TargetCannotBranch { target, declared } => f.write_str(&crate::tr!("cycles.after.cannot_branch", target = target,
+                declared = declared.as_ref().map_or_else(|| crate::locale::text("cycles.none").to_string(), |action| format!("{action:?}")))),
+            OpenAfterRevisitError::TargetHasNoExitWorld(id) => f.write_str(&crate::tr!("cycles.after.no_exit_world", id = id)),
         }
     }
 }
@@ -1001,9 +963,7 @@ impl fmt::Display for CyclesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             CyclesError::Plan(reason) | CyclesError::Tracking(reason) => write!(f, "{reason}"),
-            CyclesError::UnknownCycle(id) => {
-                write!(f, "{id} 은(는) 이 Cycle Graph 에 없다")
-            }
+            CyclesError::UnknownCycle(id) => f.write_str(&crate::tr!("cycles.unknown_cycle", id = id)),
             CyclesError::OpenChild(err) => write!(f, "{err}"),
             CyclesError::Cycle(err) => write!(f, "{err}"),
         }
@@ -1013,30 +973,11 @@ impl fmt::Display for CyclesError {
 impl fmt::Display for OpenChildError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            OpenChildError::CurrentStillOpen(id) => write!(
-                f,
-                "{id} 이(가) 아직 열려 있다 — 한 번에 걷는 Cycle 은 하나다.\n\
-                 먼저 이 Cycle 을 Cycle Report 로 닫아라: `gil cycle close`"
-            ),
-            OpenChildError::NotTheDeclaredDirection { parent, declared } => write!(
-                f,
-                "{parent} 이(가) 적어 둔 다음 방향은 {declared:?} 라 자식을 여는 것이 아니다.\n\
-                 실패한 Cycle 은 자식을 만들지 않는다 — 먼저 적어 둔 조상으로 되돌아간다: \
-                 `gil revisit`"
-            ),
-            OpenChildError::NoDirection(id) => write!(
-                f,
-                "{id} 에 다음 방향이 적혀 있지 않다 — 밟을 것이 없다"
-            ),
-            OpenChildError::NoExitWorld(id) => write!(
-                f,
-                "{id} 이(가) 닫혔는데 확정한 Artifact 세계가 없다 — \
-                 자식 Cycle 이 출발할 자리가 없다"
-            ),
-            OpenChildError::RevisitPending => write!(
-                f,
-                "되돌아온 자리라 평범한 자식이 아니라 **갈래**로 열린다 — 같은 명령이 그것을 한다"
-            ),
+            OpenChildError::CurrentStillOpen(id) => f.write_str(&crate::tr!("cycles.child.still_open", id = id)),
+            OpenChildError::NotTheDeclaredDirection { parent, declared } => f.write_str(&crate::tr!("cycles.child.not_declared", parent = parent, declared = format!("{declared:?}"))),
+            OpenChildError::NoDirection(id) => f.write_str(&crate::tr!("cycles.no_direction", id = id)),
+            OpenChildError::NoExitWorld(id) => f.write_str(&crate::tr!("cycles.child.no_exit_world", id = id)),
+            OpenChildError::RevisitPending => f.write_str(crate::locale::text("cycles.child.revisit_pending")),
         }
     }
 }
@@ -1116,14 +1057,13 @@ fn declared_revisit_target(report: &Report) -> Result<Option<CycleRef>, CycleTar
 /// 것이라면 수를 뽑아 고쳐 주지 않는다 — `step:C1/S2` 에서 뽑은 수는 그 사람이 가리키려던
 /// Cycle 이 아니고, 그럴듯한 오답은 아무 말도 안 한 것보다 나쁘다.
 fn suggest(raw: &str) -> String {
-    const SHAPE: &str = "cycle:C<번호>";
     if raw.contains(':') {
-        return SHAPE.to_string();
+        return crate::locale::text("cycles.target.shape").to_string();
     }
     let digits: String = raw.chars().filter(char::is_ascii_digit).collect();
     match digits.parse::<u32>().ok().and_then(CycleRef::new) {
         Some(cycle) => cycle.to_string(),
-        None => SHAPE.to_string(),
+        None => crate::locale::text("cycles.target.shape").to_string(),
     }
 }
 
@@ -1162,24 +1102,14 @@ pub enum CycleTargetError {
 impl fmt::Display for CycleTargetError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CycleTargetError::TargetMissing => write!(
-                f,
-                "{ACTION_REVISIT} 인데 {NEXT_TARGET} 이(가) 없다 — 어디로 돌아갈지 적어야 한다.\n\
-                 여기 적을 것: {NEXT_TARGET}: cycle:C<번호>"
-            ),
-            CycleTargetError::TargetNotAllowed(action) => write!(
-                f,
-                "{action:?} 에는 {NEXT_TARGET} 을(를) 적을 수 없다 — 돌아갈 자리가 없는 방향이다"
-            ),
+            CycleTargetError::TargetMissing => f.write_str(&crate::tr!("cycles.target.missing", action = ACTION_REVISIT, field = NEXT_TARGET,
+                shape = crate::locale::text("cycles.target.shape"))),
+            CycleTargetError::TargetNotAllowed(action) => f.write_str(&crate::tr!("cycles.target.not_allowed", action = format!("{action:?}"), field = NEXT_TARGET)),
             CycleTargetError::TargetUnreadable {
                 value,
                 source,
                 suggestion,
-            } => write!(
-                f,
-                "{NEXT_TARGET} 의 {value:?} 는 Cycle 주소로 읽히지 않는다 — {source}.\n\
-                 여기 적을 것: {NEXT_TARGET}: {suggestion}"
-            ),
+            } => f.write_str(&crate::tr!("cycles.target.unreadable", field = NEXT_TARGET, value = format!("{value:?}"), source = source, suggestion = suggestion)),
             CycleTargetError::UnknownTarget(target) => f.write_str(&crate::tr!("cycles.target.unknown", field = NEXT_TARGET, target = target)),
             CycleTargetError::TargetInOtherChain { target, chain } => f.write_str(&crate::tr!("cycles.dir.other_chain", target = target, chain = chain)),
             CycleTargetError::TargetIsOpen(target) => f.write_str(&crate::tr!("cycles.target.open", target = target)),
@@ -1221,5 +1151,25 @@ impl Cycles {
     /// 지금 서 있는 Cycle 의 상태.
     pub fn status(&self) -> NodeStatus {
         self.current().status()
+    }
+}
+
+#[cfg(test)]
+mod locale_tests {
+    use super::*;
+
+    /// An English session read "revisit 인데 next_direction.target_cycle_ref 이(가) 없다" (2026-11-30):
+    /// the revisit and open refusals of the Cycle Graph speak the session's language.
+    #[test]
+    fn an_english_session_reads_the_cycle_graph_refusals_in_english() {
+        let said = crate::locale::with(crate::locale::Locale::En, || [
+            CycleTargetError::TargetMissing.to_string(),
+            OpenAfterRevisitError::NothingPending.to_string(),
+            OpenChildError::RevisitPending.to_string(),
+        ].join("\n"));
+        assert!(!said.chars().any(|c| ('가'..='힣').contains(&c)), "{said}");
+        assert!(said.contains("cycle:C<number>"), "{said}");
+        let ko = crate::locale::with(crate::locale::Locale::Ko, || CycleTargetError::TargetMissing.to_string());
+        assert!(ko.contains("어디로 돌아갈지") && ko.contains("cycle:C<번호>"), "{ko}");
     }
 }

@@ -180,7 +180,7 @@ fn executed_a_then_reinterview_inserts_d_without_rewriting_a_or_old_approval() {
     changed.items[0].done_when = "rewritten".into();
     let before = p.approved_plan().unwrap().clone();
     let error = p.propose_plan(changed).unwrap_err();
-    for text in ["draft.items[id=\"A\"].question", "draft.items[id=\"A\"].done_when", "Question A", "changed question", "Evidence A", "rewritten", "active_plan.items"] {
+    for text in ["draft.items[id=\"A\"].question", "draft.items[id=\"A\"].observation", "Question A", "changed question", "Evidence A", "rewritten", "active_plan.items"] {
         assert!(error.contains(text), "{error}");
     }
     assert_eq!(p.approved_plan().unwrap(), &before);

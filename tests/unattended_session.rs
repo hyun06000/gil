@@ -362,6 +362,51 @@ fn a_tracked_scope_project_goes_back_inside_its_approved_scope_and_leaves_exclud
     ok(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":{"hypothesis":"출력 줄을 고치면 된다","change":"app.py 의 print 줄","rationale":"줄이 하나다","guardrail":"다른 파일은 두지 않는다"}}})), "a Hypothesis with its change");
 }
 
+/// A failed Hypothesis goes back inside its own Cycle: the Outcome names this Cycle's Define, the
+/// receipt says to call gil_revisit, and gil_revisit returns the tracked files to the world before the
+/// Verify (keeping a copy of what it took away). A new Hypothesis then follows the same Define, and the
+/// failed Verify stays on record.
+#[cfg(all(feature = "tracking-policy", unix))]
+#[test]
+fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
+    let mut r = rig("unattended-step-revisit", &[("app.py", "print('hi')\n")], json!({"start_kind":"tracked_scope"}));
+    ok(r.model("gil_start_prepare", json!({"rules":RULES})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    interview(&mut r, &["R1"]);
+    let n = r.open_experiment("R1");
+    r.open_verify("R1", "Does app.py print the agreed format?");
+    let before = world(&r.root);
+    r.write("app.py", "broken\n");
+    r.write("evidence/C2.md", "the format broke\n");
+    ok(r.model("gil_close", json!({"report":format!("execution: ran app.py\nresult: the output broke\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C2.md\n")})), "close verify");
+    ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    ok(r.model("gil_close", json!({"report":analysis_report(true)})), "close analysis");
+    ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
+    let define = format!("step:C{n}/S1");
+    let closed = ok(r.model("gil_close", json!({"report":{"verdict":"failure","lesson":"this method breaks the output",
+        "changed":"app.py","next_direction.action":"revisit","next_direction.target_node_ref":define,
+        "next_direction.reason":"try another method for the same Define"}})), "close outcome with a step revisit");
+    let said = everything(&closed);
+    assert!(said.contains("gil_revisit") && !said.contains("이 Cycle 의 Report 를 적어 닫는다"), "the receipt does not lead back: {closed}");
+    assert!(!said.contains("{kind: cycle}"), "{closed}");
+
+    let root = r.root.clone();
+    let done = ok(revisit(&mut r.c, &root), "the agent goes back inside the Cycle");
+    let said = everything(&done);
+    assert!(said.contains("이 Cycle 안에서 되돌아갔다") && said.contains("hypothesis") && !said.contains("Monitor"), "{done}");
+    assert_eq!(world(&r.root)["app.py"], before["app.py"], "the tracked file is back to the world before the Verify");
+    assert!(!world(&r.root).contains_key("evidence/C2.md"));
+    let kept = regex_lite_path(&said).expect("the receipt names where the taken files are kept");
+    assert_eq!(fs::read_to_string(PathBuf::from(&kept).join("app.py")).unwrap(), "broken\n", "{said}");
+
+    // The same Cycle goes on with a new Hypothesis after the same Define.
+    let opened = ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "a new hypothesis in the same Cycle");
+    assert!(everything(&opened).contains(&format!("step:C{n}/S6")), "{opened}");
+    let status = ok(r.model("gil_status", json!({})), "status");
+    assert!(everything(&status).contains(&format!("cycle:C{n}")), "{status}");
+}
+
 /// The process dies after the first file of an approved tracked-scope recovery was replaced. The
 /// next process rolls the half-done restore back although the folder as a whole cannot be observed
 /// (the excluded dependency folder holds a link), and the same approval is then resumed by the model.

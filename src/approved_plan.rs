@@ -257,9 +257,12 @@ fn retained_items(previous: &[Item], proposed: &[Item]) -> Result<(), String> {
             differences.push(crate::tr!("plan.err.item_missing", id = preview(&old.id)));
             continue;
         };
-        for (field, stored, received) in [("question", &old.question, &new.question), ("done_when", &old.done_when, &new.done_when), ("source", &old.source, &new.source), ("command", &old.command, &new.command)] {
+        // Fields go by their names on the wire (`done_when` is `observation` there), and each excerpt
+        // starts a little before the first character that differs, so the difference is in sight.
+        for (field, stored, received) in [("question", &old.question, &new.question), ("observation", &old.done_when, &new.done_when), ("source", &old.source, &new.source), ("command", &old.command, &new.command)] {
             if stored != received {
-                differences.push(crate::tr!("plan.err.item_mismatch", id = preview(&old.id), field = field, stored = preview(stored), received = preview(received)));
+                let (stored, received) = around_difference(stored, received);
+                differences.push(crate::tr!("plan.err.item_mismatch", id = preview(&old.id), field = field, stored = stored, received = received));
             }
         }
     }
@@ -270,6 +273,18 @@ fn retained_items(previous: &[Item], proposed: &[Item]) -> Result<(), String> {
     Err(bad(&format!("{}\n{}", crate::tr!("plan.err.retained", differences = differences.join("\n"),
         more = if count > 8 { crate::tr!("plan.err.more_differences", n = count - 8) } else { String::new() }),
         crate::locale::text("plan.err.no_cancel"))))
+}
+/// Two excerpts of `stored` and `received` that start shortly before their first differing character,
+/// each JSON-escaped and marked where text was left out on either side.
+fn around_difference(stored: &str, received: &str) -> (String, String) {
+    let at = stored.chars().zip(received.chars()).take_while(|(a, b)| a == b).count();
+    let from = at.saturating_sub(40);
+    let excerpt = |value: &str| {
+        let text: String = value.chars().skip(from).take(120).collect();
+        let cut_end = from + text.chars().count() < value.chars().count();
+        format!("{}{}{}", if from > 0 { "…" } else { "" }, serde_json::to_string(&text).unwrap(), if cut_end { crate::locale::text("plan.err.omitted") } else { "" })
+    };
+    (excerpt(stored), excerpt(received))
 }
 fn failed_execution(chain: &Chain, e: &Execution) -> bool {
     chain.cycles().nodes().iter().find(|c| c.id().to_ref().to_string() == e.cycle_ref)
@@ -1037,4 +1052,21 @@ fn solves_item(cycle: &crate::Cycle) -> bool {
     let against = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis)
         .and_then(|node| node.report.as_ref()).and_then(|report| report.get("against_item"));
     against.is_none_or(|said| said.trim().split(|c: char| !c.is_alphanumeric()).next().is_some_and(|word| word.eq_ignore_ascii_case("same")))
+}
+
+#[cfg(test)]
+mod copy_tests {
+    /// A copied item that differs late in a long observation showed two excerpts cut before the
+    /// difference, under the stored name `done_when` (two wasted proposals, 2026-11-30).
+    #[test]
+    fn a_changed_copy_shows_the_difference_under_its_wire_name() {
+        let head = "Differential checks agree on is_isomorphic, returned mapping validity, and complete all-isomorphism mapping sets for directed graphs, undirected graphs, ";
+        let stored = format!("{head}isolated and empty graphs.");
+        let received = format!("{head}isolates, empties.");
+        let (a, b) = super::around_difference(&stored, &received);
+        assert!(a.contains("isolated and empty") && b.contains("isolates, empties"), "{a} / {b}");
+        assert!(a.starts_with('…') && b.starts_with('…'), "{a} / {b}");
+        let short = super::around_difference("abc", "abd");
+        assert_eq!(short, ("\"abc\"".to_string(), "\"abd\"".to_string()));
+    }
 }

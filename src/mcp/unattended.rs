@@ -52,7 +52,7 @@ const TOOLS: &[(&str, &str)] = &[
     ("gil_plan_propose", "In an open Interview Synthesis, propose the scope and the list of problems to solve: a tree of problems. The Interpretation lists the major problems (M1, M2, …); items are the leaves, {id, part_of, question, observation, command, source}, part_of being the path from the major problem down, each leaf decidable by ONE observation that the command makes here. To extend a plan, copy its existing items unchanged and add new ones."),
     ("gil_plan_read", "Read the proposal and its decision, the approved plan, which Experiments served which requirement, close_report (the Report to close an approved Synthesis with) and experiment_link (the contract to open an Experiment with)."),
     ("gil_plan_request_interview", "Record, during an Experiment, that the list of problems needs to change. It changes nothing by itself: finish the Cycle, then open a new Interview."),
-    ("gil_revisit", "After an Experiment closed as failure with next_direction revisit: go back. The changed files are preserved and the tracked files return to the target Cycle's world. No approval. Then open a new Cycle."),
+    ("gil_revisit", "Go back where a closed Report said to: after an Experiment closed as failure with next_direction revisit, the tracked files return to the target Cycle's world, then open a new Cycle; after an Outcome named an earlier Step of its open Cycle, the files return to that Step's world, then open a new Hypothesis. A copy of what it takes away is kept. No approval."),
     ("gil_restore", "Return the tracked files to the recorded world of the current place, discarding changes made outside a Verify (or an open Verify's unconfirmed changes); a copy of what it discards is kept and the receipt names the folder. No approval."),
     ("gil_report_read", "Read one stored Report by its reference, or how a Cycle sits in the Chain. Changes nothing."),
     ("gil_evidence_read", "Read the stored bytes of a file a closed Verify named in evidence_files. Changes nothing."),
@@ -160,17 +160,18 @@ static TOLD: std::sync::Mutex<std::collections::BTreeMap<String, std::collection
 /// The fixed sentences of a text: the whole text, or for a template with `{slots}` the pieces
 /// between them that are long enough to be a sentence and not a word.
 fn fixed_parts(template: &str) -> Vec<&str> {
-    if !template.contains('{') { return vec![template.trim()]; }
+    // A slot is `{name}`; braces around anything else (`{kind: cycle}`) are part of the sentence.
+    let slots: Vec<(usize, usize)> = template.match_indices('{').filter_map(|(at, _)| {
+        let end = template[at..].find('}')? + at;
+        let name = &template[at + 1..end];
+        (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some((at, end + 1))
+    }).collect();
     let mut parts = Vec::new();
-    let mut rest = template;
-    while !rest.is_empty() {
-        let (piece, after) = match rest.find('{') {
-            Some(at) => (&rest[..at], rest[at..].find('}').map_or("", |end| &rest[at + end + 1..])),
-            None => (rest, ""),
-        };
-        let piece = piece.trim();
-        if piece.chars().count() >= 40 { parts.push(piece); }
-        rest = after;
+    let mut from = 0;
+    for (start, end) in slots.iter().copied().chain([(template.len(), template.len())]) {
+        let piece = template[from..start].trim();
+        if piece.chars().count() >= 40 || (slots.is_empty() && !piece.is_empty()) { parts.push(piece); }
+        from = end;
     }
     parts
 }
@@ -466,6 +467,23 @@ mod tests {
         said_once(root, &mut second);
         assert!(!second[0].contains("Now actually perform") && !second[0].contains("It applies from the next session"), "{}", second[0]);
         assert!(second[0].contains("Opened: step:C3/S3 · verify"), "{}", second[0]);
+    }
+
+    /// Braces that are text, not a slot (`expected_owner {kind: cycle}`), stay inside the sentence:
+    /// a receipt once read "this close succeeded.  {kind: cycle}" after its sentence was cut around them.
+    #[test]
+    fn a_literal_brace_is_part_of_the_sentence_not_a_slot() {
+        let template = crate::locale::text_in(crate::locale::Locale::En, "guide.closed.outcome_cycle");
+        assert!(template.contains("{kind: cycle}"), "{template}");
+        assert_eq!(fixed_parts(template), vec![template.trim()]);
+        let root = "/literal-brace-test";
+        let receipt = format!("GIL progress: this close succeeded. {template}\nClosed: step:C3/S5 · outcome");
+        let mut first = vec![receipt.clone()];
+        said_once(root, &mut first);
+        let mut second = vec![receipt];
+        said_once(root, &mut second);
+        assert!(!second[0].contains("{kind: cycle}") && second[0].contains("Closed: step:C3/S5"), "{}", second[0]);
+        assert_eq!(fixed_parts("Opened {cycle} for the item. The rest of this sentence is long enough to count."), vec!["for the item. The rest of this sentence is long enough to count."]);
     }
 
     /// The receipts a CLI and an MCP session share told the MCP agent to run `gil open` and to
