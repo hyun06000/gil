@@ -146,7 +146,7 @@ const SAID_ONCE: &[&str] = &["guide.define_exploration", "cmd.opened_define_note
     // and the notice of the project resume block: about a third of what nine trials received
     // was these, once per Experiment (2026-11-30). The skeleton and the next call stay.
     "guide.opened.experiment", "guide.opened.hypothesis", "guide.opened.verify", "guide.opened.analysis",
-    "guide.closed.verify", "guide.closed.outcome_cycle", "guide.closed.experiment_open_cycle_exploration",
+    "guide.closed.verify", "guide.closed.outcome_cycle", "guide.visuals.verify", "guide.visuals.analysis", "guide.visuals.outcome_cycle", "guide.closed.experiment_open_cycle_exploration",
     "cmd.exploration_after_success", "cmd.opened_define_requirement", "resume.ensured",
     // What each allowed value of a verdict and a direction means, listed beside every skeleton.
     "spec:미리 정한 성공 조건이 충족되었다 (Step 계층의 관측 판정)", "spec:미리 정한 성공 조건이 충족되지 않았다 (Step 계층의 관측 판정)",
@@ -473,7 +473,7 @@ mod tests {
     /// a receipt once read "this close succeeded.  {kind: cycle}" after its sentence was cut around them.
     #[test]
     fn a_literal_brace_is_part_of_the_sentence_not_a_slot() {
-        let template = crate::locale::text_in(crate::locale::Locale::En, "guide.closed.outcome_cycle");
+        let template = crate::locale::text_in(crate::locale::Locale::En, "guide.visuals.outcome_cycle");
         assert!(template.contains("{kind: cycle}"), "{template}");
         assert_eq!(fixed_parts(template), vec![template.trim()]);
         let root = "/literal-brace-test";

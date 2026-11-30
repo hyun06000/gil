@@ -187,7 +187,8 @@ fn opened(result: &CallToolResult) -> String {
         "experiment" => "guide.opened.experiment",
         _ => "guide.opened.generic",
     };
-    let specific = text(key);
+    let visual = said.contains(text("receipt.marker.visual_project"));
+    let specific = if visual && kind == "analysis" { format!("{} {}", text(key), text("guide.visuals.analysis")) } else { text(key).to_owned() };
     match kind {
         // Cycle Model §5.1: a Question deepens the interview; an Interpretation sorts what the
         // answers confirmed from the agent's reading and what is still unknown.
@@ -200,7 +201,7 @@ fn opened(result: &CallToolResult) -> String {
         "define" => format!("{specific} {}", text("guide.define_smallest")),
         // Report-writing Steps: the short-report rule rides on the receipt that opens them.
         "analysis" | "outcome" => format!("{specific} {}", text("guide.report_brief")),
-        _ => specific.to_string(),
+        _ => specific,
     }
 }
 
@@ -216,16 +217,20 @@ fn closed(result: &CallToolResult) -> String {
     // A Cycle closed in an exploration Chain carries that contract's marker in its receipt.
     // Receipts of item-queue Chains and of Chains without a ledger never do.
     let exploration = said.contains(text("receipt.marker.exploration"));
+    // Only a project that keeps image reports is told how to cite them.
+    let visual = said.contains(text("receipt.marker.visual_project"));
     let after_failure = if exploration { format!(" {}", text("guide.explore.after_failure")) } else { String::new() };
     let specific = match (kind, next.as_ref()) {
         ("hypothesis", _) => tr!("guide.closed.hypothesis"),
         ("synthesis", Some(Next::Open(k))) if k == "outcome" => tr!("guide.closed.synthesis_outcome"),
         ("synthesis", Some(Next::Open(k))) if k == "question" => tr!("guide.closed.synthesis_question"),
+        ("verify", _) if visual => format!("{} {}", tr!("guide.closed.verify"), text("guide.visuals.verify")),
         ("verify", _) => tr!("guide.closed.verify"),
         // A Closing Interview's Cycle Report skeleton is pre-filled with `close_chain` by the Core
         // (only when the approved Synthesis carries chain_verdict): the Chain Report follows, not an Experiment.
         ("outcome", Some(Next::CloseCycle)) if said.contains("Interview") && said.contains("next_direction.action: close_chain") => tr!("guide.closed.closing_outcome_cycle"),
         ("outcome", Some(Next::CloseCycle)) if said.contains("Interview") => tr!("guide.closed.interview_outcome_cycle"),
+        ("outcome", Some(Next::CloseCycle)) if visual => format!("{} {}", tr!("guide.closed.outcome_cycle"), text("guide.visuals.outcome_cycle")),
         ("outcome", Some(Next::CloseCycle)) => tr!("guide.closed.outcome_cycle"),
         ("outcome", Some(Next::Revisit)) => tr!("guide.closed.outcome_revisit"),
         ("interview", Some(Next::OpenCycle)) if exploration => tr!("guide.closed.interview_open_cycle_exploration"),

@@ -25,14 +25,30 @@ fn name_ok(name: &str) -> bool {
     !name.is_empty() && !name.contains(char::is_whitespace) && !name.contains(':')
 }
 
+/// Fields whose value is a list of paths or references, one per line, never points.
+const LINE_LISTS: &[&str] = &["evidence_files", "basis_refs", "exploration_checklist"];
+
+/// A list value as the Report stores it: a list of one is that value, a list of paths or
+/// references is one per line, and any other list is points (`- `), one short fact each.
+fn list_text(name: &str, items: &[Value]) -> Result<String, &'static str> {
+    let items: Vec<&str> = items.iter().map(Value::as_str).collect::<Option<_>>().ok_or("a list holds strings only")?;
+    match items.as_slice() {
+        [] => Err("a list holds at least one string"),
+        [one] => Ok(one.trim().to_owned()),
+        _ if LINE_LISTS.contains(&name) => Ok(items.iter().map(|item| item.trim()).collect::<Vec<_>>().join("\n")),
+        _ => Ok(items.iter().map(|item| format!("- {}", item.trim())).collect::<Vec<_>>().join("\n")),
+    }
+}
+
 /// The Report text of an object of string fields. Every value is written as a block, so nothing
 /// in a value — a colon, a leading space, a lone `|` — can be read as grammar.
 pub(crate) fn to_text(fields: &Map<String, Value>) -> Result<String, &'static str> {
     let mut text = String::new();
     for (name, value) in fields {
         // A boolean answer (an Analysis's problem_solved, for one) is written as its word.
-        let word = value.as_bool().map(|answer| if answer { "true" } else { "false" });
-        let Some(value) = word.or(value.as_str()) else { return Err("every field value is a string or a boolean") };
+        let word = value.as_bool().map(|answer| if answer { "true".to_owned() } else { "false".to_owned() });
+        let listed = match value.as_array() { Some(items) => Some(list_text(name, items)?), None => None };
+        let Some(value) = word.or(listed).or(value.as_str().map(str::to_owned)) else { return Err("every field value is a string, a list of strings or a boolean") };
         if !name_ok(name) { return Err("a field name has no space and no colon") }
         // Space around a value is not content in the Report grammar; a block's first line also sets its width.
         let value = value.trim();
@@ -89,8 +105,8 @@ pub(super) fn present(tools: &[Tool]) -> Vec<Tool> {
         *property = match field {
             "contract" => json!({"type":"object", "additionalProperties":{"type":"string"},
                 "description":"The action contract of the step to open, as an object of string fields: {\"objective\": \"…\", \"next_action\": \"…\", \"done_when\": \"…\"}. For kind experiment in an exploration Chain it is the requirement link object gil_plan_read.experiment_link shows. Never one text with `name: value` lines. GIL validates the fields."}),
-            _ => json!({"type":"object", "additionalProperties":{"type":["string","boolean"]},
-                "description":"The Report of the step or Cycle to close, as an object of string fields (a field that asks for true or false takes a JSON boolean) named as the current close contract names them (gil_help topic close, or the skeleton a refusal shows), for example {\"execution\": \"…\", \"result\": \"…\", \"evidence_files\": \"evidence/a.md\\nevidence/b.md\"}. A value with several lines is one string with line breaks; a dotted name such as next_direction.action is a key as it stands. Never one text with `name: value` lines."}),
+            _ => json!({"type":"object", "additionalProperties":{"anyOf":[{"type":"string"},{"type":"boolean"},{"type":"array","items":{"type":"string"},"minItems":1}]},
+                "description":"The Report of the step or Cycle to close, as an object of fields named as the current close contract names them (gil_help topic close, or the skeleton a refusal shows). Write it as points, not prose: a field that says several things is a list of short strings, one fact each, stored as a `- ` list (a list of paths or references such as evidence_files stays one per line); a field with one thing is one short string; a field that asks for true or false takes a JSON boolean. For example {\"result\": [\"geomean 155x on 5 isomorphic pairs\", \"below the 5000x threshold\"], \"evidence_files\": [\"evidence/a.md\", \"evidence/b.md\"], \"verdict\": \"failure\"}. A dotted name such as next_direction.action is a key as it stands. Never one text with `name: value` lines."}),
         };
         serde_json::from_value(wire).expect("tool")
     }).collect()
@@ -111,6 +127,22 @@ mod tests {
         assert_eq!(report.get("next_direction.action"), Some("|"));
         assert_eq!(report.get("empty"), Some(""));
         assert_eq!(to_object(&text)["objective"], "keep: the colon");
+    }
+
+    /// A field may be a list: one short fact per string. Reports ran to paragraphs and a third of
+    /// the time went to writing them (2026-11-30); a list asks for points, not prose.
+    #[test]
+    fn a_list_value_is_written_as_points_and_a_list_of_paths_as_lines() {
+        let fields = json!({"interpretation":["the cache halves the time", "one input is still slow"], "verdict":["success"],
+            "evidence_files":["evidence/a.md", "evidence/b.md"], "basis_refs":["step:C1/S1", "step:C1/S2"]});
+        let report = crate::Report::parse(&to_text(fields.as_object().unwrap()).unwrap()).unwrap();
+        assert_eq!(report.get("interpretation"), Some("- the cache halves the time\n- one input is still slow"));
+        assert_eq!(report.get("verdict"), Some("success"), "a list of one is that value");
+        assert_eq!(report.get("evidence_files"), Some("evidence/a.md\nevidence/b.md"), "paths stay one per line");
+        assert_eq!(report.get("basis_refs"), Some("step:C1/S1\nstep:C1/S2"));
+        for bad in [json!({"a":[]}), json!({"a":[1]}), json!({"a":[["x"]]})] {
+            assert!(to_text(bad.as_object().unwrap()).is_err(), "{bad}");
+        }
     }
 
     #[test]

@@ -164,8 +164,9 @@ fn the_tool_list_has_no_display_or_app_tool_and_marks_the_runner_tools() {
     for (name, field) in [("gil_open", "contract"), ("gil_close", "report")] {
         let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
         let property = &tool["inputSchema"]["properties"][field];
-        // A Report field that asks for true or false takes a JSON boolean; a contract is strings only.
-        let values = if field == "report" { json!({"type":["string","boolean"]}) } else { json!({"type":"string"}) };
+        // A Report field that asks for true or false takes a JSON boolean, and a field that says several
+        // things a list of short strings (points, not prose); a contract is strings only.
+        let values = if field == "report" { json!({"anyOf":[{"type":"string"},{"type":"boolean"},{"type":"array","items":{"type":"string"},"minItems":1}]}) } else { json!({"type":"string"}) };
         assert_eq!((property["type"].as_str(), &property["additionalProperties"]), (Some("object"), &values), "{name}.{field}");
         assert!(!tool["description"].as_str().unwrap().contains("STRING"), "{name} still describes a text body");
     }
@@ -304,7 +305,8 @@ fn tracked_failure(label: &str) -> (Rig, std::collections::BTreeMap<String, Vec<
         ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
         ok(r.model("gil_close", json!({"report":analysis_report(failed)})), "close analysis");
         let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
-        ok(r.model("gil_close", json!({"report":outcome_report(failed)})), "close outcome");
+        let closed = ok(r.model("gil_close", json!({"report":outcome_report(failed)})), "close outcome");
+        assert!(!everything(&closed).contains("expected_owner"), "a project without images is told to cite them: {closed}");
         ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, fails_back_to)})), "close experiment");
         n
     };
@@ -379,8 +381,14 @@ fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
     let before = world(&r.root);
     r.write("app.py", "broken\n");
     r.write("evidence/C2.md", "the format broke\n");
-    ok(r.model("gil_close", json!({"report":format!("execution: ran app.py\nresult: the output broke\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C2.md\n")})), "close verify");
-    ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    let verified = ok(r.model("gil_close", json!({"report":format!("execution: ran app.py\nresult: the output broke\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C2.md\n")})), "close verify");
+    let analysis = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    // A project that keeps no images is never told how to cite them: the hint led to expected_owner
+    // sent without visuals in every task (2026-11-30).
+    for receipt in [&verified, &analysis] { assert!(!everything(receipt).contains("expected_owner"), "{receipt}"); }
+    // same needs the kind of input the request is judged by, not only the same metric: success was
+    // judged on non-isomorphic pairs, mocked forms and easier oracles (2026-11-30).
+    assert!(everything(&analysis).contains("입력의 종류") || everything(&analysis).contains("kind of input"), "{analysis}");
     ok(r.model("gil_close", json!({"report":analysis_report(true)})), "close analysis");
     ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
     let define = format!("step:C{n}/S1");
@@ -397,6 +405,8 @@ fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
     assert!(said.contains("이 Cycle 안에서 되돌아갔다") && said.contains("hypothesis") && !said.contains("Monitor"), "{done}");
     // The receipt names both ends of the move: the closed Outcome it leaves and the Define it returns to.
     assert!(said.contains(&format!("step:C{n}/S5")) && said.contains(&define), "the receipt leaves where it went blank: {done}");
+    // Going back to the Define keeps its condition: a trial read the target as leave to rewrite it (2026-11-30).
+    assert!(said.contains("성공 조건은 그대로") || said.contains("success condition stay"), "{done}");
     assert_eq!(world(&r.root)["app.py"], before["app.py"], "the tracked file is back to the world before the Verify");
     assert!(!world(&r.root).contains_key("evidence/C2.md"));
     let kept = regex_lite_path(&said).expect("the receipt names where the taken files are kept");
@@ -636,6 +646,9 @@ fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure(
     assert!(shown.contains("R1") && shown.contains("untried") && shown.contains("no Experiment"), "the unsolved problems are listed: {shown}");
     // The work is looked at as a whole: the ledger, and what the folder holds outside the record.
     assert!(shown.contains("whole_check") && shown.contains("node_modules/") && shown.contains("outside_record"), "{shown}");
+    // A method serves an approved item as it stands; new behaviour is a change of scope (one trial
+    // rewrote a working pipeline in its last minutes as an untried method, 2026-11-30).
+    assert!(shown.contains("범위 변경") || shown.contains("change of scope"), "{shown}");
     let bare = refused(raw(&mut r, json!({"interpretation":"닫자","unresolved":"없음"})), "an Interpretation without untried");
     assert!(everything(&bare).contains("untried"), "{bare}");
     refused(raw(&mut r, json!({"interpretation":"닫자","unresolved":"없음","untried":"none"})), "none without why_nothing_more");

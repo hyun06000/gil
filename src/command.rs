@@ -1640,14 +1640,23 @@ fn opened_cycle(session: &Session) -> String {
         }
     }
     out.push_str(&tr!("cmd.entry_world", snapshot = cycle.entry_snapshot()));
+    out.push_str(&visual_project(session.project()));
     out.push_str(&next_block(session.project()));
     out
+}
+
+/// One line for a project that keeps image reports, and nothing for one that does not: the
+/// guidance on citing images rides on this line. Told in every project, it led agents to send
+/// expected_owner where no image is kept (2026-11-30).
+fn visual_project(project: &crate::Project) -> String {
+    if project.visual_state.is_none() { return String::new(); }
+    tr!("cmd.visual_project", marker = text("receipt.marker.visual_project"), format = crate::store::format_of(project))
 }
 
 fn closed_step(session: &Session, closed: &crate::Closed) -> String {
     let project = session.project();
     // 방금 낸 판을 한 줄로 적는다 — 방금 제출한 Report 도 Will 전체도 되풀이하지 않는다.
-    let next = next_block(project);
+    let next = format!("{}{}", visual_project(project), next_block(project));
     match closed.result {
         // 형식 4–7 과 달성 닫기의 receipt 는 이전과 같은 글자다.
         crate::EndResult::Achieved => tr!("cmd.closed_step", lead = text("receipt.closed_lead"), step = closed.step, kind = closed.kind, journey = closed.journey, next = next),
