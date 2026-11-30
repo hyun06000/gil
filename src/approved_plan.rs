@@ -45,6 +45,34 @@ pub struct Item {
     pub part_of: String,
 }
 
+/// Whether an answer says none: exactly `none`, or `none` followed by its reason after a mark that
+/// is not a letter ("none — the grader is hidden"). A trial that wrote the reason beside its none was
+/// told it had named something still to try (2026-11-30). Returns the reason, possibly empty.
+pub fn said_none(answer: &str) -> Option<&str> {
+    let answer = answer.trim();
+    let head = answer.get(..4).filter(|head| head.eq_ignore_ascii_case("none"))?;
+    let rest = &answer[head.len()..];
+    match rest.chars().next() {
+        None => Some(""),
+        Some(c) if !c.is_alphanumeric() => Some(rest.trim_start_matches(|c: char| !c.is_alphanumeric()).trim()),
+        Some(_) => None,
+    }
+}
+
+/// The `cycle:C<n>` references a text names, however they are followed (`cycle:C15:`, `cycle:C15 —`).
+/// Matching whole words left a trailing colon on the reference and refused two current whole
+/// checks as out of date (2026-11-30).
+pub fn cycle_refs(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("cycle:C") {
+        let digits: String = rest[at + 7..].chars().take_while(char::is_ascii_digit).collect();
+        if !digits.is_empty() { found.push(format!("cycle:C{digits}")); }
+        rest = &rest[at + 7..];
+    }
+    found
+}
+
 /// The names of the major problems an Interpretation listed, one per line as `M<number>: …`.
 pub fn major_problems(listed: &str) -> Vec<String> {
     listed.lines().filter_map(|line| {
@@ -704,7 +732,7 @@ impl Project {
         // that is a new problem of the plan, so the proposal adds it and the work goes on. Only an
         // Interview that named nothing (or none) closes the Chain, as a success or a failure.
         if state.exploration() && draft.synthesis.get("chain_verdict").is_some()
-            && self.interpreted("untried").is_some_and(|untried| !untried.trim().eq_ignore_ascii_case("none")) {
+            && self.interpreted("untried").is_some_and(|untried| !untried.trim().is_empty() && said_none(&untried).is_none()) {
             return Err(bad(crate::locale::text("plan.err.failure_with_untried")));
         }
         if let Some(last) = state.proposals.last().filter(|p| p.synthesis_ref == target) {

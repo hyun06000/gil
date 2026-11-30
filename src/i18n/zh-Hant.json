@@ -451,10 +451,10 @@
   "cmd.closed_chain_next.open_chain": "Report 寫明在新的 Chain 中繼續: 下一個呼叫是 gil_open(kind: chain)。\n",
   "cmd.closed_chain_next.revisit": "Report 寫明回到 {target}: 現在的檔案領先於那個世界。呼叫 gil_restore 還原它們，然後呼叫 gil_open(kind: chain)。已關閉的 Chain 及其記錄保持不變。\n",
   "cmd.closed_chain_next.end": "Report 寫明在此結束工作。沒有可再開啟的了。\n",
-  "evidence.untried_required": "Interpretation 缺少 untried。本 Chain 的計畫中仍有沒有任何 Experiment 解決的問題(開啟本步驟時已列出)。在提出任何提案之前，為每個問題在 untried 中寫一個尚未嘗試的方法；如果已無可嘗試，寫 none。這裡寫的方法會成為計畫的新項目，工作繼續；只要寫有方法，就不以失敗關閉 Chain。",
+  "evidence.untried_required": "Interpretation 缺少 untried。本 Chain 的計畫中仍有沒有任何 Experiment 解決的問題(開啟本步驟時已列出)。在提出任何提案之前，為每個問題在 untried 中寫一個尚未嘗試的方法；如果已無可嘗試，寫 none。這裡寫的方法在連結到該未解決項目的 Experiment（requirement_id: 其 id）中嘗試，工作繼續；只要寫有方法，就不以失敗關閉 Chain。",
   "evidence.why_nothing_more_required": "untried 為 none: 在 why_nothing_more 中寫明為什麼對未解決的問題已無法再嘗試。還有時間的失敗是繼續的理由；要結束，需要一個再嘗試也不會改變的理由。在這裡無法檢查並不是這樣的理由：建構一個代為完成該檢查的手段(用另一種方法算出的參考值、更嚴格的本地測試)就是可以嘗試的方法。",
-  "plan.err.failure_with_untried": "此 Interview 的 Interpretation 寫了尚未嘗試或仍需執行的內容（untried），所以不提議關閉 Chain。請把它作為不帶 chain_verdict 的新項目提出：核准後以 open_child 關閉 Interview 並繼續 Experiment。如果確實沒有剩下的，用 untried none 和 why_nothing_more（沒有未解決的則不寫 untried）重寫 Interpretation。",
-  "cmd.opened_interpretation_unsolved": "  本 Chain 計畫中仍未解決的問題，及各自的最後一次嘗試:\n{lines}  為每一項在 untried 中寫一個尚未嘗試的方法(只有在已無可嘗試時才寫 none，並寫 why_nothing_more)。寫下的會成為新項目，工作繼續。\n  在這裡無法檢查不是寫 none 的理由：建構一個代為完成該檢查的手段(用另一種方法算出的參考值、更嚴格的本地測試)就是一種方法。\n",
+  "plan.err.failure_with_untried": "此 Interview 的 Interpretation 寫了尚未嘗試或仍需執行的內容（untried），所以不提議關閉 Chain。請不帶 chain_verdict 重新提出計畫: 未解決項目的方法在連結到該項目的 Experiment（requirement_id: 其 id）中執行，只有新問題才成為新項目。核准後以 open_child 關閉 Interview 並繼續 Experiment。如果確實沒有剩下的，用 untried none 及其理由（沒有未解決的則不寫 untried）重寫 Interpretation。",
+  "cmd.opened_interpretation_unsolved": "  本 Chain 計畫中仍未解決的問題，及各自的最後一次嘗試:\n{lines}  為每一項在 untried 中寫一個尚未嘗試的方法(只有在已無可嘗試時才寫 none，並寫 why_nothing_more)。寫下的方法不以新 id 複製，而是在連結到該項目本身的 Experiment（requirement_id: 其 id）中嘗試，工作繼續。\n  在這裡無法檢查不是寫 none 的理由：建構一個代為完成該檢查的手段(用另一種方法算出的參考值、更嚴格的本地測試)就是一種方法。\n",
   "evidence.basis_ref": "{field} 必須指向目前譜系的依據 {expected}",
   "evidence.empty_file": "{path} 處的檔案是空的，空檔案不是證據。在本 Verify 中執行命令並把輸出儲存到該檔案(例如 `<命令> > {path} 2>&1`)。不要自己寫入內容。",
   "evidence.field_required": "在 {field} 中寫下實際執行與觀察結果",
@@ -1308,7 +1308,7 @@
   "cycles.target.itself": "{target} 就是現在正在關閉的這個 Cycle — 不能回到自身。\n要回到的是這個 Cycle 的祖先",
   "cycles.target.not_ancestor": "{target} 不是這個 Cycle 的祖先 — 只能回到走過的路上的 Cycle",
   "help.more": "了解更多",
-  "plan.err.success_not_same": "不接受以成功關閉 Chain 的提案: 已核准的項目 {items} 沒有一個其 Analysis 寫了 against_item: same 的成功 Experiment。比項目自身的觀測更容易的檢查並沒有解決項目。把剩下的作為不帶 chain_verdict 的新項目提出，讓 Experiment 做出項目的觀測；如果做不到，就把它寫進 Interpretation 的 untried。",
+  "plan.err.success_not_same": "不接受以成功關閉 Chain 的提案: 已核准的項目 {items} 沒有一個其 Analysis 寫了 against_item: same 的成功 Experiment。比項目自身的觀測更容易的檢查並沒有解決項目。保持項目不變，不帶 chain_verdict 重新提出，並開啟連結到這些項目本身的 Experiment（requirement_id: 該項目的 id）來做出項目自己的觀測；用新 id 複製的項目不會解決原項目。如果做不到，就把它寫進 Interpretation 的 untried。",
   "cmd.restore_kept": "此次還原捨棄的內容保留在 {path}。要保留的內容在下一個 Verify 中從那裡複製回來。\n",
   "gilignore.reason.other_tool_internal": "另一個版本控制工具的內部紀錄",
   "gilignore.reason.reinstallable_dependencies": "已安裝的相依套件可以依相依清單與版本鎖定檔重新安裝",
@@ -1345,5 +1345,6 @@
   "help.index_head": "與目前狀態相關的說明主題\n\n",
   "help.index_more": "… 還有 {n} 個\n\n",
   "help.index_world_unknown": "無法確認世界，因此有些主題未能選出；原因見 gil_status。\n\n",
-  "help.index_read": "閱讀\n  gil_help(topic)\n"
+  "help.index_read": "閱讀\n  gil_help(topic)\n",
+  "evidence.whole_check_unnamed": "這個 Interview 可能關閉 Chain，但 whole_check 沒有指向本 Chain 中已關閉的 Experiment: 按回執所寫寫出它的 cycle:C… 以及它顯示了什麼。如果還沒有 Experiment 在最終檔案上執行整個交付物，就不寫 whole_check，把這次執行寫進 untried。"
 }

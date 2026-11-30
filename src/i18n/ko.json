@@ -451,10 +451,10 @@
   "cmd.closed_chain_next.open_chain": "Report 가 새 Chain 으로 이어 간다고 적었다: 다음 호출은 gil_open(kind: chain) 이다.\n",
   "cmd.closed_chain_next.revisit": "Report 가 {target} 로 되돌아간다고 적었다: 지금 파일은 그 세계보다 앞서 있다. gil_restore 로 되돌린 뒤 gil_open(kind: chain) 을 호출한다. 닫힌 Chain 과 그 기록은 그대로 남는다.\n",
   "cmd.closed_chain_next.end": "Report 가 여기서 일을 끝낸다고 적었다. 더 열 것이 없다.\n",
-  "evidence.untried_required": "Interpretation 에 untried 가 없다. 이 Chain 의 계획에는 아직 어떤 Experiment 도 풀지 못한 문제가 있다(이 단계를 열 때 나열했다). 무엇을 제안하기 전에, 그 문제마다 아직 시도하지 않은 방법을 untried 에 적는다. 더 시도할 것이 없으면 none 이라고 적는다. 여기 적은 방법은 계획의 새 항목이 되고 일은 이어진다. 방법이 적혀 있는 동안에는 Chain 을 실패로 닫지 않는다.",
+  "evidence.untried_required": "Interpretation 에 untried 가 없다. 이 Chain 의 계획에는 아직 어떤 Experiment 도 풀지 못한 문제가 있다(이 단계를 열 때 나열했다). 무엇을 제안하기 전에, 그 문제마다 아직 시도하지 않은 방법을 untried 에 적는다. 더 시도할 것이 없으면 none 이라고 적는다. 여기 적은 방법은 그 풀리지 않은 항목에 연결한 Experiment(requirement_id: 그 id)에서 시도하고 일은 이어진다. 방법이 적혀 있는 동안에는 Chain 을 실패로 닫지 않는다.",
   "evidence.why_nothing_more_required": "untried 가 none 이다: 풀지 못한 문제에 왜 더 시도할 수 없는지 why_nothing_more 에 적는다. 시간이 남은 실패는 이어 갈 이유다. 끝내려면 더 시도해도 바뀌지 않는다는 이유가 필요하다. 여기서 확인할 수 없다는 것은 그런 이유가 아니다. 그 확인을 대신 해 내는 수단(다른 방법으로 계산한 기준값, 더 엄격한 로컬 시험)을 만드는 것이 시도할 방법이다.",
-  "plan.err.failure_with_untried": "이 Interview 의 Interpretation 이 아직 시도하지 않았거나 더 돌릴 것(untried)을 적었으므로 Chain 을 닫자고 제안하지 않는다. 대신 그것을 chain_verdict 없이 새 항목으로 제안한다. 승인되면 Interview 를 open_child 로 닫고 Experiment 를 이어 간다. 정말로 남은 것이 없다면 untried none 과 why_nothing_more 로(풀리지 않은 것이 없으면 untried 없이) Interpretation 을 새로 쓴다.",
-  "cmd.opened_interpretation_unsolved": "  이 Chain 의 계획에서 아직 풀리지 않은 것과 각각의 마지막 시도:\n{lines}  각각에 대해 아직 시도하지 않은 방법을 untried 에 적는다(더 시도할 것이 없을 때만 none, 그때는 why_nothing_more). 적은 것은 새 항목이 되고 일은 이어진다.\n  여기서 확인할 수 없다는 것은 none 의 이유가 아니다. 그 확인을 대신 해 내는 수단(다른 방법으로 계산한 기준값, 더 엄격한 로컬 시험)을 만드는 것이 방법이다.\n",
+  "plan.err.failure_with_untried": "이 Interview 의 Interpretation 이 아직 시도하지 않았거나 더 돌릴 것(untried)을 적었으므로 Chain 을 닫자고 제안하지 않는다. chain_verdict 없이 계획을 다시 제안한다: 풀리지 않은 항목의 방법은 그 항목에 연결한 Experiment(requirement_id: 그 id)에서 돌리고, 새 문제만 새 항목이 된다. 승인되면 Interview 를 open_child 로 닫고 Experiment 를 이어 간다. 정말로 남은 것이 없다면 untried none 과 그 이유로(풀리지 않은 것이 없으면 untried 없이) Interpretation 을 새로 쓴다.",
+  "cmd.opened_interpretation_unsolved": "  이 Chain 의 계획에서 아직 풀리지 않은 것과 각각의 마지막 시도:\n{lines}  각각에 대해 아직 시도하지 않은 방법을 untried 에 적는다(더 시도할 것이 없을 때만 none, 그때는 why_nothing_more). 적은 것은 새 id 로 베끼지 않고 그 항목 자신에 연결한 Experiment(requirement_id: 그 id)에서 시도하며, 일은 이어진다.\n  여기서 확인할 수 없다는 것은 none 의 이유가 아니다. 그 확인을 대신 해 내는 수단(다른 방법으로 계산한 기준값, 더 엄격한 로컬 시험)을 만드는 것이 방법이다.\n",
   "evidence.basis_ref": "{field}는 현재 계보의 근거 {expected}를 가리켜야 한다",
   "evidence.empty_file": "{path} 파일이 비어 있다. 빈 파일은 증거가 아니다. 이 Verify 에서 명령을 실행해 그 출력을 그 파일로 저장한다(예: `<명령> > {path} 2>&1`). 내용을 직접 써넣지 않는다.",
   "evidence.field_required": "{field}에 실제 실행과 관측 결과를 적는다",
@@ -1308,7 +1308,7 @@
   "cycles.target.itself": "{target} 은(는) 지금 닫는 그 Cycle 이다 — 자기 자신으로는 되돌아갈 수 없다.\n되돌아갈 곳은 이 Cycle 의 조상이다",
   "cycles.target.not_ancestor": "{target} 은(는) 이 Cycle 의 조상이 아니다 — 걸어온 길 위의 Cycle 로만 되돌아간다",
   "help.more": "더 알아보기",
-  "plan.err.success_not_same": "Chain 을 성공으로 닫는 제안은 받지 않는다: 승인된 항목 {items} 에는 Analysis 가 against_item: same 이라고 적은 성공 Experiment 가 없다. 항목 자신의 관측보다 쉬운 확인은 항목을 풀지 않는다. 남은 것을 chain_verdict 없이 새 항목으로 제안해 Experiment 가 항목의 관측을 만들게 하거나, 만들 수 없다면 Interpretation 의 untried 에 그것을 적는다.",
+  "plan.err.success_not_same": "Chain 을 성공으로 닫는 제안은 받지 않는다: 승인된 항목 {items} 에는 Analysis 가 against_item: same 이라고 적은 성공 Experiment 가 없다. 항목 자신의 관측보다 쉬운 확인은 항목을 풀지 않는다. 항목을 그대로 둔 채 chain_verdict 없이 다시 제안하고, 그 항목 자신에 연결한 Experiment(requirement_id: 그 항목의 id)를 열어 항목의 관측을 만든다. 같은 항목을 새 id 로 베낀 것은 그 항목을 풀지 않는다. 만들 수 없다면 Interpretation 의 untried 에 그것을 적는다.",
   "cmd.restore_kept": "이 복원이 버린 내용은 {path} 에 남아 있다. 남길 것은 다음 Verify 안에서 거기서 복사해 온다.\n",
   "gilignore.reason.other_tool_internal": "다른 버전 관리 도구의 내부 기록이다",
   "gilignore.reason.reinstallable_dependencies": "설치된 의존성은 목록·버전 고정 파일에서 다시 설치할 수 있다",
@@ -1345,5 +1345,6 @@
   "help.index_head": "현재 상태에 관련된 도움말\n\n",
   "help.index_more": "… 그리고 {n} 개 더\n\n",
   "help.index_world_unknown": "세계를 확인하지 못해 일부 주제를 고르지 못했다 — 까닭은 `gil status`.\n\n",
-  "help.index_read": "읽기\n  gil help <주제>\n"
+  "help.index_read": "읽기\n  gil help <주제>\n",
+  "evidence.whole_check_unnamed": "이 Interview 는 Chain 을 닫을 수 있는데, whole_check 에 이 Chain 의 닫힌 Experiment 를 가리키는 Cycle 이 없다: 그 Experiment 의 cycle:C… 를 receipt 에 적힌 그대로, 무엇을 보였는지와 함께 적는다. 최종 파일에서 결과물 전체를 돌린 Experiment 가 아직 없다면 whole_check 를 비우고 그 실행을 untried 에 적는다."
 }

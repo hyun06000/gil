@@ -458,7 +458,10 @@ fn answers_say_each_thing_once() {
         "whole_check":"cat data/in.txt — printed input"});
     let cited = refused(raw(&mut r, ending.clone()), "a whole check that names no Experiment");
     assert!(everything(&cited).contains("whole_check") && everything(&cited).contains("cycle:C"), "{cited}");
-    ending["whole_check"] = json!(format!("cycle:C{n} ran cat data/in.txt on the final files — printed input"));
+    // Naming no Cycle is said as that, not as files that changed.
+    assert!(everything(&cited).contains("names no") || everything(&cited).contains("가리키는 Cycle 이 없다"), "{cited}");
+    // A ref followed by a colon is still that ref (two trials were refused on `cycle:C15: …`, 2026-11-30).
+    ending["whole_check"] = json!(format!("cycle:C{n}: ran cat data/in.txt on the final files — printed input"));
     ok(raw(&mut r, ending), "a whole check that names the Experiment whose world is the current one");
 }
 
@@ -598,7 +601,9 @@ fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure(
     let basis = vec![question, interpretation];
     let closing = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "failure")])})), "a failure close while a method is listed"));
     assert!(closing.contains("untried") && closing.contains("chain_verdict"), "{closing}");
-    let proposed = ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1", "R2"], &basis, &[])})), "the method as a new item");
+    // The method serves the unsolved item itself: the plan goes on unchanged, and the next Experiment
+    // links to R1. Copies of unsolved items under new ids never solved the originals (2026-11-30).
+    let proposed = ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[])})), "the plan unchanged");
     assert_eq!(awaiting(&proposed), json!(["plan"]));
     let waits = pending(&mut r);
     ok(decide(&mut r, "plan", &waits[0]["digest"], "approve"), "runner approves the new item");
@@ -607,8 +612,8 @@ fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure(
     let synthesis = read["proposal"]["synthesis_ref"].as_str().unwrap().to_owned();
     let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
     ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 새 방법을 항목으로 더했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 이어 간다\n")})), "close outcome");
-    ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome}\nhandoff_summary: R2 로 이어 간다\nnext_direction.action: open_child\nnext_direction.reason: 새 항목의 실험\n")})), "close the Interview");
-    r.open_experiment("R2");
+    ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome}\nhandoff_summary: R1 로 이어 간다\nnext_direction.action: open_child\nnext_direction.reason: 같은 항목의 새 방법\n")})), "close the Interview");
+    r.open_experiment("R1");
 }
 
 /// Two refusals say what is wrong in words an agent can act on: an item id outside the allowed
@@ -713,12 +718,15 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
     let opened = ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
     let interpretation = step_ref(&opened, "interpretation");
     assert!(everything(&opened).contains("R1") && everything(&opened).contains("untried"), "R1 is listed as unsolved: {opened}");
-    ok(raw(&mut r, json!({"interpretation":"닫자고 해 본다","unresolved":"없음","untried":"none","why_nothing_more":"시험한다",
+    // "none — why" is none, with its reason: a trial wrote that and was told it had named something to try (2026-11-30).
+    ok(raw(&mut r, json!({"interpretation":"닫자고 해 본다","unresolved":"없음","untried":"none — the item's saved result cannot be made here",
         "whole_check":format!("cycle:C{n} ran cat data/in.txt on the final files")})), "an Interpretation that may close");
     ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
     let basis = vec![question, interpretation];
     let refused_close = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "success")])})), "a success close over a weaker success"));
     assert!(refused_close.contains("R1") && refused_close.contains("against_item"), "{refused_close}");
+    // It sends the work to the item itself, not to a copy of it under a new id.
+    assert!(refused_close.contains("requirement_id"), "{refused_close}");
 }
 
 /// With every item solved, a later Interview whose whole check is out of date was stuck: it could
