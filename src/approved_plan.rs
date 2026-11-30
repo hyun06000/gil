@@ -79,6 +79,22 @@ pub fn cycle_refs(text: &str) -> Vec<String> {
     found
 }
 
+/// The `step:C<n>/S<m>` references a text names, however they are followed (`step:C3/S3:`).
+pub fn step_refs(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("step:C") {
+        let tail = &rest[at + 6..];
+        let cycle: String = tail.chars().take_while(char::is_ascii_digit).collect();
+        if let Some(step) = tail[cycle.len()..].strip_prefix("/S") {
+            let number: String = step.chars().take_while(char::is_ascii_digit).collect();
+            if !cycle.is_empty() && !number.is_empty() { found.push(format!("step:C{cycle}/S{number}")); }
+        }
+        rest = tail;
+    }
+    found
+}
+
 /// The names of the major problems an Interpretation listed, one per line as `M<number>: …`.
 pub fn major_problems(listed: &str) -> Vec<String> {
     listed.lines().filter_map(|line| {

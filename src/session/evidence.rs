@@ -218,7 +218,7 @@ impl ProjectSession {
                             .flat_map(|cycle| cycle.steps().nodes().iter().filter(|node| node.kind == NodeKind::Verify && node.is_closed())
                                 .map(|node| cycle.step_ref(node.id).to_string()).collect::<Vec<_>>())
                             .collect();
-                        let named = said.split(|c: char| !(c.is_alphanumeric() || c == ':' || c == '/')).any(|word| verifies.iter().any(|verify| verify == word));
+                        let named = crate::approved_plan::step_refs(said).iter().any(|word| verifies.contains(word));
                         if !named {
                             return Err(refused(crate::locale::text("evidence.seen_failing_unknown")));
                         }

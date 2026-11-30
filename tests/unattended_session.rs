@@ -836,7 +836,7 @@ fn a_stand_in_item_is_solved_only_by_a_check_that_was_seen_to_fail() {
     for later_seen in [None, Some("first")] {
         let mut r = fresh(later_seen.is_some());
         let first = experiment(&mut r, &|_| "step:C99/S3 — made up".to_owned());
-        if later_seen.is_some() { experiment(&mut r, &|_| format!("step:C{first}/S3 — the coarse run failed before the fix")); }
+        if later_seen.is_some() { experiment(&mut r, &|_| format!("step:C{first}/S3: the coarse run failed before the fix")); }
         ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview");
         ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
         ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
