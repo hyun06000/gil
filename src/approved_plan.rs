@@ -58,12 +58,24 @@ pub fn said_none(answer: &str) -> Option<&str> {
     if entries.is_empty() { return None; }
     let mut why = "";
     for entry in entries {
+        let entry = point(entry);
+        if let Some(reason) = said_none_alone(entry) { if why.is_empty() { why = reason; } continue; }
         let (label, said) = entry.split_once(':')?;
         if label.trim().is_empty() { return None; }
         let reason = said_none_alone(said)?;
         if why.is_empty() { why = reason; }
     }
     Some(if why.is_empty() { "" } else { answer.trim() })
+}
+
+/// A line without the point mark a list value is stored with (`- `).
+fn point(line: &str) -> &str {
+    line.trim().strip_prefix("- ").or_else(|| line.trim().strip_prefix("* ")).unwrap_or(line.trim())
+}
+
+/// Whether an against_item answer says same: its first word, also when it is the first point of a list.
+pub fn says_same(said: &str) -> bool {
+    point(said.trim().lines().next().unwrap_or_default()).split(|c: char| !c.is_alphanumeric()).next().is_some_and(|word| word.eq_ignore_ascii_case("same"))
 }
 
 fn said_none_alone(answer: &str) -> Option<&str> {
@@ -1085,12 +1097,12 @@ fn solves_item(cycle: &crate::Cycle) -> bool {
     if !cycle.is_closed() || cycle.report().and_then(|report| report.get("verdict")) != Some("success") { return false; }
     let against = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis)
         .and_then(|node| node.report.as_ref()).and_then(|report| report.get("against_item"));
-    against.is_none_or(|said| said.trim().split(|c: char| !c.is_alphanumeric()).next().is_some_and(|word| word.eq_ignore_ascii_case("same")))
+    against.is_none_or(says_same)
 }
 
 #[cfg(test)]
 mod none_tests {
-    use super::said_none;
+    use super::{said_none, says_same};
 
     /// untried is written for each unsolved item, so "SPEED: none" is a none. It closed the
     /// Interpretation as a closing one and then refused the proposal as something still to try
@@ -1107,6 +1119,19 @@ mod none_tests {
         assert!(said_none("SPEED: none\nAPI: run the full differential suite").is_none(), "one item still has a method");
         assert!(said_none("nonexistent edge cases").is_none());
         assert!(said_none("SPEED: rerun on isomorphic pairs").is_none());
+        // A field sent as a list is stored as points.
+        assert!(said_none("- SPEED: none\n- API: none").is_some());
+        assert!(said_none("- none — the grader is hidden").is_some());
+        assert!(said_none("- SPEED: none\n- API: run the suite").is_none());
+    }
+
+    #[test]
+    fn same_written_as_a_point_is_same() {
+        assert!(says_same("same"));
+        assert!(says_same("- same\n- seen on the grader's own kind of input"));
+        assert!(says_same("Same: the full suite"));
+        assert!(!says_same("- narrower: mocked form"));
+        assert!(!says_same("sameish"));
     }
 }
 

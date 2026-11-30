@@ -4,7 +4,7 @@ An Interview agrees what to solve, then small Experiments each answer one questi
 
 ### Bodies
 
-`gil_open` takes `contract` and `gil_close` takes `report` as JSON objects of fields, never as one text. A contract is `{"objective": "…", "next_action": "…", "done_when": "…"}`. A refusal shows the object to fill in: correct the named field and send again.
+`gil_open` takes `contract` and `gil_close` takes `report` as JSON objects, never one text. A contract is `{"objective": "…", "next_action": "…", "done_when": "…"}`. A refusal shows the object to fill: fix the named field and resend. Reports are points, not prose: a list of short strings.
 
 ### Start
 
