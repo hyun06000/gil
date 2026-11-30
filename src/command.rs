@@ -1462,8 +1462,11 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     #[cfg(feature = "approved-plan")]
     if opened.kind == crate::NodeKind::Synthesis && session.project().exploration_contract() {
         out.push_str(&tr!("cmd.opened_synthesis_requirements", marker = text("receipt.marker.exploration")));
-        // The tree is drawn from the top: the major problems the Interpretation listed are put back
-        // here, to be split one by one until a single observation decides each leaf.
+        // The plan is drawn from the top: the major problems the Interpretation listed are put back
+        // here, each to become an item (or a few where the request judges its parts separately).
+        // Smaller steps are not items: each Experiment's Define takes the smallest act toward one.
+        // Splitting items down to atomic pieces (2026-11-27/28) made many tiny Experiments whose
+        // successes each saw only part of an item (round 4, 2026-11-30).
         if !session.project().plan_approved_in_chain() && let Some(listed) = session.project().listed_major_problems() {
             out.push_str(&tr!("cmd.opened_synthesis_tree", majors = indent(listed.trim())));
         }

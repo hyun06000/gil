@@ -97,7 +97,7 @@ pub(super) fn accept(name: &str, input: &mut Value) -> Result<(), String> {
     // into leaves. `part_of` is a leaf's path from its major problem down. Later proposals are
     // checked by the Core against the approved items as they were.
     let majors = if approved.is_none() { listed.as_deref().map(crate::approved_plan::major_problems).unwrap_or_default() } else { Vec::new() };
-    let tree = |why: &str| format!("gil_plan_propose: the plan is a tree. The Interpretation listed these major problems: {}. Every item is a leaf under one of them: write its path in part_of, the major problem first and any branches after it (\"M2 > timestamps > rollover\"), and every major problem needs at least one leaf. Split a major problem into branches, and a branch again, until ONE observation decides each leaf. {why} Nothing was recorded; correct the items and send the call once more.", majors.join(", "));
+    let tree = |why: &str| format!("gil_plan_propose: the plan is a tree. The Interpretation listed these major problems: {}. Every item belongs to one of them: write that major problem in part_of (a branch may follow it, \"M2 > timestamps\"), and every major problem needs at least one item. An item is a result the request judges; smaller steps are not items but each Experiment's Define. {why} Nothing was recorded; correct the items and send the call once more.", majors.join(", "));
     for item in items.iter_mut() {
         let Some(fields) = item.as_object_mut() else { return Err(wrong("An item is not an object.")); };
         if fields.contains_key("done_when") { return Err(wrong("done_when is not a field: write observation.")); }
@@ -112,14 +112,14 @@ pub(super) fn accept(name: &str, input: &mut Value) -> Result<(), String> {
         if !majors.is_empty() {
             let under = fields.get("part_of").and_then(Value::as_str).map(crate::approved_plan::major_of).unwrap_or("");
             if !placed || !majors.iter().any(|major| major == under) {
-                return Err(tree(&format!("Item {:?} has no part_of under a major problem.", fields.get("id").and_then(Value::as_str).unwrap_or(""))));
+                return Err(tree(&format!("Item {:?} has no part_of naming a major problem.", fields.get("id").and_then(Value::as_str).unwrap_or(""))));
             }
         }
         let observation = fields.remove("observation").expect("checked");
         fields.insert("done_when".into(), observation);
     }
     if let Some(bare) = majors.iter().find(|major| !items.iter().any(|item| item.get("part_of").and_then(Value::as_str).map(crate::approved_plan::major_of) == Some(major.as_str()))) {
-        return Err(tree(&format!("Major problem {bare} has no leaf.")));
+        return Err(tree(&format!("Major problem {bare} has no item.")));
     }
     Ok(())
 }
@@ -350,7 +350,7 @@ pub(super) fn catalog(mut tools: Vec<Tool>) -> Vec<Tool> {
     let draft = json!({"type":"object", "additionalProperties":false, "required":["scope","items","synthesis"], "properties":{
         "scope":{"type":"object","additionalProperties":false,"required":["goal","in_scope","out_of_scope","constraints","success_criteria"],"properties":{
             "goal":string,"in_scope":string,"out_of_scope":string,"constraints":string,"success_criteria":string}},
-        "items":{"type":"array","minItems":1,"maxItems":64,"description":"The problems to solve, as small as they can be made: each one decidable by ONE observation. Do not bundle several features or cases into one item.","items":{"type":"object","additionalProperties":false,"required":["id","question","observation","command","source"],"properties":{"id":string,"part_of":{"type":"string","description":"The item's place in the tree: the major problem (M1, M2, … as the Interpretation listed them) first, then any branches under it, as a path such as \"M2 > timestamps > rollover\"."},"question":{"type":"string","description":"One yes/no question about one behaviour."},
+        "items":{"type":"array","minItems":1,"maxItems":64,"description":"The results the request asks for, each judged by ONE observation: the request's own check where it names one. Smaller steps are not items: each Experiment's Define takes the smallest act toward one.","items":{"type":"object","additionalProperties":false,"required":["id","question","observation","command","source"],"properties":{"id":string,"part_of":{"type":"string","description":"The major problem (M1, M2, … as the Interpretation listed them) the item belongs to, optionally followed by a branch, as in \"M2 > timestamps\"."},"question":{"type":"string","description":"One yes/no question: does this result hold?"},
             "observation":{"type":"string","description":"The ONE observation that decides the question: one command and what it shows, or one thing to look at. If deciding takes more than one observation, split the item."},
             "command":{"type":"string","description":"The command that makes that observation in this environment: one that can actually be run, not a placeholder. If nothing here can make the observation yet, the item that builds the means to make it comes first."},
             "source":{"type":"string","description":"The sentence of the user's request this problem comes from, quoted."}}}},

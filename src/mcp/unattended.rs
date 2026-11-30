@@ -139,7 +139,7 @@ const REPEATED: [&str; 6] = ["guide.file_boundary.rules", "guide.file_boundary.a
 /// came back about 200 times each, some 220k characters a trial (2026-11-30).
 const SAID_ONCE: &[&str] = &["guide.define_exploration", "cmd.opened_define_note", "guide.report_brief", "guide.report_fields",
     "guide.closing_results_first", "cmd.opened_experiment_scope", "cmd.opened_analysis_boolean", "cmd.skeleton_cycle",
-    "cmd.opened_outcome_note", "guide.verify_change", "guide.outcome_changed", "guide.hypothesis_change", "guide.interview_atomic",
+    "cmd.opened_outcome_note", "guide.verify_change", "guide.outcome_changed", "guide.hypothesis_change",
     "guide.interview_deepen", "cmd.opened_interview_note", "cmd.opened_synthesis_note", "cmd.opened_question_note",
     "cmd.opened_interpretation_note", "cmd.closed_interview_note", "cycle.basis_refs_rules",
     // The guidance of each step kind and of each close, the same every time it opens or closes,
