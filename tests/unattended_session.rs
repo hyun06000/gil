@@ -395,6 +395,8 @@ fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
     let done = ok(revisit(&mut r.c, &root), "the agent goes back inside the Cycle");
     let said = everything(&done);
     assert!(said.contains("이 Cycle 안에서 되돌아갔다") && said.contains("hypothesis") && !said.contains("Monitor"), "{done}");
+    // The receipt names both ends of the move: the closed Outcome it leaves and the Define it returns to.
+    assert!(said.contains(&format!("step:C{n}/S5")) && said.contains(&define), "the receipt leaves where it went blank: {done}");
     assert_eq!(world(&r.root)["app.py"], before["app.py"], "the tracked file is back to the world before the Verify");
     assert!(!world(&r.root).contains_key("evidence/C2.md"));
     let kept = regex_lite_path(&said).expect("the receipt names where the taken files are kept");
@@ -689,7 +691,17 @@ fn a_bad_item_id_and_a_missing_evidence_file_are_refused_in_plain_words() {
     let waits = pending(&mut r);
     ok(decide(&mut r, "plan", &waits[0]["digest"], "approve"), "runner approves the plan");
     let read = r.read();
-    ok(r.model("gil_close", json!({"report":read["close_report"]})), "close synthesis");
+    // A digest retyped by hand loses characters (one trial cut its middle, another typed 28 830 hex
+    // characters for four minutes, 2026-11-30). The refusal names the field that differs, and the
+    // three approval fields may be left out: GIL fills them from the approval it recorded.
+    let mut cut = read["close_report"].clone();
+    let digest = cut["plan_digest"].as_str().unwrap().to_owned();
+    cut["plan_digest"] = json!(format!("{}{}", &digest[..24], &digest[40..]));
+    let said = everything(&refused(r.model("gil_close", json!({"report":cut})), "a cut digest"));
+    assert!(said.contains("plan_digest") && said.contains(&digest[..24]), "{said}");
+    let mut bare = read["close_report"].clone();
+    for field in ["approved", "plan_revision", "plan_digest"] { bare.as_object_mut().unwrap().remove(field); }
+    ok(r.model("gil_close", json!({"report":bare})), "close synthesis without the approval fields");
     let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "open outcome"), "outcome");
     let synthesis = read["proposal"]["synthesis_ref"].as_str().unwrap().to_owned();
     ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 합의한 요구를 기록했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 승인된 요구를 탐색한다\n")})), "close outcome");

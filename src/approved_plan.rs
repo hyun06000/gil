@@ -48,7 +48,25 @@ pub struct Item {
 /// Whether an answer says none: exactly `none`, or `none` followed by its reason after a mark that
 /// is not a letter ("none — the grader is hidden"). A trial that wrote the reason beside its none was
 /// told it had named something still to try (2026-11-30). Returns the reason, possibly empty.
+///
+/// untried is written for each unsolved item, so the answer may also be one `<item>: none` per line
+/// or `;` ("SPEED: none"). Each entry is a none by the same rule; a reason beside any of them is the
+/// reason, and none of them having one returns an empty reason.
 pub fn said_none(answer: &str) -> Option<&str> {
+    if let Some(why) = said_none_alone(answer) { return Some(why); }
+    let entries: Vec<&str> = answer.split(['\n', ';']).map(str::trim).filter(|entry| !entry.is_empty()).collect();
+    if entries.is_empty() { return None; }
+    let mut why = "";
+    for entry in entries {
+        let (label, said) = entry.split_once(':')?;
+        if label.trim().is_empty() { return None; }
+        let reason = said_none_alone(said)?;
+        if why.is_empty() { why = reason; }
+    }
+    Some(if why.is_empty() { "" } else { answer.trim() })
+}
+
+fn said_none_alone(answer: &str) -> Option<&str> {
     let answer = answer.trim();
     let head = answer.get(..4).filter(|head| head.eq_ignore_ascii_case("none"))?;
     let rest = &answer[head.len()..];
@@ -853,20 +871,36 @@ impl Project {
             .map(|item| (item.clone(), state.linked(&item.id).filter_map(|execution| cycle_of(execution)).last().map(|cycle| cycle.id().to_ref())))
             .collect()
     }
-    pub(crate) fn check_plan_close(&self, kind: NodeKind, report: &Report) -> Result<(), String> {
+    /// The Synthesis Report as it will be recorded: the approval fields (`approved`, `plan_revision`,
+    /// `plan_digest`) left out are filled from the recorded approval, and everything else must be the
+    /// approved close_report. A digest retyped by hand lost characters or ran on for minutes
+    /// (2026-11-30), so the agent need not type it, and a difference names its field.
+    pub(crate) fn complete_plan_close(&self, kind: NodeKind, mut report: Report) -> Result<Report, String> {
         let Some(s) = self.approved_plan() else {
-            return Ok(());
+            return Ok(report);
         };
         if kind != NodeKind::Synthesis {
-            return Ok(());
+            return Ok(report);
         }
         let p = s
             .current(self)
             .ok_or_else(|| bad(crate::locale::text("plan.err.propose_then_wait")))?;
-        if &p.report()? != report {
-            return Err(bad(crate::locale::text("plan.err.close_as_approved")));
+        let approved = p.report()?;
+        for field in ["approved", "plan_revision", "plan_digest"] {
+            if !report.has(field) && let Some(value) = approved.get(field) { report.insert(field, value); }
         }
-        Ok(())
+        if approved == report { return Ok(report); }
+        // A Report that differs from the approval is an input to correct, not an approval state to
+        // wait on, so this reason carries no approval-state marker.
+        let mut names: Vec<&str> = approved.field_names().chain(report.field_names()).collect();
+        names.sort_unstable();
+        names.dedup();
+        let field = names.into_iter().find(|name| approved.get(name) != report.get(name)).unwrap_or_default();
+        let (stored, received) = match (approved.get(field), report.get(field)) {
+            (Some(stored), Some(received)) => around_difference(stored, received),
+            (stored, received) => (stored.map_or("—".into(), |s| serde_json::to_string(s).unwrap()), received.map_or("—".into(), |s| serde_json::to_string(s).unwrap())),
+        };
+        Err(crate::tr!("plan.err.close_field", field = field, stored = stored, received = received))
     }
     /// What the Experiment about to open is bound to. The item queue picks its first pending
     /// item and takes no input. The exploration contract picks nothing: the caller names an
@@ -1052,6 +1086,28 @@ fn solves_item(cycle: &crate::Cycle) -> bool {
     let against = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis)
         .and_then(|node| node.report.as_ref()).and_then(|report| report.get("against_item"));
     against.is_none_or(|said| said.trim().split(|c: char| !c.is_alphanumeric()).next().is_some_and(|word| word.eq_ignore_ascii_case("same")))
+}
+
+#[cfg(test)]
+mod none_tests {
+    use super::said_none;
+
+    /// untried is written for each unsolved item, so "SPEED: none" is a none. It closed the
+    /// Interpretation as a closing one and then refused the proposal as something still to try
+    /// (2026-11-30).
+    #[test]
+    fn a_none_written_for_each_item_is_a_none() {
+        assert_eq!(said_none("none"), Some(""));
+        assert_eq!(said_none("none — the grader is hidden"), Some("the grader is hidden"));
+        assert!(said_none("SPEED: none").is_some());
+        assert!(said_none("SPEED: none\nAPI: none — every method was compared").is_some());
+        assert!(said_none("SPEED: none; API: None.").is_some());
+        assert_eq!(said_none("SPEED: none"), Some(""), "no reason is given, so why_nothing_more is still asked for");
+        assert!(said_none("SPEED: none — the seeds are hidden").is_some_and(|why| !why.is_empty()));
+        assert!(said_none("SPEED: none\nAPI: run the full differential suite").is_none(), "one item still has a method");
+        assert!(said_none("nonexistent edge cases").is_none());
+        assert!(said_none("SPEED: rerun on isomorphic pairs").is_none());
+    }
 }
 
 #[cfg(test)]

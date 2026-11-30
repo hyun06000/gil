@@ -1070,9 +1070,11 @@ fn revisit_step_product(ctx: &Invocation<'_>, mut session: Session) -> Result<St
     #[cfg(not(all(feature = "tracking-policy", unix)))]
     let tracked = false;
     if !tracked { return Err(text("cmd.step_revisit_untracked").into()); }
-    let from = here_ref(session.project().cycles().current()).map(|r| r.to_string()).unwrap_or_default();
+    // Both ends are closed Steps (the Outcome left, the Define returned to), so name the position as it is.
+    let position = |cycle: &crate::Cycle| cycle.steps().current().map(|id| cycle.step_ref(id).to_string()).unwrap_or_default();
+    let from = position(session.project().cycles().current());
     session.revisit_step().map_err(say)?;
-    let target = here_ref(session.project().cycles().current()).map(|r| r.to_string()).unwrap_or_default();
+    let target = position(session.project().cycles().current());
     let done = session.restore().map_err(|err| err.to_string())?;
     write(&session)?;
     let _ = ctx;

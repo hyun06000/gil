@@ -246,7 +246,7 @@ fn rejection_hint(tool: &Tool, input: &Value) -> &'static str {
         return if input.get("draft").is_none() {
             "gil_plan_propose: 'draft' is missing. The call takes exactly {project_root, draft}; scope, items and synthesis belong inside draft, never at the top level, and exploration_checklist is a string field inside synthesis (item IDs, one per line). Nothing was recorded; wrap the same content in draft and send one corrected call."
         } else {
-            "gil_plan_propose: invalid arguments with 'draft' present. The call takes exactly {project_root, draft}; project_root must be an absolute string. draft takes exactly {scope, items, synthesis}. scope has five string fields: goal, in_scope, out_of_scope, constraints, success_criteria. items is an array (1–64) of {id, question, observation, command, source}, all nonblank strings. No extra fields at the top level, in draft, scope or an item. synthesis is a map of string-valued Report fields: statement, basis_refs, exploration_checklist, plus chain_verdict (success or failure) for Closing; omit approved, plan_revision and plan_digest. The call must fit within 72 KiB. Nothing was recorded; correct the call instead of repeating it."
+            "gil_plan_propose: invalid arguments with 'draft' present. The call takes exactly {project_root, draft}; project_root must be an absolute string. draft takes exactly {scope, items, synthesis}. scope has five string fields: goal, in_scope, out_of_scope, constraints, success_criteria. items is an array (1–64) of {id, part_of, question, observation, command, source}, all nonblank strings; part_of names the major problem from the Interpretation that the item belongs to. No extra fields at the top level, in draft, scope or an item. synthesis is a map of string-valued Report fields: statement, basis_refs, exploration_checklist, plus chain_verdict (success or failure) for Closing; omit approved, plan_revision and plan_digest. The call must fit within 72 KiB. Nothing was recorded; correct the call instead of repeating it."
         };
     }
     #[cfg(feature = "exploration-flow")]
@@ -381,6 +381,8 @@ mod tests {
             assert!(!valid_input(propose, &input), "extra field at {pointer}");
             let said = rejection(propose, &input);
             assert!(said.contains("invalid arguments with 'draft' present") && said.contains("chain_verdict"));
+            // The tree refusal asks for part_of, so the shape refusal must not leave it out (2026-11-30).
+            assert!(said.contains("{id, part_of, question, observation, command, source}"), "{said}");
             assert!(!said.contains(secret));
         }
         for pointer in ["/project_root", "/draft/scope/goal", "/draft/items/0/id", "/draft/synthesis/statement"] {
