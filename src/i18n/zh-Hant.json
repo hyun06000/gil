@@ -1346,5 +1346,8 @@
   "help.index_more": "… 還有 {n} 個\n\n",
   "help.index_world_unknown": "無法確認世界，因此有些主題未能選出；原因見 gil_status。\n\n",
   "help.index_read": "閱讀\n  gil_help(topic)\n",
-  "evidence.whole_check_unnamed": "這個 Interview 可能關閉 Chain，但 whole_check 沒有指向本 Chain 中已關閉的 Experiment: 按回執所寫寫出它的 cycle:C… 以及它顯示了什麼。如果還沒有 Experiment 在最終檔案上執行整個交付物，就不寫 whole_check，把這次執行寫進 untried。"
+  "evidence.whole_check_unnamed": "這個 Interview 可能關閉 Chain，但 whole_check 沒有指向本 Chain 中已關閉的 Experiment: 按回執所寫寫出它的 cycle:C… 以及它顯示了什麼。如果還沒有 Experiment 在最終檔案上執行整個交付物，就不寫 whole_check，把這次執行寫進 untried。",
+  "evidence.seen_failing_required": "該項目代替的是此處無法觀測的內容（{stand_in_for}）。在 seen_failing 中寫明看到同一檢查失敗的 Verify 的 step:C…/S… 及當時所見（更粗的執行、故意弄壞的版本、解法自身形式之外的情況、與評分器同類的輸入），或寫 none。從未見過失敗的檢查什麼也沒有區分：寫 none 時項目仍未解決，工作繼續。",
+  "evidence.seen_failing_unknown": "seen_failing 沒有指向本 Chain 中已關閉的 Verify。請按回執所寫寫出看到檢查失敗的 Verify 的 step:C…/S…，或寫 none。",
+  "cmd.opened_stand_in": "  該項目代替: {stand_in_for}。從未見過失敗的檢查不能區分任何東西：先看到這個檢查失敗（更粗的執行、故意弄壞的版本、解法自身形式之外的情況、與評分器同類的輸入），再看到它成立。Analysis 在 seen_failing 中寫明那個 Verify。\n"
 }

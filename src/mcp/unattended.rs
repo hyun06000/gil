@@ -306,7 +306,7 @@ pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bo
             if !copying_items {
                 if let Some(items) = fields.get_mut("active_plan").and_then(|plan| plan.get_mut("items")).and_then(Value::as_array_mut) {
                     for item in items.iter_mut().filter_map(Value::as_object_mut) {
-                        item.retain(|key, _| matches!(key.as_str(), "id" | "part_of" | "question"));
+                        item.retain(|key, _| matches!(key.as_str(), "id" | "part_of" | "question" | "stand_in_for"));
                     }
                     fields.insert("items_in_full".into(), json!(crate::locale::text("plan_tool.items_in_full")));
                 }

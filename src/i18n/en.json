@@ -1346,5 +1346,8 @@
   "help.index_more": "… and {n} more\n\n",
   "help.index_world_unknown": "The world could not be checked, so some topics were not chosen; gil_status says why.\n\n",
   "help.index_read": "Read\n  gil_help(topic)\n",
-  "evidence.whole_check_unnamed": "This Interview may close the Chain, and whole_check names no closed Experiment of this Chain: write its cycle:C… as its receipt wrote it, with what it showed. If no Experiment has run the whole deliverable on the final files yet, leave whole_check out and name that run in untried."
+  "evidence.whole_check_unnamed": "This Interview may close the Chain, and whole_check names no closed Experiment of this Chain: write its cycle:C… as its receipt wrote it, with what it showed. If no Experiment has run the whole deliverable on the final files yet, leave whole_check out and name that run in untried.",
+  "evidence.seen_failing_required": "This item stands in for what cannot be observed here ({stand_in_for}). Write seen_failing: the step:C…/S… of a Verify where this same check was seen to fail (a coarser run, a broken version, a case outside your solution's own form, the grader's own kind of input) and what it showed, or none. A check never seen to fail decided nothing: with none the item stays unsolved and the work goes on.",
+  "evidence.seen_failing_unknown": "seen_failing names no closed Verify of this Chain. Name the step:C…/S… of the Verify where the check was seen to fail, as its receipt wrote it, or write none.",
+  "cmd.opened_stand_in": "  This item stands in for: {stand_in_for}. A check never seen to fail decides nothing: see this check fail first (a coarser run, a broken version, a case outside your solution's own form, the grader's own kind of input), then see it hold. The Analysis names that Verify in seen_failing.\n"
 }

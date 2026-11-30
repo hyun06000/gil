@@ -1504,6 +1504,7 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
             // id, place and question only.
             out.push_str(&tr!("cmd.opened_define_item", question = item.question, observation = item.done_when,
                 command = if item.command.is_empty() { "—" } else { &item.command }, source = if item.source.is_empty() { "—" } else { &item.source }));
+            if !item.stand_in_for.is_empty() { out.push_str(&tr!("cmd.opened_stand_in", stand_in_for = item.stand_in_for)); }
         }
     }
     #[cfg(feature = "approved-plan")]
@@ -1512,6 +1513,7 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
         // The item this Experiment serves, as approved: what was seen is set beside it.
         if let Some(item) = session.project().current_plan_item() {
             out.push_str(&tr!("cmd.opened_analysis_item", item = item.id, observation = item.done_when));
+            if !item.stand_in_for.is_empty() { out.push_str(&tr!("cmd.opened_stand_in", stand_in_for = item.stand_in_for)); }
         }
     }
     #[cfg(feature = "approved-plan")]
@@ -1814,6 +1816,9 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
         if subject.contains("interpretation") && project.plan_approved_in_chain() && !project.unsolved_items().is_empty() {
             fields.insert("untried".into(), "for each unsolved problem, a method not yet tried (a stand-in for a check that cannot be made here counts) | none".into());
             fields.insert("why_nothing_more".into(), "with untried none only: why nothing more can be tried".into());
+        }
+        if subject.contains("analysis") && project.current_plan_item().is_some_and(|item| !item.stand_in_for.is_empty()) {
+            fields.insert("seen_failing".into(), "the step:C…/S… of a Verify where this same check was seen to fail, and what it showed | none".into());
         }
         if subject.contains("interpretation") && project.plan_approved_in_chain() && project.unsolved_items().is_empty() {
             fields.insert("untried".into(), "nothing is unsolved: leave this out to close the Chain, or name what must still run first (such as the whole check on the final files); it becomes a new item".into());

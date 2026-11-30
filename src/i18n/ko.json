@@ -1346,5 +1346,8 @@
   "help.index_more": "… 그리고 {n} 개 더\n\n",
   "help.index_world_unknown": "세계를 확인하지 못해 일부 주제를 고르지 못했다 — 까닭은 `gil status`.\n\n",
   "help.index_read": "읽기\n  gil help <주제>\n",
-  "evidence.whole_check_unnamed": "이 Interview 는 Chain 을 닫을 수 있는데, whole_check 에 이 Chain 의 닫힌 Experiment 를 가리키는 Cycle 이 없다: 그 Experiment 의 cycle:C… 를 receipt 에 적힌 그대로, 무엇을 보였는지와 함께 적는다. 최종 파일에서 결과물 전체를 돌린 Experiment 가 아직 없다면 whole_check 를 비우고 그 실행을 untried 에 적는다."
+  "evidence.whole_check_unnamed": "이 Interview 는 Chain 을 닫을 수 있는데, whole_check 에 이 Chain 의 닫힌 Experiment 를 가리키는 Cycle 이 없다: 그 Experiment 의 cycle:C… 를 receipt 에 적힌 그대로, 무엇을 보였는지와 함께 적는다. 최종 파일에서 결과물 전체를 돌린 Experiment 가 아직 없다면 whole_check 를 비우고 그 실행을 untried 에 적는다.",
+  "evidence.seen_failing_required": "이 항목은 여기서 관측할 수 없는 것({stand_in_for})을 대신한다. seen_failing 에 같은 확인이 실패하는 것을 본 Verify 의 step:C…/S… 와 그때 본 것(더 거친 실행, 망가뜨린 판, 풀이 자신의 형태 밖의 경우, 채점기와 같은 종류의 입력)을 적거나 none 을 적는다. 실패하는 것을 한 번도 보지 않은 확인은 아무것도 가르지 않았다: none 이면 항목은 풀리지 않은 채 남고 일은 이어진다.",
+  "evidence.seen_failing_unknown": "seen_failing 이 이 Chain 의 닫힌 Verify 를 가리키지 않는다. 확인이 실패하는 것을 본 Verify 의 step:C…/S… 를 receipt 에 적힌 그대로 적거나 none 을 적는다.",
+  "cmd.opened_stand_in": "  이 항목이 대신하는 것: {stand_in_for}. 실패하는 것을 본 적 없는 확인은 아무것도 가르지 않는다: 먼저 이 확인이 실패하는 것을 보고(더 거친 실행, 망가뜨린 판, 풀이 자신의 형태 밖의 경우, 채점기와 같은 종류의 입력) 그다음 성립하는 것을 본다. Analysis 는 그 Verify 를 seen_failing 에 적는다.\n"
 }

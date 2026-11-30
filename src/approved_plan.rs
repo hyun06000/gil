@@ -43,6 +43,12 @@ pub struct Item {
     /// any branches under it, written as a path (`M2 > timestamps > rollover`). Absent in older plans.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub part_of: String,
+    /// What of the request this item's observation stands in for, when that cannot be observed
+    /// here (a hidden grader, a production oracle). Such an item is solved only by a success whose
+    /// Analysis names, in `seen_failing`, a Verify where the same check was seen to fail. Absent in
+    /// ordinary items and in older plans; an empty value is not stored, so their digests are unchanged.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub stand_in_for: String,
 }
 
 /// Whether an answer says none: exactly `none`, or `none` followed by its reason after a mark that
@@ -722,7 +728,7 @@ impl Project {
                 return Err(bad(&crate::tr!("plan.err.closing_success_needs_experiments", ids = open.join(", "))));
             }
             // A success that saw less than the item's own observation does not solve the item.
-            let weaker: Vec<&str> = draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution).is_some_and(solves_item)))
+            let weaker: Vec<&str> = draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution).is_some_and(|cycle| solves_item(cycle, item))))
                 .map(|item| item.id.as_str()).collect();
             if !weaker.is_empty() {
                 return Err(bad(&crate::tr!("plan.err.success_not_same", items = weaker.join(", "))));
@@ -834,7 +840,7 @@ impl Project {
         let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
         let Some(plan) = state.active(chain).filter(|_| state.exploration()) else { return Vec::new() };
         let cycle_of = |execution: &Execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref);
-        plan.draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution).is_some_and(solves_item)))
+        plan.draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution).is_some_and(|cycle| solves_item(cycle, item))))
             .map(|item| (item.clone(), state.linked(&item.id).filter_map(|execution| cycle_of(execution)).last().map(|cycle| cycle.id().to_ref())))
             .collect()
     }
@@ -1032,9 +1038,16 @@ pub(crate) fn report_text(report: &Report) -> String {
 /// the item (a stand-in, a narrower benchmark) closed Chains as successes with the graded criterion
 /// never observed (2026-11-30); it leaves the item unsolved, so a later Interview asks what is left
 /// untried. An Analysis written before `against_item` existed counts as `same`.
-fn solves_item(cycle: &crate::Cycle) -> bool {
+///
+/// An item that stands in for what cannot be observed here is solved only when that Analysis also
+/// names in `seen_failing` the Verify where the same check was seen to fail: a check that never
+/// failed decided nothing (a benchmark of pairs the solution rejects at once, 2026-11-30).
+fn solves_item(cycle: &crate::Cycle, item: &Item) -> bool {
     if !cycle.is_closed() || cycle.report().and_then(|report| report.get("verdict")) != Some("success") { return false; }
-    let against = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis)
-        .and_then(|node| node.report.as_ref()).and_then(|report| report.get("against_item"));
-    against.is_none_or(|said| said.trim().split(|c: char| !c.is_alphanumeric()).next().is_some_and(|word| word.eq_ignore_ascii_case("same")))
+    let analysis = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref());
+    let against = analysis.and_then(|report| report.get("against_item"));
+    let same = against.is_none_or(|said| said.trim().split(|c: char| !c.is_alphanumeric()).next().is_some_and(|word| word.eq_ignore_ascii_case("same")));
+    let seen = item.stand_in_for.is_empty()
+        || analysis.and_then(|report| report.get("seen_failing")).is_some_and(|said| !said.trim().is_empty() && !said.trim().eq_ignore_ascii_case("none"));
+    same && seen
 }

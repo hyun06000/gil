@@ -1346,5 +1346,8 @@
   "help.index_more": "… ほか {n} 件\n\n",
   "help.index_world_unknown": "世界を確認できなかったので一部の主題を選べなかった — 理由は gil_status。\n\n",
   "help.index_read": "読む\n  gil_help(topic)\n",
-  "evidence.whole_check_unnamed": "この Interview は Chain を閉じうるが、whole_check がこの Chain の閉じた Experiment を指していない: その Experiment の cycle:C… を receipt に書かれたとおりに、何を示したかとともに書く。最終ファイルで成果物全体を動かした Experiment がまだなければ whole_check を空にしてその実行を untried に書く。"
+  "evidence.whole_check_unnamed": "この Interview は Chain を閉じうるが、whole_check がこの Chain の閉じた Experiment を指していない: その Experiment の cycle:C… を receipt に書かれたとおりに、何を示したかとともに書く。最終ファイルで成果物全体を動かした Experiment がまだなければ whole_check を空にしてその実行を untried に書く。",
+  "evidence.seen_failing_required": "この項目はここで観測できないもの（{stand_in_for}）の代わりである。seen_failing に、同じ確認が失敗するのを見た Verify の step:C…/S… とそのとき見たもの（より粗い実行、壊した版、解法自身の形の外の場合、採点器と同じ種類の入力）を書くか、none を書く。失敗を一度も見ていない確認は何も分けていない: none なら項目は未解決のまま残り、作業は続く。",
+  "evidence.seen_failing_unknown": "seen_failing がこの Chain の閉じた Verify を指していない。確認が失敗するのを見た Verify の step:C…/S… を receipt に書かれたとおりに書くか、none を書く。",
+  "cmd.opened_stand_in": "  この項目が代わるもの: {stand_in_for}。失敗を見たことのない確認は何も分けない: まずこの確認が失敗するのを見て（より粗い実行、壊した版、解法自身の形の外の場合、採点器と同じ種類の入力）、それから成り立つのを見る。Analysis はその Verify を seen_failing に書く。\n"
 }

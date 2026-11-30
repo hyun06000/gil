@@ -202,6 +202,28 @@ impl ProjectSession {
                     && report.get("against_item").is_none_or(|value| value.trim().is_empty()) {
                     return Err(refused(crate::locale::text("evidence.against_item_required")));
                 }
+                // An item that stands in for what cannot be observed here: the Analysis names the
+                // Verify where the same check was seen to fail, or none. A check that never failed
+                // decided nothing (round 4, 2026-11-30); with none the item stays unsolved. The Core
+                // reads that the named Verify is in this Chain's record, not whether its failure was
+                // a good one.
+                #[cfg(feature = "approved-plan")]
+                if let Some(item) = self.project.current_plan_item().filter(|item| self.project.exploration_contract() && !item.stand_in_for.is_empty()) {
+                    let said = report.get("seen_failing").map(str::trim).unwrap_or("");
+                    if said.is_empty() {
+                        return Err(refused(crate::tr!("evidence.seen_failing_required", stand_in_for = item.stand_in_for)));
+                    }
+                    if !said.eq_ignore_ascii_case("none") {
+                        let verifies: Vec<String> = self.project.current_chain().into_iter().flat_map(|chain| chain.cycles().nodes().iter())
+                            .flat_map(|cycle| cycle.steps().nodes().iter().filter(|node| node.kind == NodeKind::Verify && node.is_closed())
+                                .map(|node| cycle.step_ref(node.id).to_string()).collect::<Vec<_>>())
+                            .collect();
+                        let named = said.split(|c: char| !(c.is_alphanumeric() || c == ':' || c == '/')).any(|word| verifies.iter().any(|verify| verify == word));
+                        if !named {
+                            return Err(refused(crate::locale::text("evidence.seen_failing_unknown")));
+                        }
+                    }
+                }
             }
             // A Hypothesis names the change it will make: an Experiment brings a state about, it does
             // not only check whether the state already holds.

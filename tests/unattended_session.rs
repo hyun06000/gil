@@ -73,7 +73,9 @@ fn everything(frame: &Value) -> String { frame["result"]["content"].to_string() 
 /// The opening Interview up to an approved, closed plan, answered by the runner.
 fn interview(r: &mut Rig, ids: &[&str]) { interview_sending(r, ids, ids.len()) }
 /// The same, sending only `ids` as items; `listed` is how many the proposal then holds.
-fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
+fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) { interview_drafting(r, ids, listed, &|_| {}) }
+/// The same, with `patch` applied to the proposed draft.
+fn interview_drafting(r: &mut Rig, ids: &[&str], listed: usize, patch: &dyn Fn(&mut Value)) {
     // The Interview that draws the Chain's first plan; later ones add to it or close the Chain.
     let first = r.read()["active_plan"].is_null();
     let mut basis = Vec::new();
@@ -107,7 +109,9 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
         let elsewhere = r.c.request("tools/call", json!({"name":"gil_plan_propose","arguments":{"project_root":r.root,"draft":loose}}));
         assert!(elsewhere["error"]["message"].as_str().is_some_and(|said| said.contains("M1")), "{elsewhere}");
     }
-    let proposed = ok(r.model("gil_plan_propose", json!({"draft":draft(ids, &basis, &[])})), "propose");
+    let mut drafted = draft(ids, &basis, &[]);
+    patch(&mut drafted);
+    let proposed = ok(r.model("gil_plan_propose", json!({"draft":drafted})), "propose");
     assert_eq!(awaiting(&proposed), json!(["plan"]), "{proposed}");
     assert!(everything(&proposed).contains("no Monitor"), "{proposed}");
     // The model has no way to close the Synthesis before the answer.
@@ -425,7 +429,7 @@ fn answers_say_each_thing_once() {
     // Outside a Synthesis an item is named by id, place and question; the approved proposal does
     // not repeat the plan, and the answer says where each item is in full.
     let item = read["active_plan"]["items"][0].as_object().unwrap();
-    assert!(item.keys().all(|key| matches!(key.as_str(), "id" | "part_of" | "question")), "{item:?}");
+    assert!(item.keys().all(|key| matches!(key.as_str(), "id" | "part_of" | "question" | "stand_in_for")), "{item:?}");
     assert!(read["proposal"]["draft"].is_null(), "{}", read["proposal"]);
     assert!(read["items_in_full"].as_str().is_some_and(|said| said.contains("plan/approved-plan.md")), "{read}");
 
@@ -777,4 +781,67 @@ fn a_closing_interview_with_an_old_whole_check_goes_on_to_run_it_again() {
     let early = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "success")])})), "a success close while something is named to run"));
     assert!(early.contains("untried"), "{early}");
     ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1", "W1"], &basis, &[])})), "what it named as a new item");
+}
+
+/// A check made in place of one impossible here decided nothing while it never failed: a benchmark
+/// of pairs the solution rejects at once, an error of 1e-17 on solutions inside the method's own
+/// basis (round 4, 2026-11-30). An item that stands in for such a check says so in stand_in_for;
+/// its Analysis names in seen_failing the Verify where the same check was seen to fail, and only
+/// then does a success solve the item. With none, the item stays unsolved and the work goes on.
+#[cfg(all(feature = "tracking-policy", unix))]
+#[test]
+fn a_stand_in_item_is_solved_only_by_a_check_that_was_seen_to_fail() {
+    let fresh = |second: bool| {
+        let mut r = rig(if second { "unattended-seen-failing-2" } else { "unattended-seen-failing" }, &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
+        ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+        let waits = pending(&mut r);
+        ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+        interview_drafting(&mut r, &["R1"], 1, &|draft| { draft["items"][0]["stand_in_for"] = json!("the hidden verifier's score on its own inputs"); });
+        assert_eq!(r.read()["active_plan"]["items"][0]["stand_in_for"], "the hidden verifier's score on its own inputs");
+        r
+    };
+    let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+    let analysis = |seen: Option<&str>| {
+        let mut report = json!({"hypothesis_fit":"yes","problem_solved":"true","success_condition_met":"true","unverified":"none","against_item":"same","guardrail_triggered":"no","interpretation":"봤다"});
+        if let Some(seen) = seen { report["seen_failing"] = json!(seen); }
+        report
+    };
+    let experiment = |r: &mut Rig, seen: &dyn Fn(u32) -> String| {
+        let n = r.open_experiment("R1");
+        let define = everything(&ok(r.model("gil_open", json!({"kind":"define","contract":CONTRACT})), "define"));
+        assert!(define.contains("stand_in_for") || define.contains("stands in for") || define.contains("대신"), "the Define says the item is a stand-in: {define}");
+        ok(r.model("gil_close", json!({"report":{"problem":"입력 파일이 있는가?","success_condition":"data/in.txt 를 읽을 수 있다"}})), "close define");
+        ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "hypothesis");
+        ok(r.model("gil_close", json!({"report":{"hypothesis":"읽으면 된다","change":"none","rationale":"파일이 있다","guardrail":"다른 파일은 두지 않는다"}})), "close hypothesis");
+        ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
+        r.write(&format!("evidence/C{n}.md"), "있다\n");
+        ok(r.model("gil_close", json!({"report":{"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":format!("evidence/C{n}.md")}})), "close verify");
+        ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+        let bare = everything(&refused(raw(r, analysis(None)), "a stand-in Analysis without seen_failing"));
+        assert!(bare.contains("seen_failing"), "{bare}");
+        let said = seen(n);
+        if said != "none" && said.contains("C99") {
+            refused(raw(r, analysis(Some(&said))), "seen_failing naming a Verify that is not in the record");
+            ok(raw(r, analysis(Some("none"))), "none");
+        } else {
+            ok(raw(r, analysis(Some(&said))), "seen_failing");
+        }
+        let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
+        ok(r.model("gil_close", json!({"report":outcome_report(false)})), "close outcome");
+        ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, None)})), "close experiment");
+        n
+    };
+    // A check never seen to fail leaves the item unsolved; one that names the Verify where it failed solves it.
+    let ko_unsolved = "아직 풀리지 않은";
+    for later_seen in [None, Some("first")] {
+        let mut r = fresh(later_seen.is_some());
+        let first = experiment(&mut r, &|_| "step:C99/S3 — made up".to_owned());
+        if later_seen.is_some() { experiment(&mut r, &|_| format!("step:C{first}/S3 — the coarse run failed before the fix")); }
+        ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview");
+        ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
+        ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
+        let opened = everything(&ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation"));
+        let unsolved = opened.contains(ko_unsolved) || opened.contains("Still unsolved");
+        assert_eq!(unsolved, later_seen.is_none(), "R1 is unsolved exactly while its check was never seen to fail: {opened}");
+    }
 }

@@ -84,7 +84,7 @@ fn session(root: &str) -> Result<ProjectSession, String> {
 /// them. The App's review keeps the stored text it displays.
 /// A plan item as a model writes and reads it: `observation` is the one observation that decides
 /// the question (stored as `done_when`), `source` the sentence of the request it comes from.
-const ITEM_SHAPE: &str = "{id, part_of, question, observation, command, source}";
+const ITEM_SHAPE: &str = "{id, part_of, question, observation, command, source} (and stand_in_for where the observation stands in for one impossible here)";
 
 /// Turns the items of a proposal from the wire shape into the stored one. `Err` is the wire refusal.
 pub(super) fn accept(name: &str, input: &mut Value) -> Result<(), String> {
@@ -107,7 +107,10 @@ pub(super) fn accept(name: &str, input: &mut Value) -> Result<(), String> {
             }
         }
         let placed = fields.get("part_of").and_then(Value::as_str).is_some_and(|path| !path.trim().is_empty());
-        if fields.len() != 5 + usize::from(fields.contains_key("part_of")) { return Err(wrong("An item has a field besides these.")); }
+        if fields.get("stand_in_for").is_some_and(|said| said.as_str().is_none_or(|text| text.trim().is_empty())) {
+            return Err(wrong("stand_in_for, when given, names what of the request the observation stands in for."));
+        }
+        if fields.len() != 5 + usize::from(fields.contains_key("part_of")) + usize::from(fields.contains_key("stand_in_for")) { return Err(wrong("An item has a field besides these.")); }
         // A leaf hangs under a major problem the Interpretation listed.
         if !majors.is_empty() {
             let under = fields.get("part_of").and_then(Value::as_str).map(crate::approved_plan::major_of).unwrap_or("");
@@ -225,9 +228,14 @@ fn exploration_view(value: &mut Value, p: &Project, state: &crate::approved_plan
             "revisit_from":cycle.and_then(|c| c.revisit_from()).map(|from| from.to_ref().to_string()),
             "selection":e.selection})
     };
-    let requirements: Vec<Value> = active.map(|a| a.draft.items.iter().map(|i| json!({
-        "id":i.id, "question":i.question, "done_when":i.done_when, "source":i.source, "command":i.command, "part_of":i.part_of,
-        "experiments":state.linked(&i.id).map(experiment).collect::<Vec<_>>()})).collect()).unwrap_or_default();
+    let requirements: Vec<Value> = active.map(|a| a.draft.items.iter().map(|i| {
+        let mut requirement = json!({
+            "id":i.id, "question":i.question, "done_when":i.done_when, "source":i.source, "command":i.command, "part_of":i.part_of,
+            "experiments":state.linked(&i.id).map(experiment).collect::<Vec<_>>()});
+        // Only an item that stands in for something says so: other views stay as they were.
+        if !i.stand_in_for.is_empty() { requirement["stand_in_for"] = json!(i.stand_in_for); }
+        requirement
+    }).collect()).unwrap_or_default();
     let here = p.current_cycle().id().to_ref().to_string();
     let fields = value.as_object_mut().expect("plan view is an object");
     fields.insert("contract".into(), json!("exploration"));
@@ -353,7 +361,8 @@ pub(super) fn catalog(mut tools: Vec<Tool>) -> Vec<Tool> {
         "items":{"type":"array","minItems":1,"maxItems":64,"description":"The problems to solve, as small as they can be made: each one decidable by ONE observation. Do not bundle several features or cases into one item.","items":{"type":"object","additionalProperties":false,"required":["id","question","observation","command","source"],"properties":{"id":string,"part_of":{"type":"string","description":"The item's place in the tree: the major problem (M1, M2, … as the Interpretation listed them) first, then any branches under it, as a path such as \"M2 > timestamps > rollover\"."},"question":{"type":"string","description":"One yes/no question about one behaviour."},
             "observation":{"type":"string","description":"The ONE observation that decides the question: one command and what it shows, or one thing to look at. If deciding takes more than one observation, split the item."},
             "command":{"type":"string","description":"The command that makes that observation in this environment: one that can actually be run, not a placeholder. If nothing here can make the observation yet, the item that builds the means to make it comes first."},
-            "source":{"type":"string","description":"The sentence of the user's request this problem comes from, quoted."}}}},
+            "source":{"type":"string","description":"The sentence of the user's request this problem comes from, quoted."},
+            "stand_in_for":{"type":"string","description":"Only when observation stands in for something that cannot be observed here (a hidden grader, a production oracle): what of the request it stands in for. Such an item is solved only after the same check was seen to fail."}}}},
         "synthesis":{"type":"object","additionalProperties":{"type":"string"},"required":["statement","basis_refs","exploration_checklist"],"properties":{
             "statement":{"type":"string","description":"Proposed agreement. Explain previous-cycle/external background here; it does not replace current Interview basis_refs."},
             "basis_refs":{"type":"string","description":crate::cycle::BASIS_REFS_RULES,"examples":["step:C5/S1\nstep:C5/S2"]},
