@@ -115,7 +115,8 @@ impl ProjectSession {
             if untried.is_empty() {
                 return Err(SessionError::Evidence(crate::locale::text("evidence.untried_required").into()));
             }
-            if untried.eq_ignore_ascii_case("none") && report.get("why_nothing_more").is_none_or(|why| why.trim().is_empty()) {
+            // `none — why` carries its own reason; a bare none needs why_nothing_more.
+            if crate::approved_plan::said_none(untried).is_some_and(str::is_empty) && report.get("why_nothing_more").is_none_or(|why| why.trim().is_empty()) {
                 return Err(SessionError::Evidence(crate::locale::text("evidence.why_nothing_more_required").into()));
             }
         }
@@ -135,18 +136,23 @@ impl ProjectSession {
             // of date left no move at all: no close, and no Experiment while the Interview is open
             // (2026-11-30).
             let untried = report.get("untried").map(str::trim).unwrap_or("");
-            let closing = untried.eq_ignore_ascii_case("none") || (self.project.unsolved_items().is_empty() && untried.is_empty());
+            let closing = crate::approved_plan::said_none(untried).is_some() || (self.project.unsolved_items().is_empty() && untried.is_empty());
             // Before any Experiment closed, no Verify changed the files: there is no whole to check yet.
             let worked = self.project.current_chain().is_some_and(|chain| chain.cycles().nodes().iter()
                 .any(|cycle| cycle.kind() == CycleKind::Experiment && cycle.is_closed()));
             if closing && worked {
                 let named = report.get("whole_check").unwrap_or("");
                 let now = self.project.world_manifest(self.project.world_snapshot()).cloned();
-                let current = self.project.current_chain().into_iter().flat_map(|chain| chain.cycles().nodes().iter())
+                let refs = crate::approved_plan::cycle_refs(named);
+                let cited: Vec<_> = self.project.current_chain().into_iter().flat_map(|chain| chain.cycles().nodes().iter())
                     .filter(|cycle| cycle.kind() == CycleKind::Experiment && cycle.is_closed())
-                    .filter(|cycle| named.split(|c: char| !(c.is_alphanumeric() || c == ':')).any(|word| word == cycle.id().to_ref().to_string()))
-                    .any(|cycle| now.is_some() && self.project.world_manifest(cycle.world_snapshot()).cloned() == now);
-                if !current {
+                    .filter(|cycle| refs.contains(&cycle.id().to_ref().to_string()))
+                    .collect();
+                // Naming no closed Experiment is said as that, not as files that changed since.
+                if cited.is_empty() {
+                    return Err(SessionError::Evidence(crate::locale::text("evidence.whole_check_unnamed").into()));
+                }
+                if !cited.iter().any(|cycle| now.is_some() && self.project.world_manifest(cycle.world_snapshot()).cloned() == now) {
                     return Err(SessionError::Evidence(crate::locale::text("evidence.whole_check_required").into()));
                 }
             }

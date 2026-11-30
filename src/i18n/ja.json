@@ -451,10 +451,10 @@
   "cmd.closed_chain_next.open_chain": "Report は新しい Chain で続けると書いた: 次の呼び出しは gil_open(kind: chain) である。\n",
   "cmd.closed_chain_next.revisit": "Report は {target} に戻ると書いた: 今のファイルはその世界より先にある。gil_restore で戻してから gil_open(kind: chain) を呼ぶ。閉じた Chain とその記録はそのまま残る。\n",
   "cmd.closed_chain_next.end": "Report はここで仕事を終えると書いた。これ以上開くものはない。\n",
-  "evidence.untried_required": "Interpretation に untried がない。この Chain の計画には、まだどの Experiment も解いていない問題がある(このステップを開いたときに挙げた)。何かを提案する前に、それぞれについてまだ試していない方法を untried に書く。これ以上試せるものがなければ none と書く。ここに書いた方法は計画の新しい項目になり、仕事は続く。方法が書かれている間は Chain を失敗で閉じない。",
+  "evidence.untried_required": "Interpretation に untried がない。この Chain の計画には、まだどの Experiment も解いていない問題がある(このステップを開いたときに挙げた)。何かを提案する前に、それぞれについてまだ試していない方法を untried に書く。これ以上試せるものがなければ none と書く。ここに書いた方法はその未解決の項目に結び付けた Experiment（requirement_id: その id）で試し、仕事は続く。方法が書かれている間は Chain を失敗で閉じない。",
   "evidence.why_nothing_more_required": "untried が none である: 解けていない問題について、なぜこれ以上試せないかを why_nothing_more に書く。時間が残った失敗は続ける理由である。終えるには、さらに試しても変わらないという理由が要る。 ここで確かめられないことはその理由にならない。その確認を代わりに行う手段(別の方法で計算した基準値、より厳しいローカルの試験)を作ることが試す方法である。",
-  "plan.err.failure_with_untried": "この Interview の Interpretation がまだ試していないことやまだ実行すること（untried）を書いたので、Chain を閉じる提案はしない。代わりにそれを chain_verdict なしの新しい項目として提案する。承認されたら Interview を open_child で閉じ、Experiment を続ける。本当に残りがなければ untried none と why_nothing_more で（未解決がなければ untried なしで）Interpretation を書き直す。",
-  "cmd.opened_interpretation_unsolved": "  この Chain の計画でまだ解けていないものと、それぞれの最後の試み:\n{lines}  それぞれについてまだ試していない方法を untried に書く(これ以上試せないときだけ none、そのときは why_nothing_more)。書いたものは新しい項目になり、仕事は続く。\n  ここで確かめられないことは none の理由にならない。その確認を代わりに行う手段(別の方法で計算した基準値、より厳しいローカルの試験)を作ることが方法である。\n",
+  "plan.err.failure_with_untried": "この Interview の Interpretation がまだ試していないことやまだ実行すること（untried）を書いたので、Chain を閉じる提案はしない。chain_verdict なしで計画を提案し直す: 未解決の項目の方法はその項目に結び付けた Experiment（requirement_id: その id）で実行し、新しい問題だけが新しい項目になる。承認されたら Interview を open_child で閉じ、Experiment を続ける。本当に残りがなければ untried none とその理由で（未解決がなければ untried なしで）Interpretation を書き直す。",
+  "cmd.opened_interpretation_unsolved": "  この Chain の計画でまだ解けていないものと、それぞれの最後の試み:\n{lines}  それぞれについてまだ試していない方法を untried に書く(これ以上試せないときだけ none、そのときは why_nothing_more)。書いたものは新しい id で写さず、その項目自身に結び付けた Experiment（requirement_id: その id）で試し、仕事は続く。\n  ここで確かめられないことは none の理由にならない。その確認を代わりに行う手段(別の方法で計算した基準値、より厳しいローカルの試験)を作ることが方法である。\n",
   "evidence.basis_ref": "{field} は現在の系譜の根拠 {expected} を指さなければならない",
   "evidence.empty_file": "{path} のファイルは空である。空のファイルは証拠ではない。この Verify でコマンドを実行し、その出力をそのファイルに保存する(例: `<コマンド> > {path} 2>&1`)。内容を自分で書き込まない。",
   "evidence.field_required": "{field} に実際の実行と観測結果を書く",
@@ -1308,7 +1308,7 @@
   "cycles.target.itself": "{target} はいま閉じているその Cycle である — 自分自身には戻れない。\n戻る先はこの Cycle の祖先である",
   "cycles.target.not_ancestor": "{target} はこの Cycle の祖先ではない — 歩いてきた道の上の Cycle にだけ戻る",
   "help.more": "さらに詳しく",
-  "plan.err.success_not_same": "Chain を成功として閉じる提案は受けない: 承認された項目 {items} には、Analysis が against_item: same と書いた成功の Experiment がない。項目自身の観測より易しい確認は項目を解かない。残りを chain_verdict なしの新しい項目として提案し、Experiment に項目の観測を作らせるか、作れないなら Interpretation の untried にそれを書く。",
+  "plan.err.success_not_same": "Chain を成功として閉じる提案は受けない: 承認された項目 {items} には、Analysis が against_item: same と書いた成功の Experiment がない。項目自身の観測より易しい確認は項目を解かない。項目をそのままにして chain_verdict なしで提案し直し、その項目自身に結び付けた Experiment（requirement_id: その項目の id）を開いて項目の観測を作る。同じ項目を新しい id で写したものはその項目を解かない。作れないなら Interpretation の untried にそれを書く。",
   "cmd.restore_kept": "この復元で捨てた内容は {path} に残っている。残したいものは次の Verify の中でそこから複製して戻す。\n",
   "gilignore.reason.other_tool_internal": "別のバージョン管理ツールの内部記録である",
   "gilignore.reason.reinstallable_dependencies": "インストールされた依存関係は一覧・バージョン固定ファイルから再インストールできる",
@@ -1345,5 +1345,6 @@
   "help.index_head": "いまの状態に関わるヘルプ\n\n",
   "help.index_more": "… ほか {n} 件\n\n",
   "help.index_world_unknown": "世界を確認できなかったので一部の主題を選べなかった — 理由は gil_status。\n\n",
-  "help.index_read": "読む\n  gil_help(topic)\n"
+  "help.index_read": "読む\n  gil_help(topic)\n",
+  "evidence.whole_check_unnamed": "この Interview は Chain を閉じうるが、whole_check がこの Chain の閉じた Experiment を指していない: その Experiment の cycle:C… を receipt に書かれたとおりに、何を示したかとともに書く。最終ファイルで成果物全体を動かした Experiment がまだなければ whole_check を空にしてその実行を untried に書く。"
 }
