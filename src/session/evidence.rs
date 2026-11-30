@@ -28,7 +28,9 @@ impl ProjectSession {
         }
         let declared = report.get("evidence_files").unwrap_or("");
         let mut paths = BTreeSet::new();
-        for line in declared.lines().filter(|s| !s.trim().is_empty()) {
+        // A markdown list of paths names the paths: "- evidence/a.md" was read as a file named
+        // "- evidence/a.md", and the refusal told the agent to write output over that name (2026-12-01).
+        for line in crate::visual_report::evidence_paths(declared) {
             let path = crate::visual_report::file::relative(line)
                 .map_err(|_| refused(crate::locale::text("evidence.paths_shape")))?;
             if !paths.insert(path) || paths.len() > 32 {

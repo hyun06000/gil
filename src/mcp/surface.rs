@@ -232,6 +232,10 @@ pub fn rejection(tool: &Tool, input: &Value) -> String {
         }
     }
     #[cfg(feature = "visual-authoring")]
+    if tool.name == "gil_close" && (input.get("expected_owner").is_some() || input.get("visuals").is_some()) && super::authoring::keeps_no_images(input) {
+        return crate::locale::text("authoring.visual_upgrade_required").to_owned();
+    }
+    #[cfg(feature = "visual-authoring")]
     if tool.name == "gil_close" && input.get("expected_owner").is_some() && input.get("visuals").is_some() {
         return super::authoring::rejection(input);
     }

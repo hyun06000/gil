@@ -167,6 +167,19 @@ pub(crate) fn synthesis_open_guidance(here: crate::StepRef, refs: &[String], pla
     }
 }
 
+/// Whether an opened Outcome is an Interview's: the Core writes its Interview Outcome note only
+/// there. A word in the agent's own contract ("before the closing Interview") is not that note.
+fn opened_in_interview(said: &str) -> bool {
+    said.contains(text("cmd.opened_interview_outcome_note").trim())
+}
+
+/// Whether a closed Outcome was an Interview's: the Core heads its wrap-up with a line of its own.
+fn closed_in_interview(said: &str) -> bool {
+    let heading = |key: &str| text(key).trim_start().lines().next().unwrap_or_default().trim().to_owned();
+    let headings = [heading("cmd.next_interview_wrap_cycle"), heading("cmd.next_interview_wrap_cycle_closing")];
+    said.lines().any(|line| headings.iter().any(|h| !h.is_empty() && line.trim() == h))
+}
+
 fn opened(result: &CallToolResult) -> String {
     let said = said(result);
     // The next Chain: its Opening Interview is open with no Step, and nothing of the previous
@@ -177,7 +190,7 @@ fn opened(result: &CallToolResult) -> String {
         "question" => "guide.opened.question",
         "interpretation" => "guide.opened.interpretation",
         "synthesis" => return String::new(), // The open receipt carries the project-specific guidance.
-        "outcome" if said.contains("Interview") => "guide.opened.interview_outcome",
+        "outcome" if opened_in_interview(said) => "guide.opened.interview_outcome",
         "outcome" => "guide.opened.outcome",
         "define" => "guide.opened.define",
         "hypothesis" => "guide.opened.hypothesis",
@@ -228,8 +241,8 @@ fn closed(result: &CallToolResult) -> String {
         ("verify", _) => tr!("guide.closed.verify"),
         // A Closing Interview's Cycle Report skeleton is pre-filled with `close_chain` by the Core
         // (only when the approved Synthesis carries chain_verdict): the Chain Report follows, not an Experiment.
-        ("outcome", Some(Next::CloseCycle)) if said.contains("Interview") && said.contains("next_direction.action: close_chain") => tr!("guide.closed.closing_outcome_cycle"),
-        ("outcome", Some(Next::CloseCycle)) if said.contains("Interview") => tr!("guide.closed.interview_outcome_cycle"),
+        ("outcome", Some(Next::CloseCycle)) if closed_in_interview(said) && said.contains("next_direction.action: close_chain") => tr!("guide.closed.closing_outcome_cycle"),
+        ("outcome", Some(Next::CloseCycle)) if closed_in_interview(said) => tr!("guide.closed.interview_outcome_cycle"),
         ("outcome", Some(Next::CloseCycle)) if visual => format!("{} {}", tr!("guide.closed.outcome_cycle"), text("guide.visuals.outcome_cycle")),
         ("outcome", Some(Next::CloseCycle)) => tr!("guide.closed.outcome_cycle"),
         ("outcome", Some(Next::Revisit)) => tr!("guide.closed.outcome_revisit"),
@@ -562,6 +575,23 @@ mod tests {
                 }
             });
         }
+    }
+
+    /// An Experiment's Outcome whose contract named the closing Interview was told "an Interview
+    /// Outcome is open … close the Interview Cycle Report" (2026-12-01, VF2 B3). Which Cycle this is
+    /// comes from what the Core wrote, not from a word the agent wrote.
+    #[test]
+    fn an_experiment_outcome_that_mentions_an_interview_is_not_an_interview_outcome() {
+        let t = crate::locale::text;
+        let mut opened = receipt("열었다: step:C6/S5 · outcome\n\n지금 할 일\n  Close the whole-check Outcome before opening the Chain-closing Interview.\n");
+        after("gil_open", &mut opened);
+        assert!(!text(&opened).contains(t("guide.opened.interview_outcome")) && text(&opened).contains(t("guide.opened.outcome")), "{}", text(&opened));
+        let mut interview = receipt(&format!("열었다: step:C1/S5 · outcome\n{}", t("cmd.opened_interview_outcome_note")));
+        after("gil_open", &mut interview);
+        assert!(text(&interview).contains(t("guide.opened.interview_outcome")), "{}", text(&interview));
+        let mut closed = receipt("닫았다: step:C9/S5 · outcome\n기록됨: journey:J43\n\n다음\n  이 Cycle 의 Report 를 적어 닫는다. MCP에서는 gil_close(project_root, report)를 사용한다.\n\n  gil close <<'EOF'   # cycle:C9 · experiment\n  verdict: …\n  handoff_summary: back to the Closing Interview\n  EOF\n");
+        after("gil_close", &mut closed);
+        assert!(!text(&closed).contains(&tr!("guide.closed.interview_outcome_cycle")) && text(&closed).contains(&tr!("guide.closed.outcome_cycle")), "{}", text(&closed));
     }
 
     #[test]
