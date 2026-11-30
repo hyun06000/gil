@@ -843,7 +843,7 @@ fn misplaced_report_and_plan_extension_recover_from_exact_readonly_mcp_data() {
     altered["items"][0]["done_when"] = json!("another changed word");
     let mismatch = refused(r.model("gil_plan_propose", json!({"draft":altered})), "two changed fields");
     let first_message = mismatch["result"]["content"][0]["text"].as_str().unwrap();
-    for text in ["draft.items[id=\"A\"].question", "draft.items[id=\"A\"].done_when", "one changed word", "another changed word", "active_plan.items"] {
+    for text in ["draft.items[id=\"A\"].question", "draft.items[id=\"A\"].observation", "one changed word", "another changed word", "active_plan.items"] {
         assert!(first_message.contains(text), "{first_message}");
     }
     assert_eq!(record_bytes(&r.record), before, "reads and all refused proposals preserve state");

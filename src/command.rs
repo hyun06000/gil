@@ -573,12 +573,21 @@ fn open_step(ctx: &Invocation<'_>,
 ) -> Result<String, String> {
     let kind = match name {
         Some(name) => NodeKind::parse(name).ok_or_else(|| {
-            refusal(
-                &tr!("cmd.unknown_kind", name = format!("{name:?}")),
-                text("cmd.misspelled"),
-                &tr!("cmd.now_openable", names = names(openable)),
-                "gil open",
-            )
+            // A Cycle kind named inside an open Cycle is not a misspelling: it opens once this Cycle closes.
+            match CycleKind::parse(name) {
+                Some(cycle) => refusal(
+                    &tr!("cmd.cannot_open_with", name = format!("{name:?}")),
+                    &tr!("cmd.cycle_not_step", cycle = cycle, here = session.project().cycles().current().id().to_ref()),
+                    &tr!("cmd.now_openable", names = names(openable)),
+                    "gil open",
+                ),
+                None => refusal(
+                    &tr!("cmd.unknown_kind", name = format!("{name:?}")),
+                    text("cmd.misspelled"),
+                    &tr!("cmd.now_openable", names = names(openable)),
+                    "gil open",
+                ),
+            }
         })?,
         // 갈 곳이 하나면 묻지 않는다 — 아는 것을 다시 묻는 것은 마찰이다.
         None => match openable {
@@ -1042,8 +1051,35 @@ fn restored(session: &Session, done: &crate::Restored) -> String {
 fn revisit(ctx: &Invocation<'_>, extra: Option<&String>) -> Result<String, String> {
     if extra.is_some() { return Err(text("cmd.revisit_no_arg_short").into()); }
     let mut session = open_session(ctx)?;
+    // A closed Outcome inside the open Cycle that recorded a revisit goes back inside this Cycle.
+    let cycle = session.project().cycles().current();
+    if !cycle.is_closed() && cycle.clone().revisit_step().is_ok() {
+        return revisit_step_product(ctx, session);
+    }
     let result = session.resume_revisit()?;
     Ok(tr!("cmd.revisited_preserved", result = result))
+}
+
+/// Going back inside the open Cycle: the position returns to the Step the Outcome named and the
+/// tracked files to that position's world, keeping a copy of what the restore takes away. The move is
+/// written only after the files are back, so a refused restore leaves the record where it was.
+#[cfg(feature = "product-safety")]
+fn revisit_step_product(ctx: &Invocation<'_>, mut session: Session) -> Result<String, String> {
+    #[cfg(all(feature = "tracking-policy", unix))]
+    let tracked = session.project().tracking().is_some();
+    #[cfg(not(all(feature = "tracking-policy", unix)))]
+    let tracked = false;
+    if !tracked { return Err(text("cmd.step_revisit_untracked").into()); }
+    let from = here_ref(session.project().cycles().current()).map(|r| r.to_string()).unwrap_or_default();
+    session.revisit_step().map_err(say)?;
+    let target = here_ref(session.project().cycles().current()).map(|r| r.to_string()).unwrap_or_default();
+    let done = session.restore().map_err(|err| err.to_string())?;
+    write(&session)?;
+    let _ = ctx;
+    let mut out = tr!("cmd.step_revisited", marker = text("receipt.marker.step_revisited"), from = from, target = target);
+    out.push_str(&restored(&session, &done));
+    out.push_str(&next_block(session.project()));
+    Ok(out)
 }
 
 #[cfg(not(feature = "product-safety"))]
@@ -1687,6 +1723,13 @@ fn next_block(project: &crate::Project) -> String {
             _ => {}
         }
     }
+    // A closed Outcome that recorded a revisit inside this Cycle: going back is the next move.
+    if !cycle.is_closed() && cycle.clone().revisit_step().is_ok() {
+        let target = cycle.steps().current().and_then(|at| cycle.steps().node(at)).and_then(|node| node.report.as_ref())
+            .and_then(|report| report.get("next_direction.target_node_ref")).unwrap_or_default().to_string();
+        out.push_str(&tr!("cmd.next_step_revisit", marker = text("receipt.marker.revisit"), target = target));
+        return out;
+    }
     out.push_str(&match openable.as_slice() {
         [] if cycle.can_close() => {
             let report = cycle.close_contract().map(|contract| skeleton_of(&contract, cycle)).unwrap_or_default();
@@ -1837,8 +1880,12 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
         }
         if subject.contains("outcome") && project.current_cycle().kind() == CycleKind::Experiment {
             fields.insert("changed".into(), "on failure: what this Experiment changed in the files".into());
-            // An Outcome step never goes back by itself: it hands on to the Cycle Report.
-            fields.insert("next_direction.action".into(), "close_cycle".into());
+            // An Outcome hands on to the Cycle Report, or goes back inside this Cycle to its Define to
+            // try another Hypothesis; the skeleton offers both, as the grammar does.
+            fields.insert("next_direction.action".into(), "close_cycle | revisit".into());
+            if let Some(define) = crate::StepRef::new(project.current_cycle().id().to_ref(), 1) {
+                fields.insert("next_direction.target_node_ref".into(), format!("with revisit only: {define}").into());
+            }
             fields.insert("verdict".into(), "success | failure | inconclusive".into());
         }
         // The Cycle Report repeats the Outcome's verdict, and the verdict decides the direction: a

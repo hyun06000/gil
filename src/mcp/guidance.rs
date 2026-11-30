@@ -48,6 +48,7 @@ pub fn after(name: &str, result: &mut CallToolResult) {
         "gil_start" => tr!("guide.start"),
         "gil_context" => tr!("guide.context", heading = text("context.next_call_heading")),
         "gil_status" => tr!("guide.status"),
+        "gil_revisit" if said(result).contains(text("receipt.marker.step_revisited")) => tr!("guide.revisit_step"),
         "gil_revisit" => tr!("guide.revisit"),
         "show_gil_monitor" => tr!("guide.show_monitor"),
         "gil_plan_propose" | "gil_plan_read" | "gil_plan_request_interview" => match plan(name, result) {
@@ -226,6 +227,7 @@ fn closed(result: &CallToolResult) -> String {
         ("outcome", Some(Next::CloseCycle)) if said.contains("Interview") && said.contains("next_direction.action: close_chain") => tr!("guide.closed.closing_outcome_cycle"),
         ("outcome", Some(Next::CloseCycle)) if said.contains("Interview") => tr!("guide.closed.interview_outcome_cycle"),
         ("outcome", Some(Next::CloseCycle)) => tr!("guide.closed.outcome_cycle"),
+        ("outcome", Some(Next::Revisit)) => tr!("guide.closed.outcome_revisit"),
         ("interview", Some(Next::OpenCycle)) if exploration => tr!("guide.closed.interview_open_cycle_exploration"),
         ("interview", Some(Next::OpenCycle)) => tr!("guide.closed.interview_open_cycle"),
         ("interview", Some(Next::ChainReport)) | ("experiment", Some(Next::ChainReport)) => tr!("guide.closed.chain_report"),
