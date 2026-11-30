@@ -144,21 +144,17 @@ impl Reason {
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Reason::OtherToolInternal => f.write_str("다른 버전 관리 도구의 내부 기록이다"),
+            Reason::OtherToolInternal => f.write_str(crate::locale::text("gilignore.reason.other_tool_internal")),
             Reason::ReinstallableDependencies => {
-                f.write_str("설치된 의존성은 목록·버전 고정 파일에서 다시 설치할 수 있다")
+                f.write_str(crate::locale::text("gilignore.reason.reinstallable_dependencies"))
             }
-            Reason::RegenerableCache => f.write_str("도구가 다시 만드는 캐시다"),
-            Reason::OsMetadata => f.write_str("운영체제가 만드는 폴더 표시 정보다"),
+            Reason::RegenerableCache => f.write_str(crate::locale::text("gilignore.reason.regenerable_cache")),
+            Reason::OsMetadata => f.write_str(crate::locale::text("gilignore.reason.os_metadata")),
             Reason::MayHoldSecrets => {
-                f.write_str("비밀값이 들어갈 수 있는 이름이다. 보관본에 비밀값을 복제하지 않으려는 제안이다")
+                f.write_str(crate::locale::text("gilignore.reason.may_hold_secrets"))
             }
-            Reason::MayBeBuildOutput => f.write_str(
-                "빌드 출력에 흔한 이름이지만 이 프로젝트의 산출물일 수도 있어 미리 선택하지 않았다",
-            ),
-            Reason::ExcludedByGit => f.write_str(
-                "Git 이 무시하는 규칙이다. GIL 의 보관 범위는 따로 정하며, Git 에서 뺀 자료가 GIL 에는 필요할 수 있다",
-            ),
+            Reason::MayBeBuildOutput => f.write_str(crate::locale::text("gilignore.reason.may_be_build_output")),
+            Reason::ExcludedByGit => f.write_str(crate::locale::text("gilignore.reason.excluded_by_git")),
             Reason::Project(why) => f.write_str(why),
         }
     }
@@ -192,30 +188,14 @@ impl Impact {
 impl fmt::Display for Impact {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Impact::NotArchivedOrRestored => f.write_str(
-                "제외하면 이후 새 보관본에 이 경로의 내용이 들어가지 않고, GIL 복원이 이 경로를 만들거나 \
-                 바꾸거나 지우지 않는다. 그 기간의 내용은 GIL 로 되돌릴 수 없다",
-            ),
-            Impact::AccessUnchanged => f.write_str(
-                "제외는 읽기·수정·삭제 금지나 파일 불변성을 뜻하지 않는다",
-            ),
+            Impact::NotArchivedOrRestored => f.write_str(crate::locale::text("gilignore.impact.not_archived_or_restored")),
+            Impact::AccessUnchanged => f.write_str(crate::locale::text("gilignore.impact.access_unchanged")),
             Impact::ManifestsStayTracked => {
-                f.write_str("의존성 목록·버전 고정 파일은 계속 추적한다")
+                f.write_str(crate::locale::text("gilignore.impact.manifests_stay_tracked"))
             }
-            Impact::NameBasedSecretGuess => f.write_str(
-                "파일 이름으로 고른 추천이라 모든 비밀값을 찾지 못하며, 이미 만든 보관본의 내용을 지우지 않는다",
-            ),
-            Impact::ExampleFilesStayTracked { names } => write!(
-                f,
-                "예시 파일({})은 추적을 유지한다. 예시라는 이름만으로 내용이 안전하다고 보지 않으므로 실제 \
-                 값이 있으면 따로 제외한다",
-                names.join(", ")
-            ),
-            Impact::ExcludesDependencyManifests { names } => write!(
-                f,
-                "의존성 목록·버전 고정 파일({})도 제외된다",
-                names.join(", ")
-            ),
+            Impact::NameBasedSecretGuess => f.write_str(crate::locale::text("gilignore.impact.name_based_secret_guess")),
+            Impact::ExampleFilesStayTracked { names } => f.write_str(&crate::tr!("gilignore.impact.example_files_stay_tracked", names = names.join(", "))),
+            Impact::ExcludesDependencyManifests { names } => f.write_str(&crate::tr!("gilignore.impact.excludes_dependency_manifests", names = names.join(", "))),
         }
     }
 }
@@ -252,15 +232,15 @@ pub(crate) fn system_protections() -> Vec<SystemProtectionNotice> {
     vec![
         SystemProtectionNotice {
             protection: Protection::GitMetadata,
-            shown: ".git (어느 깊이든)",
+            shown: crate::locale::text("gilignore.protected.git"),
         },
         SystemProtectionNotice {
             protection: Protection::InternalStore,
-            shown: ".gil (프로젝트 루트)",
+            shown: crate::locale::text("gilignore.protected.gil"),
         },
         SystemProtectionNotice {
             protection: Protection::PolicyFile,
-            shown: ".gilignore (프로젝트 루트)",
+            shown: crate::locale::text("gilignore.protected.gilignore"),
         },
     ]
 }

@@ -172,6 +172,9 @@ pub struct Restored {
     pub replaced: usize,
     pub created: usize,
     pub deleted: usize,
+    /// Where the content this restore took away was kept, if it took any away. The session fills
+    /// it in before the world goes back; the restore itself does not know.
+    pub kept: Option<PathBuf>,
 }
 
 // ── 실행 ───────────────────────────────────────────────────────────────────
@@ -265,6 +268,7 @@ pub(crate) fn run_observed(
             replaced: 0,
             created: 0,
             deleted: 0,
+            kept: None,
         });
     }
 
@@ -289,6 +293,7 @@ pub(crate) fn run_observed(
                 replaced: counts.0,
                 created: counts.1,
                 deleted: counts.2,
+                kept: None,
             })
         }
         Err(forward_failed) => {

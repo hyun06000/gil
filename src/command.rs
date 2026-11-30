@@ -1004,6 +1004,9 @@ fn restored(session: &Session, done: &crate::Restored) -> String {
             out
         }
     };
+    if let Some(kept) = &done.kept {
+        out.push_str(&tr!("cmd.restore_kept", path = kept.display()));
+    }
 
     // **없는 것을 지어내지 않는다.** 열린 자리가 없는 합법적 경계면 Cycle 만 말한다.
     out.push_str(text("cmd.current_position"));
@@ -1811,6 +1814,9 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
         if subject.contains("interpretation") && project.plan_approved_in_chain() && !project.unsolved_items().is_empty() {
             fields.insert("untried".into(), "for each unsolved problem, a method not yet tried (a stand-in for a check that cannot be made here counts) | none".into());
             fields.insert("why_nothing_more".into(), "with untried none only: why nothing more can be tried".into());
+        }
+        if subject.contains("interpretation") && project.plan_approved_in_chain() && project.unsolved_items().is_empty() {
+            fields.insert("untried".into(), "nothing is unsolved: leave this out to close the Chain, or name what must still run first (such as the whole check on the final files); it becomes a new item".into());
         }
         if subject.contains("interpretation") && project.plan_approved_in_chain() {
             fields.insert("whole_check".into(), "when this may close the Chain: the cycle:C… of the Experiment that ran the whole deliverable as it will be judged on the files as they are now, and what it showed".into());

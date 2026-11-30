@@ -61,6 +61,13 @@ fn decide(r: &mut Rig, subject: &str, digest: &Value, decision: &str) -> Value {
     r.model("gil_unattended_decide", json!({"subject":subject,"digest":digest,"decision":decision}))
 }
 fn awaiting(frame: &Value) -> Value { structured(frame)["awaiting_user"].clone() }
+/// The absolute folder a restore receipt names as keeping what it took away.
+fn regex_lite_path(said: &str) -> Option<String> {
+    let at = said.find("/discarded/")?;
+    let start = said[..at].rfind(|c: char| c == ' ' || c == '"' || c == '\n').map_or(0, |i| i + 1);
+    let end = at + said[at..].find(|c: char| c == ' ' || c == '"' || c == '\\').unwrap_or(said.len() - at);
+    Some(said[start..end].trim_end_matches('.').to_owned())
+}
 fn everything(frame: &Value) -> String { frame["result"]["content"].to_string() }
 
 /// The opening Interview up to an approved, closed plan, answered by the runner.
@@ -540,8 +547,11 @@ fn an_unjudged_result_hands_on_and_a_failed_chain_goes_back_to_a_named_world() {
     // The files are ahead of the named world until restored; the next Chain then starts from it.
     assert_eq!(fs::read_to_string(r.root.join("app.py")).unwrap(), "print('third')\n");
     refused(r.model("gil_open", json!({"kind":"chain"})), "a new Chain before the files went back");
-    ok(r.model("gil_restore", json!({})), "the files go back");
+    let restored = everything(&ok(r.model("gil_restore", json!({})), "the files go back"));
     assert_eq!(fs::read_to_string(r.root.join("app.py")).unwrap(), "print('second')\n", "C2's world");
+    // What the restore took away is kept, and the receipt names where.
+    let kept = regex_lite_path(&restored).expect("the receipt names the folder that keeps what was taken away");
+    assert_eq!(fs::read_to_string(PathBuf::from(&kept).join("app.py")).unwrap(), "print('third')\n", "{restored}");
     assert!(!r.root.join(format!("evidence/C{c3}.md")).exists(), "what C3 added is gone from the folder");
     ok(r.model("gil_open", json!({"kind":"chain"})), "the next Chain");
     ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "its Interview goes on from a clean folder");
@@ -709,4 +719,54 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
     let basis = vec![question, interpretation];
     let refused_close = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "success")])})), "a success close over a weaker success"));
     assert!(refused_close.contains("R1") && refused_close.contains("against_item"), "{refused_close}");
+}
+
+/// With every item solved, a later Interview whose whole check is out of date was stuck: it could
+/// not close without a current whole check, and no Experiment opens while it is open (a trial
+/// stopped there with 23 minutes left, 2026-11-30). It says in untried what must still run; then it
+/// does not close the Chain, needs no whole check yet, and what it named becomes a new item.
+#[cfg(all(feature = "tracking-policy", unix))]
+#[test]
+fn a_closing_interview_with_an_old_whole_check_goes_on_to_run_it_again() {
+    let mut r = rig("unattended-stale-whole", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
+    ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    interview(&mut r, &["R1"]);
+    let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+    let experiment = |r: &mut Rig, evidence: &str| {
+        let n = r.open_experiment("R1");
+        r.open_verify("R1", "입력 파일이 있는가?");
+        r.write(evidence, "있다\n");
+        ok(r.model("gil_close", json!({"report":{"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":evidence}})), "close verify");
+        ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+        ok(r.model("gil_close", json!({"report":analysis_report(false)})), "close analysis");
+        let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
+        ok(r.model("gil_close", json!({"report":outcome_report(false)})), "close outcome");
+        ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, None)})), "close experiment");
+        n
+    };
+    let whole = experiment(&mut r, "evidence/whole.md");
+    // A later Experiment adds files after the whole check: that check is no longer of these files.
+    experiment(&mut r, "evidence/more.md");
+
+    ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview with nothing unsolved");
+    let question = step_ref(&ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question"), "question");
+    ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
+    let opened = ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
+    let interpretation = step_ref(&opened, "interpretation");
+    let old = json!({"interpretation":"다 풀렸다","unresolved":"없음","outside_record":"none",
+        "whole_check":format!("cycle:C{whole} ran cat data/in.txt — printed input")});
+    let stale = everything(&refused(raw(&mut r, old.clone()), "a whole check of files that changed since"));
+    assert!(stale.contains("untried"), "the refusal names the way on: {stale}");
+    // The way on: name what must still run. The Interview then does not close the Chain.
+    let mut going_on = old.clone();
+    going_on["untried"] = json!("W1: run the whole check again on the final files");
+    going_on.as_object_mut().unwrap().remove("whole_check");
+    ok(raw(&mut r, going_on), "an Interview that goes on to run the whole check again");
+    ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    let basis = vec![question, interpretation];
+    let early = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "success")])})), "a success close while something is named to run"));
+    assert!(early.contains("untried"), "{early}");
+    ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1", "W1"], &basis, &[])})), "what it named as a new item");
 }

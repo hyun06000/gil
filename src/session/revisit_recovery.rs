@@ -256,7 +256,7 @@ impl ProjectSession {
         let observed = observe()?;
         if observed != before && !(resumed && observed == target) {
             return Err(
-                "기록되지 않은 파일 변경이 있어 복원을 거절했다. 현재 파일은 보존한다".into(),
+                crate::locale::text("revisit.unrecorded_change").into(),
             );
         }
         // Full legacy worlds are compared, never filtered or re-labelled. If the protected
@@ -291,7 +291,7 @@ impl ProjectSession {
                 .iter()
                 .any(|e| e.blocked(recovery_os()))
         {
-            return Err("복원 경로에 충돌·링크·미확인 경계가 있어 거절했다".into());
+            return Err(crate::locale::text("revisit.unsafe_paths").into());
         }
         let mut changes = Vec::new();
         let mut paths: Vec<_> = before.paths().chain(target.paths()).collect();
@@ -328,7 +328,7 @@ impl ProjectSession {
                 .map_err(error)?;
         }
         if observe()? != observed {
-            return Err("검사 중 파일이 바뀌었다".into());
+            return Err(crate::locale::text("revisit.changed_while_checking").into());
         }
         let policy_label = match &scope {
             Some(_) => "approved-tracking-policy-scope-v1",
@@ -341,7 +341,7 @@ impl ProjectSession {
             "before_world":before_world.to_string(),"target_world":world.to_string(),"changes":changes,
             "archive":gil_dir(&self.state_path).map_err(error)?.canonicalize().map_err(error)?.join("revisit-preserved").join(&key).to_string_lossy(),"pending_state_sha256":key,
             "policy":policy_label,
-            "notice":"실패 기록·Snapshot·배움은 유지한다. 교체·제외되는 기존 파일은 보존본을 만든 뒤 대상 세계로 복원한다. 새 Cycle은 별도로 연다."});
+            "notice":crate::locale::text("revisit.notice")});
         // Resumption is the same approved operation, not a new proposal.
         let mut bound = view.clone();
         bound["state"] = json!("ready");
@@ -444,7 +444,7 @@ impl ProjectSession {
                     c"source.json",
                     &serde_json::to_vec_pretty(&record).map_err(error)?,
                 )?,
-                None => return Err("저장된 복구 기록이 없어 재개할 수 없다. gil revisit 으로 복구를 새로 시작한다".into()),
+                None => return Err(crate::locale::text("revisit.no_saved_recovery").into()),
             }
         }
         guarded::fsync(&dir).map_err(error)?;
@@ -453,7 +453,7 @@ impl ProjectSession {
         let now = self.observe_for_recovery(&root, &plan.scope)?;
         let pending = self.project.cycles().pending_revisit().is_some();
         if now != plan.before && !(pending && now == plan.target) {
-            return Err("승인 후 파일이 바뀌었다. 현재 파일을 보존한다".into());
+            return Err(crate::locale::text("revisit.changed_after_approval").into());
         }
         if !pending {
             store::save_within(&self._lock, &plan.next, &self.state_path).map_err(error)?;
@@ -484,13 +484,13 @@ impl ProjectSession {
         );
         restored
         .map_err(|e| {
-            format!("승인과 보존본은 저장됐다. gil_revisit으로 같은 복원을 재개한다: {e}")
+            crate::tr!("revisit.resume", e = e)
         })?;
         let mut result = plan.view;
         result["state"] = json!("completed");
         result["approval_source"] = json!(read_source(&dir));
         result["next"] = json!(
-            "gil_open으로 새 Experiment 또는 Interview를 연다. 실패 계보와 승인 항목은 유지된다."
+            crate::locale::text("revisit.next")
         );
         Ok(result)
     }

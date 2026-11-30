@@ -788,14 +788,13 @@ impl ProjectSession {
                 said: source.to_string(),
             })?;
 
-        restore::run(
-            &self.root()?,
-            &gil_dir(&self.state_path)?,
-            &store,
-            world,
-            &target,
-        )
-        .map_err(SessionError::Restore)
+        let root = self.root()?;
+        let gil = gil_dir(&self.state_path)?;
+        let now = artifact::observe(&root).map_err(|e| SessionError::Observe { said: e.to_string() })?;
+        let kept = keep_discarded(&root, &gil, world, &target, &now)?;
+        restore::run(&root, &gil, &store, world, &target)
+            .map(|done| Restored { kept: if done.no_op { None } else { kept }, ..done })
+            .map_err(SessionError::Restore)
     }
 
     /// 승인된 추적 범위 안의 파일만 기준 세계로 되돌린다. 제외한 경로와 루트 `.gilignore` 는 만들지도 바꾸지도 지우지도 않는다.
@@ -821,8 +820,13 @@ impl ProjectSession {
         let address = self.project.world_manifest(world).ok_or(SessionError::UnknownWorld { world })?.clone();
         let store = self.store()?;
         let target = store.read_manifest(&address).map_err(|source| SessionError::Manifest { world, said: source.to_string() })?;
-        restore::run_observed(&self.root()?, &gil_dir(&self.state_path)?, &store, world, &target, None,
+        let root = self.root()?;
+        let gil = gil_dir(&self.state_path)?;
+        let now = artifact::observe_scoped(&root, &policy).map_err(|e| SessionError::Observe { said: e.to_string() })?.manifest;
+        let kept = keep_discarded(&root, &gil, world, &target, &now)?;
+        restore::run_observed(&root, &gil, &store, world, &target, None,
             &|root| artifact::observe_scoped(root, &policy).map(|seen| seen.manifest).map_err(|e| e.to_string()))
+            .map(|done| Restored { kept: if done.no_op { None } else { kept }, ..done })
             .map_err(SessionError::Restore)
     }
 
@@ -1437,6 +1441,31 @@ impl fmt::Debug for ProjectSession {
 }
 
 /// `state.yaml` 이 눕는 `.gil/` 자리.
+/// Copies what a restore is about to take away — every file of `now` the target world does not
+/// hold as it is — into `.gil/discarded/`, and says where. The world still goes back; only the
+/// record keeps the bytes. Work written outside a Verify was otherwise lost when the agent
+/// restored as told (2026-11-30). If the copy cannot be made, nothing is restored.
+fn keep_discarded(root: &Path, gil: &Path, world: SnapshotRef, target: &Manifest, now: &Manifest) -> Result<Option<PathBuf>, SessionError> {
+    let held: std::collections::HashMap<&str, _> = target.entries().iter().map(|entry| (entry.path.as_str(), &entry.content)).collect();
+    let taken: Vec<&str> = now.entries().iter()
+        .filter(|entry| held.get(entry.path.as_str()) != Some(&&entry.content))
+        .map(|entry| entry.path.as_str()).collect();
+    if taken.is_empty() { return Ok(None); }
+    let failed = |at: &Path, e: std::io::Error| SessionError::Unreadable { path: at.display().to_string(), source: e.to_string() };
+    let base = gil.join("discarded");
+    let name = world.to_string().replace(':', "-");
+    let mut place = base.join(&name);
+    let mut n = 1;
+    while place.exists() { n += 1; place = base.join(format!("{name}-{n}")); }
+    for path in taken {
+        let from = root.join(path);
+        let to = place.join(path);
+        if let Some(parent) = to.parent() { fs::create_dir_all(parent).map_err(|e| failed(parent, e))?; }
+        fs::copy(&from, &to).map_err(|e| failed(&from, e))?;
+    }
+    Ok(Some(place))
+}
+
 fn gil_dir(state_path: &Path) -> Result<PathBuf, SessionError> {
     state_path
         .parent()

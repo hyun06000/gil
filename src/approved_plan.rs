@@ -700,10 +700,10 @@ impl Project {
                 return Err(bad(&crate::tr!("plan.err.success_not_same", items = weaker.join(", "))));
             }
         }
-        // A Chain is not proposed closed as a failure while its Interview named methods not yet tried
-        // for what is unsolved: those methods are new problems of the plan, so the proposal adds them
-        // and the work goes on. Only an Interview that found nothing more to try closes as failure.
-        if state.exploration() && draft.synthesis.get("chain_verdict").map(String::as_str) == Some("failure")
+        // A Chain is not proposed closed while its Interview named something still to try or to run:
+        // that is a new problem of the plan, so the proposal adds it and the work goes on. Only an
+        // Interview that named nothing (or none) closes the Chain, as a success or a failure.
+        if state.exploration() && draft.synthesis.get("chain_verdict").is_some()
             && self.interpreted("untried").is_some_and(|untried| !untried.trim().eq_ignore_ascii_case("none")) {
             return Err(bad(crate::locale::text("plan.err.failure_with_untried")));
         }
