@@ -223,6 +223,14 @@ pub fn rejection(tool: &Tool, input: &Value) -> String {
     if tool.name == "gil_close" && input.as_object().is_some_and(|object| !object.contains_key("report")) {
         return "gil_close: 'report' is missing. Send project_root and the Report object (string fields) for the current Step or Cycle in report. Include expected_owner and visuals when a typed close is required. This call was not executed. Nothing was closed. Read gil_help({project_root, topic: \"close\"}) for the current Report fields, then send one corrected call.".into();
     }
+    // An argument gil_close does not take is named: a Report field sent beside report was refused
+    // as "invalid arguments" alone and resent twice (2026-11-30). Only the name is echoed.
+    if tool.name == "gil_close" && let Some(object) = input.as_object() {
+        let known = ["project_root", "report", "expected_owner", "visuals", super::actions::UNACHIEVED_WILL];
+        if let Some(name) = object.keys().find(|name| !known.contains(&name.as_str())).filter(|name| name.len() <= 64 && name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))) {
+            return format!("gil_close: unknown argument '{name}'. gil_close takes {{project_root, report}}; a Report field such as '{name}' goes inside report with the others. Nothing was closed. Send the same call with it moved inside report.");
+        }
+    }
     #[cfg(feature = "visual-authoring")]
     if tool.name == "gil_close" && input.get("expected_owner").is_some() && input.get("visuals").is_some() {
         return super::authoring::rejection(input);
@@ -276,6 +284,16 @@ fn rejection_hint(tool: &Tool, input: &Value) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Report field sent beside report was refused as "invalid arguments" without its name; the
+    /// agent resent it twice, the second time turning its lists back into strings (2026-11-30).
+    #[test]
+    fn a_report_field_sent_beside_the_report_is_named() {
+        let close = tools().iter().find(|t| t.name == "gil_close").unwrap();
+        let input = serde_json::json!({"project_root":"/p","report":{"result":"ok"},"plan_document":"plan/approved-plan.md"});
+        let said = rejection(close, &input);
+        assert!(said.contains("'plan_document'") && said.contains("inside report") && !said.contains("approved-plan.md"), "{said}");
+    }
     #[test]
     fn action_extras_are_rejected_before_reports_or_typed_visuals_are_dispatched() {
         for (name, wrong, right) in [("gil_close", "contract", "report"), ("gil_open", "report", "contract")] {
