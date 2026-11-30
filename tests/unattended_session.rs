@@ -749,6 +749,9 @@ fn a_refused_verify_or_analysis_shows_the_fields_the_exploration_contract_asks_f
     let hedged = refused(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":true,"success_condition_met":true,"unverified":"the rest was not checked","against_item":"same","guardrail_triggered":"no","interpretation":"봤다"}})), "true beside something unverified");
     let shown = everything(&hedged);
     assert!(shown.contains("unverified") && shown.contains("true | false"), "{shown}");
+    // The refusal sends the agent back to its output, case by case: a trial only rewrote unverified
+    // as none and kept true over a mixed average that hid the graded case (2026-12-01, VF2 B3).
+    assert!(shown.contains("경우마다") || shown.contains("case by case"), "{shown}");
     // "none of …" names what was not seen.
     refused(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":true,"success_condition_met":true,"unverified":"none of the edge cases were run","against_item":"same","guardrail_triggered":"no","interpretation":"봤다"}})), "true beside none of");
     ok(r.model("gil_close", json!({"report":{"hypothesis_fit":"yes","problem_solved":false,"success_condition_met":false,"unverified":"the rest was not checked","against_item":"same","guardrail_triggered":"no","interpretation":"봤다"}})), "false beside something unverified");
@@ -778,13 +781,30 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
     ok(r.model("gil_close", json!({"report":{"hypothesis":"읽으면 된다","change":"none","rationale":"파일이 있다","guardrail":"다른 파일은 두지 않는다"}})), "close hypothesis");
     ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
     r.write("evidence/C.md", "있다\n");
-    ok(r.model("gil_close", json!({"report":{"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":"evidence/C.md"}})), "close verify");
+    // Visuals sent to a project that keeps no images: the refusal says so first. A schema refusal
+    // taught how to attach a PNG, and the agent built visuals for five calls (2026-12-01, KS B3).
+    let report = json!({"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":"evidence/C.md"});
+    let root = r.root.clone();
+    for extra in [json!({"visuals":{"declaration":{"state":"not_needed","reason":"text"}}}),
+                  json!({"expected_owner":{"kind":"step","ref":"C2/S3"},"visuals":{"declaration":{"state":"not_needed","reason":"text"}}}),
+                  json!({"expected_owner":{"kind":"step","ref":"C2/S3"}})] {
+        let mut arguments = json!({"project_root":root,"report":report});
+        for (key, value) in extra.as_object().unwrap() { arguments[key] = value.clone(); }
+        // Refused at the wire or by the Core, whichever comes first, and nothing is closed.
+        let said = r.c.request("tools/call", json!({"name":"gil_close","arguments":arguments})).to_string();
+        assert!((said.contains("이미지를 보관하지 않는") || said.contains("keeps no images")) && !said.contains("New PNG"), "{extra}: {said}");
+    }
+    // A markdown list of paths names the paths, not "- path" (2026-12-01, KS B3).
+    ok(r.model("gil_close", json!({"report":{"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":"- evidence/C.md"}})), "close verify");
     let analysis = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
     assert!(everything(&analysis).contains("against_item"), "the Analysis receipt names against_item: {analysis}");
     ok(raw(&mut r, json!({"hypothesis_fit":"yes","problem_solved":"true","success_condition_met":"true","unverified":"none",
         "against_item":"weaker: only that the file exists, not the item's saved result","guardrail_triggered":"no","interpretation":"파일은 있다"})), "a narrower success");
     let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
-    ok(r.model("gil_close", json!({"report":outcome_report(false)})), "close outcome");
+    let closed = everything(&ok(r.model("gil_close", json!({"report":outcome_report(false)})), "close outcome"));
+    // The Cycle Report skeleton names what the exploration contract asks of it: without analysis and
+    // reflection every trial was refused once for exactly those fields (2026-12-01, B3).
+    assert!(closed.contains("analysis:") && closed.contains("reflection:"), "{closed}");
     ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, None)})), "close experiment");
 
     // R1 is not solved by that success: the later Interview lists it and asks what is untried.
@@ -794,6 +814,9 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
     let opened = ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
     let interpretation = step_ref(&opened, "interpretation");
     assert!(everything(&opened).contains("R1") && everything(&opened).contains("untried"), "R1 is listed as unsolved: {opened}");
+    // An untried method shows what the last attempt left unshown; the same kind of check again is
+    // not one. Trials ran stand-in after stand-in until the time ran out (2026-12-01, VF2/KS B3).
+    assert!(everything(&opened).contains("남긴 것") || everything(&opened).contains("left unshown"), "{opened}");
     // "none — why" is none, with its reason: a trial wrote that and was told it had named something to try (2026-11-30).
     ok(raw(&mut r, json!({"interpretation":"닫자고 해 본다","unresolved":"없음","untried":"none — the item's saved result cannot be made here",
         "whole_check":format!("cycle:C{n} ran cat data/in.txt on the final files")})), "an Interpretation that may close");

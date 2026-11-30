@@ -203,6 +203,19 @@ pub(super) fn rejection(input: &Value) -> String {
     format!("gil_close: {problem}. Nothing was closed. New PNG: attachments with key/path/source_kind/source_description, uses with source {{kind: new, key}} plus caption/alt/purpose, declaration {{state: attached}}. Stored citation: source {{kind: stored, owner: {{kind, ref}}, asset_id, sha256}} from a confirmed receipt, never a key. Read gil_help topic report/visuals for complete JSON and gil_status for the actual open owner; no example ref identifies your current step.")
 }
 
+/// Whether the project a close names keeps no images in its reports. Its visuals are then wrong
+/// whatever their shape: a schema refusal first taught how to attach a PNG, and an agent built
+/// visuals for five calls before hearing that this project takes none (2026-12-01).
+pub(super) fn keeps_no_images(input: &Value) -> bool {
+    let Some(root) = input.get("project_root").and_then(Value::as_str).map(Path::new).filter(|root| root.is_absolute()) else { return false };
+    let (Ok(rules), Ok(state)) = (RuleSet::builtin(), crate::project_state::state_for_root(root)) else { return false };
+    #[cfg(windows)]
+    let session = ProjectSession::open_read_only_at(rules, root, &state);
+    #[cfg(not(windows))]
+    let session = ProjectSession::open_read_only(rules, &state);
+    session.is_ok_and(|session| session.project().visual_state().is_none())
+}
+
 pub fn valid(name: &str, input: &Value) -> bool {
     if serde_json::to_vec(input).map_or(true, |v| v.len() > 512 * 1024) {
         return false;

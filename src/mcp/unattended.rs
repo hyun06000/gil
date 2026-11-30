@@ -186,7 +186,8 @@ fn said_once(root: &str, blocks: &mut [String]) {
             for text in fixed_parts(crate::locale::text_in(locale, key)) {
                 if text.is_empty() || !blocks.iter().any(|block| block.contains(text)) { continue; }
                 if told.contains(key) {
-                    for block in blocks.iter_mut() { *block = block.replace(text, ""); }
+                    // A value's meaning follows "value — ": the dash goes with it.
+                    for block in blocks.iter_mut() { *block = block.replace(&format!(" — {text}"), "").replace(text, ""); }
                 } else {
                     now.push(*key);
                 }
@@ -233,9 +234,15 @@ fn without_cli(said: &str) -> String {
             continue;
         }
         if bare == "EOF" { continue; }
-        out.push(line.to_owned());
+        out.push(close_by_tool(line));
     }
     out.join("\n") + if said.ends_with('\n') { "\n" } else { "" }
+}
+
+/// "`gil close` (Report via stdin)", said by a status line the CLI and MCP share, is the tool here.
+fn close_by_tool(line: &str) -> String {
+    static STDIN: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"`gil close`\s*[(（][^)）]*stdin[^)）]*[)）]").expect("pattern"));
+    STDIN.replace_all(line, "`gil_close(project_root, report)`").into_owned()
 }
 
 fn without_repeats(said: &str) -> String {
@@ -497,6 +504,29 @@ mod tests {
         assert!(out.contains("verdict: …") && out.contains("outcome_ref: step:C1/S4") && out.contains("cycle:C1 · interview"), "{out}");
         let ko = without_cli("다음\n  gil open hypothesis\n\n실행\n  gil open <kind>\n");
         assert!(!ko.contains("실행") && !ko.contains("gil open <kind>"), "{ko}");
+    }
+
+    /// `gil_status` told an MCP agent to close with "`gil close` (Report via stdin)" (2026-12-01).
+    #[test]
+    fn an_mcp_answer_names_gil_close_not_the_cli_and_its_stdin() {
+        for language in crate::locale::Locale::ALL {
+            let said = crate::locale::text_in(language, "moves.close_here").to_owned() + crate::locale::text_in(language, "status.next_after_dirty");
+            let out = without_cli(&said);
+            assert!(!out.contains("stdin") && !out.contains("`gil close`") && out.contains("gil_close"), "{language}: {out}");
+        }
+    }
+
+    /// A value's meaning, said once, left "success —" with nothing after the dash (2026-12-01).
+    #[test]
+    fn a_meaning_said_before_leaves_no_dangling_dash() {
+        let meaning = crate::locale::spec("미리 정한 성공 조건이 충족되었다 (Step 계층의 관측 판정)").to_owned();
+        let receipt = format!("Opened: step:C2/S5 · outcome\n  verdict\n    success — {meaning}\n");
+        let root = "/dangling-dash-test";
+        let mut first = vec![receipt.clone()];
+        said_once(root, &mut first);
+        let mut second = vec![receipt];
+        said_once(root, &mut second);
+        assert!(second[0].contains("    success\n") && !second[0].contains("—"), "{}", second[0]);
     }
 
     #[test]

@@ -228,8 +228,8 @@ fn compare(stored: &artifact::ContentDigest, current: Option<&artifact::ContentD
 /// The nonblank lines of `evidence_files`, in the Report's order and spelling, then
 /// `plan_document` when the Report names one that is not already among them.
 fn declared_paths(report: &Report) -> Vec<(String, &'static str)> {
-    let mut paths: Vec<(String, &'static str)> = report.get("evidence_files").unwrap_or("").lines().map(str::trim)
-        .filter(|line| !line.is_empty()).map(|line| (line.to_owned(), "evidence_files")).collect();
+    let mut paths: Vec<(String, &'static str)> = crate::visual_report::evidence_paths(report.get("evidence_files").unwrap_or(""))
+        .map(|line| (line.to_owned(), "evidence_files")).collect();
     if let Some(plan) = report.get("plan_document").map(str::trim).filter(|path| !path.is_empty()) {
         if !paths.iter().any(|(path, _)| path == plan) {
             paths.push((plan.to_owned(), "plan_document"));

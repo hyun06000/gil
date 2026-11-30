@@ -1743,7 +1743,7 @@ fn next_block(project: &crate::Project) -> String {
     }
     out.push_str(&match openable.as_slice() {
         [] if cycle.can_close() => {
-            let report = cycle.close_contract().map(|contract| skeleton_of(&contract, cycle)).unwrap_or_default();
+            let report = cycle.close_contract().map(|contract| skeleton_for(&contract, cycle, None, Some(project))).unwrap_or_default();
             tr!("cmd.next_close_cycle", marker = text("receipt.marker.close_cycle"), report = report)
         }
         [] => tr!("cmd.next_blocked", marker = text("receipt.marker.blocked")),
@@ -1820,10 +1820,6 @@ fn cycle_contract(cycle: &crate::Cycle) -> Option<CloseContract> {
     cycle.close_contract()
 }
 
-/// 그 계약의 골격. Cycle Report 의 `outcome_ref` 만 값을 미리 채워 준다.
-fn skeleton_of(contract: &CloseContract, cycle: &crate::Cycle) -> String {
-    skeleton_for(contract, cycle, None, None)
-}
 /// The Chain Report as it is to be written here: the grammar's own fields, and under the exploration
 /// contract the shared form (analysis, reflection, direction) with what the record shows per item.
 fn chain_hint(project: &crate::Project) -> String {
@@ -1945,7 +1941,20 @@ fn skeleton_for(contract: &CloseContract, cycle: &crate::Cycle, ctx: Option<&Inv
             exploration_fields(&mut report, contract.subject(), project);
             tr!("cmd.skeleton_mcp", json = serde_json::to_string_pretty(&serde_json::json!({"project_root":root,"report":report})).unwrap())
         }
-        _ => contract.skeleton(fill),
+        // The receipt after a close shows the same fields a refusal's skeleton would: without the
+        // Cycle Report's analysis and reflection every trial was refused once for them (2026-12-01).
+        _ => {
+            let mut hint = contract.skeleton(fill);
+            if project.is_some() {
+                let mut report = crate::mcp::body::to_object(&contract.report_body(fill));
+                let grammar: Vec<String> = report.as_object().map(|fields| fields.keys().cloned().collect()).unwrap_or_default();
+                exploration_fields(&mut report, contract.subject(), project);
+                let more: String = report.as_object().into_iter().flatten().filter(|(name, _)| !grammar.contains(name))
+                    .map(|(name, value)| format!("  {name}: {}\n", value.as_str().unwrap_or("…"))).collect();
+                if !more.is_empty() { hint = hint.replacen("  EOF", &format!("{more}  EOF"), 1); }
+            }
+            hint
+        }
     };
     if contract.subject().contains("outcome") {
         hint.push_str(text("cmd.skeleton_outcome"));
