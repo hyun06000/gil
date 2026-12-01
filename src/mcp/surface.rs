@@ -239,6 +239,13 @@ pub fn rejection(tool: &Tool, input: &Value) -> String {
     if tool.name == "gil_close" && input.get("expected_owner").is_some() && input.get("visuals").is_some() {
         return super::authoring::rejection(input);
     }
+    // The one argument every project tool takes, named when it is missing: "call gil_revisit once,
+    // with no arguments" was read literally and {} heard only "Invalid GIL tool arguments" (2026-12-01).
+    let requires_root = tool.input_schema.get("required").and_then(Value::as_array)
+        .is_some_and(|required| required.iter().any(|key| key == "project_root"));
+    if requires_root && input.as_object().is_some_and(|object| !object.contains_key("project_root")) {
+        return format!("{}: 'project_root' is missing. Every project tool takes the absolute project folder as project_root, even when nothing else is needed. Nothing was changed. Send the same call with project_root.", tool.name);
+    }
     rejection_hint(tool, input).to_string()
 }
 
@@ -377,7 +384,8 @@ mod tests {
         } else {
             assert!(rejection(close,&owner_only).contains("text contract"));
         }
-        assert_eq!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({})),"Invalid GIL tool arguments");
+        assert!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({})).starts_with("gil_status: 'project_root' is missing."));
+        assert_eq!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({"project_root":7})),"Invalid GIL tool arguments");
     }
     #[cfg(feature = "approved-plan")]
     #[test]
