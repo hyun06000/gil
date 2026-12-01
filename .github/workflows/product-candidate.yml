@@ -79,6 +79,11 @@ on:
         type: choice
         options: ['1', '3', '5']
         default: '1'
+      cpu_timeout_multiplier:
+        description: 'Three-CPU preset: Harbor agent timeout multiplier (0.125 = 1 h of the 8 h tasks; 0.6875 = 5.5 h, the most a hosted 6 h job holds)'
+        type: choice
+        options: ['0.125', '0.6875']
+        default: '0.125'
       cpu_budget_usd:
         description: 'Three-CPU preset: estimated model cost at which one trial stops asking (USD)'
         required: false
@@ -580,7 +585,8 @@ jobs:
   three-cpu:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.harbor_benchmark && inputs.harbor_model == 'three-cpu' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 95
+    # A hosted job stops at 6 h; the longest agent timeout offered above leaves room for build and grading.
+    timeout-minutes: ${{ inputs.cpu_timeout_multiplier == '0.6875' && 360 || 95 }}
     strategy:
       fail-fast: false
       matrix:
@@ -614,6 +620,7 @@ jobs:
           PYTHONUNBUFFERED: '1'
           TB_BUDGET_USD: ${{ inputs.cpu_budget_usd }}
           TB_CODEX_MODEL: ${{ inputs.cpu_codex_model }}
+          TB_TIMEOUT_MULTIPLIER: ${{ inputs.cpu_timeout_multiplier }}
         run: |
           export PATH="$RUNNER_TEMP/harbor/bin:$PATH"
           tools/benchmark/harbor/tb41/coding_run.sh
