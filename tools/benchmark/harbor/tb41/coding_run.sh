@@ -2,6 +2,9 @@
 set -euo pipefail
 # The model id reaches a command line: letters, digits, dot, dash and underscore only.
 if [[ -n ${TB_CODEX_MODEL:-} && ! $TB_CODEX_MODEL =~ ^[A-Za-z0-9._-]+$ ]]; then echo "TB_CODEX_MODEL is not a model id" >&2; exit 2; fi
+multiplier=${TB_TIMEOUT_MULTIPLIER:-0.125}
+case "$multiplier" in 0.125|0.6875) ;; *) echo "TB_TIMEOUT_MULTIPLIER must be 0.125 or 0.6875" >&2; exit 2 ;; esac
+export TB_TIMEOUT_MULTIPLIER=$multiplier
 case "$TB_TASK" in
   react-lead-form|ks-solver-cpp|vf2-speedup-networkx) ;;
   *) exit 2 ;;
@@ -36,7 +39,7 @@ if [[ $TB_ARM == codex ]]; then
   # conversation does on the same task under the same time allowance. There is no USD cap here;
   # the agent timeout is what bounds the trial.
   OPENAI_API_KEY="$GIL_HARBOR_API_KEY" harbor run --path "$task" --agent codex --model "openai/${TB_CODEX_MODEL:-gpt-5.6-luna}" \
-    --env docker --agent-timeout-multiplier 0.125 --jobs-dir "$output" --job-name pair || rc=$?
+    --env docker --agent-timeout-multiplier "$multiplier" --jobs-dir "$output" --job-name pair || rc=$?
   # Our report reads files only our own agent writes; what it can still read (result, checks) is kept.
   TB_UPSTREAM="$upstream" python3 "$base/coding_report.py" "$output" "$TB_ARM" "$TB_TASK" || echo "coding_report could not summarise the codex trial"
   exit "$rc"
@@ -53,10 +56,10 @@ if [[ $TB_ARM == codex-gil ]]; then
   OPENAI_API_KEY="$GIL_HARBOR_API_KEY" harbor run --path "$task" --agent codex --model "openai/${TB_CODEX_MODEL:-gpt-5.6-luna}" \
     --mcp-config "$work/gil.mcp.json" --mounts "[{\"type\":\"bind\",\"source\":\"$kit\",\"target\":\"/gil\",\"read_only\":true}]" \
     --ak "prompt_template_path=$base/coding/codex_gil_prompt.md.j2" \
-    --env docker --agent-timeout-multiplier 0.125 --jobs-dir "$output" --job-name pair || rc=$?
+    --env docker --agent-timeout-multiplier "$multiplier" --jobs-dir "$output" --job-name pair || rc=$?
   TB_UPSTREAM="$upstream" python3 "$base/coding_report.py" "$output" "$TB_ARM" "$TB_TASK" || echo "coding_report could not summarise the codex-gil trial"
   exit "$rc"
 fi
-harbor run --path "$task" --agent "$agent" --env docker --agent-timeout-multiplier 0.125 --jobs-dir "$output" --job-name pair || rc=$?
+harbor run --path "$task" --agent "$agent" --env docker --agent-timeout-multiplier "$multiplier" --jobs-dir "$output" --job-name pair || rc=$?
 TB_UPSTREAM="$upstream" python3 "$base/coding_report.py" "$output" "$TB_ARM" "$TB_TASK"
 exit "$rc"

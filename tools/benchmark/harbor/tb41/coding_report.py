@@ -34,7 +34,7 @@ import os
 r["conditions"] = {
     "internal_measurement": True,
     "task_commit": os.environ.get("TB_UPSTREAM"),
-    "agent_timeout_multiplier": 0.125,
+    "agent_timeout_multiplier": float(os.environ.get("TB_TIMEOUT_MULTIPLIER") or "0.125"),
     "task_toml_edited": 'network_mode = "no-network" added under [environment]',
     "dockerfile_edited": "python3 installed in the task image" if task == "react-lead-form" else None,
     "trials_per_condition_in_this_job": 1,
