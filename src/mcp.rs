@@ -466,7 +466,21 @@ impl ServerHandler for GilServer {
         body::accept(&request.name, &mut input).map_err(|said| ErrorData::invalid_params(said, None))?;
         #[cfg(feature = "approved-plan")]
         plans::accept(&request.name, &mut input).map_err(|said| ErrorData::invalid_params(said, None))?;
-        if !surface::valid_input(&tool, &input) { return Err(ErrorData::invalid_params(surface::rejection(&tool, &input), None)); }
+        if !surface::valid_input(&tool, &input) {
+            // Spoken in the project's language like every other answer: a refusal made here, before
+            // dispatch chose the language, came in the Core's default to an English session (2026-12-01).
+            // A language named on gil_start and not yet written beside the record counts first.
+            let waiting = input.get("project_root").and_then(Value::as_str)
+                .and_then(|root| self.start_locales.lock().ok().and_then(|kept| kept.get(root).copied()));
+            let explicit = (request.name == "gil_start").then(|| input.get("locale").and_then(Value::as_str).map(Locale::normalize)).flatten();
+            let (monitor, name) = (self.monitor.clone(), request.name.to_string());
+            let said = tokio::task::spawn_blocking(move || {
+                let locale = explicit.or(waiting).unwrap_or_else(|| locale_for_call(&monitor, &name, &input));
+                locale::with(locale, || surface::rejection(&tool, &input))
+            }).await
+                .unwrap_or_else(|_| "Invalid GIL tool arguments".to_owned());
+            return Err(ErrorData::invalid_params(said, None));
+        }
         Ok(self.dispatch_with_session(request.name.into_owned(), input).await.into())
     }
     async fn list_resources(&self, _: Option<PaginatedRequestParams>, _: RequestContext<RoleServer>) -> Result<ListResourcesResult, ErrorData> {

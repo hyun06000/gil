@@ -389,6 +389,9 @@ fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
     // same needs the kind of input the request is judged by, not only the same metric: success was
     // judged on non-isomorphic pairs, mocked forms and easier oracles (2026-11-30).
     assert!(everything(&analysis).contains("입력의 종류") || everything(&analysis).contains("kind of input"), "{analysis}");
+    // A stand-in whose error sits at rounding level lies in the method's own forms: KS trials read
+    // 1e-17..1e-30 on their own fields as the item's observation and scored 5.6e-6 (2026-12-01, B4).
+    assert!(everything(&analysis).contains("반올림") || everything(&analysis).contains("rounding"), "{analysis}");
     ok(r.model("gil_close", json!({"report":analysis_report(true)})), "close analysis");
     ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
     let define = format!("step:C{n}/S1");
@@ -398,6 +401,11 @@ fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
     let said = everything(&closed);
     assert!(said.contains("gil_revisit") && !said.contains("이 Cycle 의 Report 를 적어 닫는다"), "the receipt does not lead back: {closed}");
     assert!(!said.contains("{kind: cycle}"), "{closed}");
+    // "with no arguments" was read literally: trials sent {} and heard only "Invalid GIL tool
+    // arguments" (2026-12-01, B4). The receipt names the one argument, and {} is told it.
+    assert!(said.contains("gil_revisit(project_root)") && !said.contains("인수 없이"), "{closed}");
+    let bare = r.c.request("tools/call", json!({"name":"gil_revisit","arguments":{}})).to_string();
+    assert!(bare.contains("project_root") && !bare.contains("Invalid GIL tool arguments"), "{bare}");
 
     let root = r.root.clone();
     let done = ok(revisit(&mut r.c, &root), "the agent goes back inside the Cycle");
@@ -817,6 +825,11 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
     // An untried method shows what the last attempt left unshown; the same kind of check again is
     // not one. Trials ran stand-in after stand-in until the time ran out (2026-12-01, VF2/KS B3).
     assert!(everything(&opened).contains("남긴 것") || everything(&opened).contains("left unshown"), "{opened}");
+    // A grader the work cannot see is no reason to stop: every losing KS and VF2 trial recommended
+    // closing with untried none because the hidden grader was out of reach, and its stand-ins sat at
+    // rounding level inside the method's own forms (2026-12-01, B4).
+    assert!(everything(&opened).contains("숨은 채점기") || everything(&opened).contains("cannot see"), "{opened}");
+    assert!(everything(&opened).contains("반올림") || everything(&opened).contains("rounding"), "{opened}");
     // "none — why" is none, with its reason: a trial wrote that and was told it had named something to try (2026-11-30).
     ok(raw(&mut r, json!({"interpretation":"닫자고 해 본다","unresolved":"없음","untried":"none — the item's saved result cannot be made here",
         "whole_check":format!("cycle:C{n} ran cat data/in.txt on the final files")})), "an Interpretation that may close");
@@ -826,6 +839,27 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
     assert!(refused_close.contains("R1") && refused_close.contains("against_item"), "{refused_close}");
     // It sends the work to the item itself, not to a copy of it under a new id.
     assert!(refused_close.contains("requirement_id"), "{refused_close}");
+}
+
+/// A refusal at the wire speaks the project's language: an English session heard the no-image
+/// refusal in Korean, the Core's default, because the check ran before the language was read. A
+/// Cycle ref sent to gil_evidence_read is told where the Verify's own ref is: one trial sent Cycle
+/// refs four times (2026-12-01, B4).
+#[cfg(all(feature = "tracking-policy", unix))]
+#[test]
+fn a_wire_refusal_speaks_the_projects_language_and_points_from_a_cycle_to_its_verify() {
+    let mut r = rig("unattended-wire-locale", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope","locale":"en"}));
+    ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    let root = r.root.clone();
+    let said = r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":root,
+        "report":{"execution":"ran"},"expected_owner":{"kind":"step","ref":"step:C2/S3"}}})).to_string();
+    let hangul = said.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c));
+    assert!(said.contains("keeps no images") && !hangul, "{said}");
+    let said = r.c.request("tools/call", json!({"name":"gil_evidence_read","arguments":{"project_root":root,
+        "owner":{"kind":"step","ref":"cycle:C2"},"path":"evidence/C.md"}})).to_string();
+    assert!(said.contains("is a Cycle") && said.contains("gil_report_read"), "{said}");
 }
 
 /// With every item solved, a later Interview whose whole check is out of date was stuck: it could
