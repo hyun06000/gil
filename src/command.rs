@@ -1523,7 +1523,11 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                     let said = |field: &str| report.and_then(|r| r.get(field)).map(|v| v.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect::<String>()).unwrap_or_default();
                     format!("{} {}: {}", cycle.id().to_ref(), said("verdict"), said("reflection"))
                 }).unwrap_or_else(|| "no Experiment".into());
-                format!("  {}{place}: {}\n    {tried}\n", item.id, item.question)
+                let failed = session.project().failures_seen(&item.id);
+                let failed = if failed.is_empty() { String::new() } else {
+                    tr!("cmd.unsolved_failed_here", refs = failed.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "))
+                };
+                format!("  {}{place}: {}\n    {tried}\n{failed}", item.id, item.question)
             }).collect();
             out.push_str(&tr!("cmd.opened_interpretation_unsolved", lines = lines));
         }
