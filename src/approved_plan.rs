@@ -883,6 +883,19 @@ impl Project {
             .map(|item| (item.clone(), state.linked(&item.id).filter_map(|execution| cycle_of(execution)).last().map(|cycle| cycle.id().to_ref())))
             .collect()
     }
+    /// Where a failure was seen on an item in this Chain: each Outcome of an Experiment linked to it
+    /// that said failure, a step revisit's included (the record keeps them). An item with one is not
+    /// waiting to be observed: the work already showed it unmet, and what it asks for is another way
+    /// to meet it. KS trials closed with untried none over their own failing stand-ins (2026-12-01, B5).
+    pub fn failures_seen(&self, requirement_id: &str) -> Vec<crate::StepRef> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        state.linked(requirement_id)
+            .filter_map(|execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref))
+            .flat_map(|cycle| cycle.steps().nodes().iter()
+                .filter(|node| node.kind == NodeKind::Outcome && node.report.as_ref().and_then(|report| report.get("verdict")) == Some("failure"))
+                .map(|node| cycle.step_ref(node.id)))
+            .collect()
+    }
     /// The Synthesis Report as it will be recorded: the approval fields (`approved`, `plan_revision`,
     /// `plan_digest`) left out are filled from the recorded approval, and everything else must be the
     /// approved close_report. A digest retyped by hand lost characters or ran on for minutes

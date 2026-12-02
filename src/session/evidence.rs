@@ -118,6 +118,18 @@ impl ProjectSession {
                 return Err(SessionError::Evidence(crate::locale::text("evidence.untried_required").into()));
             }
             // `none — why` carries its own reason; a bare none needs why_nothing_more.
+            // A failure the work showed on an item is answered by another way to meet it, never by
+            // none: the work saw it unmet, so the grader being out of reach is not what is missing.
+            // KS trials closed so over their own failing stand-ins with four hours left (2026-12-01, B5).
+            if crate::approved_plan::said_none(untried).is_some() {
+                let seen: Vec<String> = self.project.unsolved_items().iter().filter_map(|(item, _)| {
+                    let failed = self.project.failures_seen(&item.id);
+                    (!failed.is_empty()).then(|| format!("{} ({})", item.id, failed.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")))
+                }).collect();
+                if !seen.is_empty() {
+                    return Err(SessionError::Evidence(crate::tr!("evidence.none_after_failure", items = seen.join("; "))));
+                }
+            }
             if crate::approved_plan::said_none(untried).is_some_and(str::is_empty) && report.get("why_nothing_more").is_none_or(|why| why.trim().is_empty()) {
                 return Err(SessionError::Evidence(crate::locale::text("evidence.why_nothing_more_required").into()));
             }

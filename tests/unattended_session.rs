@@ -841,6 +841,64 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
     assert!(refused_close.contains("requirement_id"), "{refused_close}");
 }
 
+/// A failure the work showed on an item is answered by another way to meet it, never by none. KS
+/// trials saw their own stricter stand-ins fail (8.5e-4 against 1e-7), wrote untried none because the
+/// hidden grader was out of reach, and closed with four hours left (2026-12-01, B5). The untried
+/// guidance read as "another way to observe", so a failure already observed left nothing to name.
+#[cfg(all(feature = "tracking-policy", unix))]
+#[test]
+fn a_failure_seen_on_an_item_is_answered_by_another_way_not_by_none() {
+    let mut r = rig("unattended-seen-failure", &[("app.py", "print('hi')\n")], json!({"start_kind":"tracked_scope"}));
+    ok(r.model("gil_start_prepare", json!({"rules":RULES})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    interview(&mut r, &["R1"]);
+    let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+    let n = r.open_experiment("R1");
+    r.open_verify("R1", "Does app.py print the agreed format?");
+    r.write("app.py", "broken\n");
+    r.write("evidence/C2.md", "the format broke\n");
+    ok(r.model("gil_close", json!({"report":format!("execution: ran app.py\nresult: the output broke\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C2.md\n")})), "close verify");
+    let analysis = everything(&ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis"));
+    // A check is run the way the grader runs it: VF2 timed repeated calls on the same graphs
+    // (154 102x against the grader's 446x), and another trial passed its in-process import while the
+    // grader's fresh worker failed every test (2026-12-01, B5).
+    assert!(analysis.contains("캐시") || analysis.contains("cache"), "{analysis}");
+    ok(r.model("gil_close", json!({"report":analysis_report(true)})), "close analysis");
+    ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
+    let failed = format!("step:C{n}/S5");
+    ok(r.model("gil_close", json!({"report":{"verdict":"failure","lesson":"this method breaks the output","changed":"app.py",
+        "next_direction.action":"revisit","next_direction.target_node_ref":format!("step:C{n}/S1"),"next_direction.reason":"another method"}})), "a failure, then a step revisit");
+    let root = r.root.clone();
+    ok(revisit(&mut r.c, &root), "back to the Define");
+    // The next method succeeds on something weaker than the item: R1 stays unsolved.
+    ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "another hypothesis");
+    ok(r.model("gil_close", json!({"report":"hypothesis: 작은 입력에서 본다\nrationale: 빠르다\nguardrail: 외부 데이터를 쓰지 않는다\n"})), "close hypothesis");
+    ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
+    r.write("evidence/C2b.md", "small input passes\n");
+    ok(r.model("gil_close", json!({"report":format!("execution: ran app.py on one input\nresult: it passed\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C2b.md\n")})), "close verify");
+    ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    ok(raw(&mut r, json!({"hypothesis_fit":"yes","problem_solved":"true","success_condition_met":"true","unverified":"none",
+        "against_item":"weaker: one small input, not the item's own inputs","guardrail_triggered":"no","interpretation":"작은 입력은 된다"})), "a narrower success");
+    let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
+    ok(r.model("gil_close", json!({"report":outcome_report(false)})), "close outcome");
+    ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, None)})), "close experiment");
+
+    ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview");
+    ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
+    ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
+    let opened = everything(&ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation"));
+    // The failure is listed where it was seen, and what it asks for is another way to meet the item.
+    assert!(opened.contains(&failed), "{opened}");
+    assert!(opened.contains("다른 방법") || opened.contains("different way to meet"), "{opened}");
+    assert!(opened.contains("캐시") || opened.contains("cache"), "the whole check runs the way the grader does: {opened}");
+    let none = everything(&refused(raw(&mut r, json!({"interpretation":"닫자","unresolved":"R1","outside_record":"none",
+        "untried":"none — the hidden grader is out of reach","whole_check":format!("cycle:C{n} ran app.py on the final files")})), "none after a seen failure"));
+    assert!(none.contains("R1") && none.contains(&failed), "{none}");
+    ok(raw(&mut r, json!({"interpretation":"다른 방법으로 간다","unresolved":"R1","outside_record":"none",
+        "untried":"R1: a different way to produce the format"})), "another way to meet R1");
+}
+
 /// A refusal at the wire speaks the project's language: an English session heard the no-image
 /// refusal in Korean, the Core's default, because the check ran before the language was read. A
 /// Cycle ref sent to gil_evidence_read is told where the Verify's own ref is: one trial sent Cycle
