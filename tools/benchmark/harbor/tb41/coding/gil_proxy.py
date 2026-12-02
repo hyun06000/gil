@@ -7,13 +7,14 @@ an MCP server over stdio that stands in front of the product's server (`gil mcp 
 - The model gets the product server's instructions and every tool it lists for a model, unchanged.
 - The two runner tools never reach the model: this process keeps them and answers what GIL puts
   before the user, exactly as `gil_mcp.Gil` does for our own agent.
-- `say` is the stand-in user: the same fixed reply.
+- `say` is the stand-in user: the same fixed reply. With a fourth argument `user` there is no `say`:
+  a simulated user is in the conversation itself, and the agent asks by ending its turn.
 
 When the agent's harness closes the connection (or ends this process), what GIL added to the project
 folder is moved out of it and kept beside the trial's logs, so the graded folder holds the task's
 files only.
 
-Run as: python3 gil_proxy.py <gil binary> <project root> <logs dir>
+Run as: python3 gil_proxy.py <gil binary> <project root> <logs dir> [user]
 """
 import json
 import signal
@@ -28,7 +29,7 @@ LOG_RESULT = 6000  # characters of an answer kept in the call log
 
 
 class Proxy:
-    def __init__(self, binary, root, logs):
+    def __init__(self, binary, root, logs, user=None):
         self.logs = Path(logs)
         self.logs.mkdir(parents=True, exist_ok=True)
         self.record = self.logs / "gil-record"
@@ -39,7 +40,9 @@ class Proxy:
         listed = [tool for tool in self.gil.server.tools if tool["name"] in self.gil.names]
         self.tools = [{"name": t["name"], "description": t.get("description") or "", "inputSchema": t["inputSchema"]}
                       for t in listed]
-        self.tools.append({"name": SAY["name"], "description": SAY["description"], "inputSchema": SAY["parameters"]})
+        self.say = user != "user"
+        if self.say:
+            self.tools.append({"name": SAY["name"], "description": SAY["description"], "inputSchema": SAY["parameters"]})
 
     def note(self, **entry):
         print(json.dumps({"time": time.time(), **entry}, ensure_ascii=False), file=self.calls, flush=True)
@@ -47,7 +50,7 @@ class Proxy:
     def call(self, name, arguments):
         """One tool call of the model. Returns (text, refused)."""
         try:
-            if name == SAY["name"]:
+            if self.say and name == SAY["name"]:
                 text = self.gil.say((arguments or {}).get("message", ""))
             else:
                 text = self.gil.call(name, arguments)
@@ -96,7 +99,7 @@ class Proxy:
 
 
 def main():
-    proxy = Proxy(*sys.argv[1:4])
+    proxy = Proxy(*sys.argv[1:5])
 
     def ended(*_):
         proxy.close()

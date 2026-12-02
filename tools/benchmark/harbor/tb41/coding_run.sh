@@ -24,13 +24,13 @@ task="$work/tasks/$TB_TASK"
 # Both agent environments deny external egress. Use the release's independent verifier unchanged.
 # The codex arm is Harbor's own Codex CLI agent: it calls the model from inside the task container,
 # so that container keeps the task's own network setting.
-if [[ $TB_ARM != codex && $TB_ARM != codex-gil ]]; then
+if [[ $TB_ARM != codex && $TB_ARM != codex-gil && $TB_ARM != codex-gil-user ]]; then
   sed -i '/^\[environment\]$/a network_mode = "no-network"' "$task/task.toml"
 fi
 output="$root/tb41-$TB_ARM"
 mkdir "$output"
 export PYTHONPATH="$base:$base/.."
-if [[ $TB_TASK == react-lead-form || $TB_ARM == codex-gil ]]; then
+if [[ $TB_TASK == react-lead-form || $TB_ARM == codex-gil || $TB_ARM == codex-gil-user ]]; then
   echo 'RUN command -v python3 || (apt-get update -qq && apt-get install -y -qq python3)' >> "$task/environment/Dockerfile"
 fi
 rc=0
@@ -58,6 +58,25 @@ if [[ $TB_ARM == codex-gil ]]; then
     --ak "prompt_template_path=$base/coding/codex_gil_prompt.md.j2" \
     --env docker --agent-timeout-multiplier "$multiplier" --jobs-dir "$output" --job-name pair || rc=$?
   TB_UPSTREAM="$upstream" python3 "$base/coding_report.py" "$output" "$TB_ARM" "$TB_TASK" || echo "coding_report could not summarise the codex-gil trial"
+  exit "$rc"
+fi
+if [[ $TB_ARM == codex-gil-user ]]; then
+  # codex-gil with Harbor's simulated user in place of the proxy's fixed reply: a second Codex holds
+  # the task statement and talks to the first turn by turn (the ACP bridge). The agent under test gets
+  # no opening prompt of ours; the persona has the user say it. The proxy runs without `say` and still
+  # answers GIL's recorded decisions (start, plan).
+  kit="$work/gil-kit"
+  mkdir "$kit"
+  cp "$TB_GIL_BINARY" "$kit/gil"
+  cp "$base/coding/gil_proxy.py" "$base/coding/gil_mcp.py" "$kit/"
+  chmod -R a+rX "$kit"
+  printf '{"mcpServers":{"gil":{"command":"python3","args":["/gil/gil_proxy.py","/gil/gil","/app","/logs/agent","user"]}}}\n' > "$work/gil.mcp.json"
+  model="openai/${TB_CODEX_MODEL:-gpt-5.6-luna}"
+  OPENAI_API_KEY="$GIL_HARBOR_API_KEY" harbor run --path "$task" --agent codex --model "$model" \
+    --user-agent codex --user-model "$model" --bridge acp --user-persona-path "$base/coding/codex_gil_user_persona.md" \
+    --mcp-config "$work/gil.mcp.json" --mounts "[{\"type\":\"bind\",\"source\":\"$kit\",\"target\":\"/gil\",\"read_only\":true}]" \
+    --env docker --agent-timeout-multiplier "$multiplier" --jobs-dir "$output" --job-name pair || rc=$?
+  TB_UPSTREAM="$upstream" python3 "$base/coding_report.py" "$output" "$TB_ARM" "$TB_TASK" || echo "coding_report could not summarise the codex-gil-user trial"
   exit "$rc"
 fi
 harbor run --path "$task" --agent "$agent" --env docker --agent-timeout-multiplier "$multiplier" --jobs-dir "$output" --job-name pair || rc=$?
