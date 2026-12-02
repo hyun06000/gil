@@ -24,12 +24,16 @@ class ProxyTests(unittest.TestCase):
         for folder in (self.app, home):
             folder.mkdir()
         (self.app / "a.py").write_text("print('hi')\n")
-        self.proxy = subprocess.Popen([sys.executable, str(HERE / "gil_proxy.py"), BINARY, str(self.app), str(self.logs)],
-                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=HERE,
-                                      env={**os.environ, "HOME": str(home)})
+        self.home = home
         self.sent = 0
         self.addCleanup(self.tmp.cleanup)
-        self.addCleanup(lambda: self.proxy.poll() is None and self.proxy.kill())
+        self.start()
+
+    def start(self, *more):
+        self.proxy = subprocess.Popen([sys.executable, str(HERE / "gil_proxy.py"), BINARY, str(self.app), str(self.logs), *more],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=HERE,
+                                      env={**os.environ, "HOME": str(self.home)})
+        self.addCleanup(lambda proxy=self.proxy: proxy.poll() is None and proxy.kill())
 
     def rpc(self, method, params=None):
         self.sent += 1
@@ -70,6 +74,24 @@ class ProxyTests(unittest.TestCase):
         self.assertTrue((self.logs / "gil-record.tgz").is_file())
         calls = [json.loads(line) for line in (self.logs / "gil-calls.jsonl").read_text().splitlines()]
         self.assertEqual([c["tool"] for c in calls if "tool" in c][:2], ["gil_start", "gil_start_prepare"])
+
+    def test_with_a_user_in_the_conversation_there_is_no_say_tool(self):
+        # A simulated user talks to the agent turn by turn: the agent asks by ending its turn.
+        self.proxy.stdin.close()
+        self.proxy.wait(timeout=30)
+        self.start("user")
+        self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        names = [tool["name"] for tool in self.rpc("tools/list")["result"]["tools"]]
+        self.assertIn("gil_open", names)
+        self.assertNotIn("say", names)
+        refused, said = self.call("say", message="What do you want?")
+        self.assertTrue(refused and "not a tool" in said, said)
+        # GIL's own recorded decisions are still answered by the runner.
+        root = str(self.app)
+        self.assertFalse(self.call("gil_start", project_root=root, start_kind="tracked_scope")[0])
+        refused, said = self.call("gil_start_prepare", project_root=root, rules="node_modules/\n")
+        self.assertFalse(refused, said)
+        self.assertIn("start approved", said)
 
 
 if __name__ == "__main__":

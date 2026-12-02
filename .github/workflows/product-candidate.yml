@@ -67,7 +67,7 @@ on:
       cpu_arm:
         description: 'Three-CPU preset: optional single arm'
         type: choice
-        options: [both, 'on', 'off', 'mcp', 'codex', 'codex-gil']
+        options: [both, 'on', 'off', 'mcp', 'codex', 'codex-gil', 'codex-gil-user']
         default: both
       cpu_codex_model:
         description: 'Three-CPU preset, codex arms: the model Codex runs (OpenAI model id)'
@@ -590,7 +590,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: ${{ fromJSON(inputs.cpu_arm == 'on' && '["on"]' || inputs.cpu_arm == 'off' && '["off"]' || inputs.cpu_arm == 'mcp' && '["mcp"]' || inputs.cpu_arm == 'codex' && '["codex"]' || inputs.cpu_arm == 'codex-gil' && '["codex-gil"]' || '["on","off"]') }}
+        arm: ${{ fromJSON(inputs.cpu_arm == 'on' && '["on"]' || inputs.cpu_arm == 'off' && '["off"]' || inputs.cpu_arm == 'mcp' && '["mcp"]' || inputs.cpu_arm == 'codex' && '["codex"]' || inputs.cpu_arm == 'codex-gil' && '["codex-gil"]' || inputs.cpu_arm == 'codex-gil-user' && '["codex-gil-user"]' || '["on","off"]') }}
         trial: ${{ fromJSON(inputs.cpu_trials == '5' && '[1,2,3,4,5]' || inputs.cpu_trials == '3' && '[1,2,3]' || '[1]') }}
         task: ${{ fromJSON(inputs.cpu_task == 'ks-solver-cpp' && '["ks-solver-cpp"]' || inputs.cpu_task == 'vf2-speedup-networkx' && '["vf2-speedup-networkx"]' || inputs.cpu_task == 'react-lead-form' && '["react-lead-form"]' || '["react-lead-form","ks-solver-cpp","vf2-speedup-networkx"]') }}
     env:
