@@ -299,7 +299,7 @@ fn a_holder_that_is_killed_releases_it() {
 // ── 경쟁했을 때 무엇을 하지 않는가 ─────────────────────────────────────────
 
 #[test]
-fn contention_happens_before_the_state_is_read() {
+fn malformed_state_obeys_the_platform_lock_gate() {
     // state.yaml 을 읽을 수 없게 만들어 둔다. **잠금이 먼저**라면 그 사실을 모른 채
     // 경쟁으로 물러서야 한다. 파싱 오류가 나오면 순서가 뒤집힌 것이다.
     let dir = started("before-read");
@@ -307,7 +307,14 @@ fn contention_happens_before_the_state_is_read() {
     fs::write(dir.join(".gil/state.yaml"), "{{{ 이건 YAML 이 아니다".as_bytes()).unwrap();
 
     let said = refused(&dir, &["status"]);
+    #[cfg(not(windows))]
     assert!(is_contention(&said), "state 를 먼저 읽었다:\n{said}");
+    // Windows Visual Support Contract §4 W4.5 classifies the declared format before locking.
+    #[cfg(windows)]
+    {
+        assert!(!is_contention(&said) && said.contains("형식"), "{said}");
+        assert_eq!(fs::read(dir.join(".gil/state.yaml")).unwrap(), "{{{ 이건 YAML 이 아니다".as_bytes());
+    }
 
     holder.let_go();
 }

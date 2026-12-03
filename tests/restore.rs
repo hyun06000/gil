@@ -612,16 +612,31 @@ fn dying_after_the_commit_marker_keeps_the_forward_world() {
 }
 
 #[test]
-fn recovery_runs_before_the_state_is_read() {
+fn malformed_state_obeys_the_platform_recovery_gate() {
     // `state.yaml` 을 읽을 수 없게 만들어 둔다. 복구가 **먼저**라면 파일은 되돌아가고,
     // 그 다음에야 상태 오류가 난다. 순서가 뒤집혔다면 파일은 그대로일 것이다.
     let (dir, before, _) = shaken("recovery-first");
     crash_at(&dir, "after-first-apply");
     fs::write(state_in(&dir), "{{{ YAML 이 아니다".as_bytes()).unwrap();
 
+    #[cfg(windows)]
+    let pending = (world_of(&dir), world_of(&dir.join(".gil/restore")), state_bytes(&dir));
     refused(&dir, &["status"]);
-    assert_eq!(world_of(&dir), before, "복구가 state 읽기 뒤에 돌았다");
-    assert!(leftovers(&dir).is_empty());
+    #[cfg(not(windows))]
+    {
+        assert_eq!(world_of(&dir), before, "복구가 state 읽기 뒤에 돌았다");
+        assert!(leftovers(&dir).is_empty());
+    }
+    // Windows Visual Support Contract §4 W4.5: an unclassifiable state must not trigger
+    // recovery/reaping, even with a pending transaction. Preserve it for explicit recovery.
+    #[cfg(windows)]
+    {
+        assert_ne!(pending.0, before, "fixture must have a partial restore");
+        assert_eq!(world_of(&dir), pending.0);
+        assert_eq!(world_of(&dir.join(".gil/restore")), pending.1);
+        assert_eq!(state_bytes(&dir), pending.2);
+        assert!(!leftovers(&dir).is_empty());
+    }
 }
 
 #[test]
