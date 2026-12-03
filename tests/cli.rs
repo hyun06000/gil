@@ -12,6 +12,11 @@ use common::scratch;
 
 const GIL: &str = env!("CARGO_BIN_EXE_gil");
 
+// Human-facing relative paths use the platform separator; storage constants use '/'.
+fn mentions_path(text: &str, path: &str) -> bool {
+    if cfg!(windows) { text.replace('\\', "/").contains(path) } else { text.contains(path) }
+}
+
 fn run(dir: &Path, args: &[&str], stdin: Option<&str>) -> Output {
     let mut child = Command::new(GIL)
         .args(args)
@@ -199,7 +204,7 @@ fn the_walk_lies_where_the_command_says_it_does() {
     let dir = scratch("cli-path");
     let said = ok(&dir, &["start"], None);
     assert!(
-        said.contains(gil::STATE_PATH),
+        mentions_path(&said, gil::STATE_PATH),
         "어디에 눕혔는지 말하지 않는다:\n{said}"
     );
     assert!(dir.join(gil::STATE_PATH).exists(), "말한 자리에 파일이 없다");
@@ -525,7 +530,7 @@ fn starting_below_an_existing_walk_is_refused_and_says_where_it_is() {
 
     let said = refused(&deep, &["start"], None);
     assert!(
-        said.contains(gil::STATE_PATH),
+        mentions_path(&said, gil::STATE_PATH),
         "이미 있는 걷기가 어느 파일인지 말하지 않는다:\n{said}"
     );
     // **어느 파일인지는 말하되 집 이름은 적지 않는다.** 그 한 줄이 화면·기록·대화로 옮겨 간다.
@@ -552,7 +557,7 @@ fn a_walk_that_is_not_here_says_where_it_is() {
 
     let from_below = ok(&deep, &["status"], None);
     assert!(
-        from_below.contains(gil::STATE_PATH),
+        mentions_path(&from_below, gil::STATE_PATH),
         "다른 자리의 걷기를 이어 걸으면서 어느 것인지 말하지 않는다:\n{from_below}"
     );
     // 위에 있다는 사실이 남아야 한다 — 그것이 이 줄을 쓰는 이유다.
@@ -826,7 +831,7 @@ fn an_earlier_format_is_not_silently_ignored() {
     for args in [&["status"][..], &["story"][..], &["start"][..]] {
         let said = refused(&dir, args, None);
         assert!(
-            said.contains(gil::LEGACY_WALK_PATH),
+            mentions_path(&said, gil::LEGACY_WALK_PATH),
             "gil {args:?} 가 앞 형식을 말하지 않는다:\n{said}"
         );
     }
@@ -2176,7 +2181,7 @@ fn what_gil_says_never_carries_the_project_root() {
 
     // 그러면서 **무엇인지**는 남는다 — 사라지면 다음 행동을 고를 수 없다.
     let started = ok(&scratch("cli-said-three"), &["start"], None);
-    assert!(started.contains(gil::STATE_PATH), "기록이 무엇인지 말하지 않는다:\n{started}");
+    assert!(mentions_path(&started, gil::STATE_PATH), "기록이 무엇인지 말하지 않는다:\n{started}");
     let below_said = ok(&below(&one), &["status"], None);
     assert!(below_said.contains(".."), "기록이 여기 없다는 사실이 사라졌다:\n{below_said}");
 }

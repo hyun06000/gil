@@ -11,11 +11,13 @@
   - runFullTrust: gil.exe is a Win32 console program (the GIL Core and its MCP stdio server),
     packaged as MSIX. gil-start.exe provides bilingual console guidance from Start;
     agent Hosts invoke gil.exe directly as an MCP child process.
-  - unvirtualizedResources + FileSystemWriteVirtualization disabled:
+  - unvirtualizedResources + Windows 11 directory-specific virtualization exclusions:
     `gil install` must write the user's real Claude Desktop and Codex settings
     (%APPDATA%\Claude\claude_desktop_config.json, %USERPROFILE%\.codex\config.toml) so those
     separate apps can read the entry (including Claude MSIX LocalCache settings). GIL also stores
-    project records under LocalAppData\GIL; they must remain visible and survive package removal.
+    project records and Monitor consent must remain visible and survive package removal.
+    Only the three directories below are excluded, including atomic-write backups/lock files.
+    Claude's package family is recorded in microsoft/winget-pkgs (Anthropic.Claude).
     Codex settings outside AppData do not require this exception. Registry writes are not needed;
     registry virtualization remains at its default. Writes stay in the user's own profile.
   - windows.appExecutionAlias "gil.exe": a stable path (%LOCALAPPDATA%\Microsoft\WindowsApps\gil.exe)
@@ -27,9 +29,9 @@
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:virtualization="http://schemas.microsoft.com/appx/manifest/virtualization/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap5 uap10 desktop4 desktop6 rescap">
+  IgnorableNamespaces="uap uap5 uap10 desktop4 virtualization rescap">
 
   <Identity
     Name="{{IDENTITY_NAME}}"
@@ -43,11 +45,20 @@
     <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>GIL Core and MCP server for Claude Desktop and Codex. Run `gil install` once to register it; the Monitor appears inside the agent Host.</Description>
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <virtualization:FileSystemWriteVirtualization>
+      <virtualization:ExcludedDirectories>
+        <virtualization:ExcludedDirectory>$(KnownFolder:RoamingAppData)\Claude</virtualization:ExcludedDirectory>
+        <virtualization:ExcludedDirectory>$(KnownFolder:LocalAppData)\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude</virtualization:ExcludedDirectory>
+        <!-- Exclude the GIL parent, not the private consent leaf: Windows materializes exact
+             exclusions with inherited ACLs; GIL must create its consent directory with its
+             protected current-user DACL. Existing unsafe ACLs are never silently repaired. -->
+        <virtualization:ExcludedDirectory>$(KnownFolder:LocalAppData)\GIL</virtualization:ExcludedDirectory>
+      </virtualization:ExcludedDirectories>
+    </virtualization:FileSystemWriteVirtualization>
   </Properties>
 
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
   <Resources>

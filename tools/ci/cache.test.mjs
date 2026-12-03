@@ -238,10 +238,15 @@ const jobsOf = text => text.slice(text.indexOf('\njobs:\n') + '\njobs:\n'.length
   .map(block => ({name: block.match(/^  ([\w-]+):\n/)?.[1], block}));
 const PAUSED = '    if: ${{ false }}';
 
-test('Windows test and build CI is paused: no job outside the release workflow can start a Windows runner', () => {
+test('routine Windows CI stays paused; only explicitly requested MSIX verification can run', () => {
   const windowsRunner = /^\s+(?:runs-on|runner): windows-/m;
   for (const file of readdirSync(join(root, '.github/workflows')).filter(f => f.endsWith('.yml') && f !== 'windows-release.yml')) {
     for (const {name, block} of jobsOf(workflowText(file.slice(0, -4)))) {
+      if (file === 'windows-msix.yml' && ['verify-selective-virtualization', 'verify-windows11-client'].includes(name)) {
+        assert.match(block, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.verify_only \}\}/);
+        assert.doesNotMatch(block, /gh release|build-msix\.ps1|secrets\.|contents: write/);
+        continue;
+      }
       if (windowsRunner.test(block)) assert.ok(block.split('\n').includes(PAUSED), `${file} ${name} would start a Windows runner`);
     }
   }
@@ -260,7 +265,7 @@ test('paused Windows jobs are disabled unconditionally at job level; their trigg
       ['Build static x64 product and Start-menu guide', 'Verify installed development MSIX through its execution alias', 'Package unsigned Store submission and provenance']],
   ]) {
     const text = workflowText(file);
-    const jobs = jobsOf(text);
+    const jobs = jobsOf(text).filter(j => !j.name.startsWith('verify-'));
     assert.deepEqual(jobs.map(j => j.name), [job], file);
     const lines = jobs[0].block.split('\n');
     assert.equal(lines.filter(l => /^    if:/.test(l)).length, 1, file);

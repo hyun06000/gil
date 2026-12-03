@@ -1,5 +1,5 @@
 // Contract of the Microsoft Store package: the manifest template, its assets and the packaging
-// script. Pure Node; the real pack/sign/sideload runs in windows-release.yml.
+// script. Pure Node; the real pack/sign/sideload also runs in the opt-in manual verification job.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile, readdir} from 'node:fs/promises';
@@ -14,7 +14,13 @@ test('the manifest template declares exactly the capabilities the CLI and Start 
   }
   assert.match(xml, /<rescap:Capability Name="runFullTrust" \/>/);
   assert.match(xml, /<rescap:Capability Name="unvirtualizedResources" \/>/);
-  assert.match(xml, /<desktop6:FileSystemWriteVirtualization>disabled<\/desktop6:FileSystemWriteVirtualization>/);
+  assert.doesNotMatch(xml, /<desktop6:FileSystemWriteVirtualization>/, 'never disable virtualization package-wide');
+  assert.match(xml, /xmlns:virtualization="http:\/\/schemas\.microsoft\.com\/appx\/manifest\/virtualization\/windows10"/);
+  assert.deepEqual([...xml.matchAll(/<virtualization:ExcludedDirectory>([^<]+)<\/virtualization:ExcludedDirectory>/g)].map(m => m[1]), [
+    String.raw`$(KnownFolder:RoamingAppData)\Claude`,
+    String.raw`$(KnownFolder:LocalAppData)\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude`,
+    String.raw`$(KnownFolder:LocalAppData)\GIL`,
+  ], 'only Host config folders and GIL-owned data; no AppData/Packages-wide exception or wildcard');
   assert.match(xml, /<uap5:ExecutionAlias Alias="gil\.exe" \/>/);
   assert.match(xml, /Executable="gil-start\.exe"\s+EntryPoint="Windows\.FullTrustApplication"\s+desktop4:Subsystem="console"/);
   assert.match(xml, /<uap5:Extension Category="windows\.appExecutionAlias" Executable="gil\.exe" EntryPoint="Windows\.FullTrustApplication"/);
@@ -22,7 +28,7 @@ test('the manifest template declares exactly the capabilities the CLI and Start 
   assert.doesNotMatch(xml, /uap(?:10|11):Parameters=/, 'no injected argv on either activation path');
   assert.match(xml, /ProcessorArchitecture="x64"/);
   assert.match(xml, /<uap:VisualElements\b[^>]*AppListEntry="default"/);
-  assert.match(xml, /MinVersion="10\.0\.18362\.0"/, 'AppData opt-out requires Windows 10 1903');
+  assert.match(xml, /MinVersion="10\.0\.22000\.0"/, 'selective exceptions require the Windows 11 client floor');
   assert.doesNotMatch(xml, /<desktop6:RegistryWriteVirtualization>/, 'no registry write exception');
   assert.deepEqual([...xml.matchAll(/<rescap:Capability Name="([^"]+)"/g)].map(m => m[1]).sort(),
     ['runFullTrust', 'unvirtualizedResources']);

@@ -124,6 +124,7 @@ fn claude_status(env: &Env, exe: &Path) -> Status {
     if paths.is_empty() { return Status::NotInstalled; }
     let mut worst = Status::Ok;
     for path in &paths {
+        if let Err(why) = paths::require_shared_config(env, path) { return Status::Error(why); }
         let status = match claude::load(path) {
             Err(why) => Status::Error(format!("{why} ({})", path.display())),
             Ok(loaded) => match claude::classify(&loaded.root, exe) {
@@ -141,6 +142,7 @@ fn claude_status(env: &Env, exe: &Path) -> Status {
 
 fn codex_status(env: &Env, exe: &Path) -> Status {
     let Some(path) = paths::codex_config(env) else { return Status::NotInstalled };
+    if let Err(why) = paths::require_shared_config(env, &path) { return Status::Error(why); }
     match codex::load(&path) {
         Err(why) => Status::Error(format!("{why} ({})", path.display())),
         Ok(loaded) => match codex::classify(&loaded.doc, exe) {

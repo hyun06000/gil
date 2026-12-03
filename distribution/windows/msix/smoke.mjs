@@ -8,10 +8,12 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export async function smoke(binary, version, {prefix = [], timeoutMs = 30000, extraEnv = {}} = {}) {
+export async function smoke(binary, version, {prefix = [], timeoutMs = 30000, extraEnv = {}, monitorStateDir, beforeDisconnect} = {}) {
   assert.ok(binary && version, 'binary and expected version are required');
   const scratch = await mkdtemp(join(tmpdir(), 'gil-msix-smoke-'));
   const env = {...extraEnv, GIL_MONITOR_STATE_DIR: join(scratch, 'bindings')};
+  if (monitorStateDir === null) delete env.GIL_MONITOR_STATE_DIR;
+  else if (monitorStateDir !== undefined) env.GIL_MONITOR_STATE_DIR = monitorStateDir;
   for (const key of ['SystemRoot', 'SystemDrive', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'TMP', 'HOME']) {
     if (process.env[key]) env[key] = process.env[key];
   }
@@ -87,6 +89,7 @@ export async function smoke(binary, version, {prefix = [], timeoutMs = 30000, ex
     assert.equal(contents[0].mimeType, 'text/html;profile=mcp-app');
     const digest = createHash('sha256').update(contents[0].text).digest('hex');
     assert.equal(uri, `ui://gil-monitor/${digest.slice(0, 20)}.html`);
+    if (beforeDisconnect) await beforeDisconnect(request);
     if (fault) throw fault;
     // EOF is a normal Host disconnect, not a reason to leave a server running.
     child.stdin.end();
