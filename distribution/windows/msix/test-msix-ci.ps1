@@ -69,7 +69,7 @@ try {
     $excluded = @($manifest.SelectNodes('//virtualization:ExcludedDirectory', $ns) | ForEach-Object InnerText)
     [xml] $template = Get-Content -LiteralPath "$Here/AppxManifest.xml" -Raw
     $expected = @($template.SelectNodes('//virtualization:ExcludedDirectory', $ns) | ForEach-Object InnerText)
-    if ($excluded.Count -ne 5 -or (Compare-Object $expected $excluded)) { throw 'Installed exclusions differ from the five declared directories' }
+    if ($excluded.Count -ne 3 -or (Compare-Object $expected $excluded)) { throw 'Installed exclusions differ from the three declared directories' }
     $application = $manifest.SelectSingleNode('//f:Application', $ns)
     if ($application.Executable -ne 'gil-start.exe') { throw 'Start must launch the guide' }
     $start = Join-Path $package.InstallLocation 'gil-start.exe'

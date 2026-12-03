@@ -109,6 +109,11 @@ try {
     $privateCache = Join-Path $env:LOCALAPPDATA "Packages\$($Package.PackageFamilyName)\LocalCache"
     $privateFiles = @(Get-ChildItem -LiteralPath $privateCache -Recurse -File | Where-Object { $_.FullName -match 'msix-control-' })
     if ($privateFiles.Count -lt 2) { throw 'Negative control writes were not found in the package cache' }
+    foreach ($file in $privateFiles) {
+        if (([regex]::Matches([IO.File]::ReadAllText($file.FullName), 'helper started')).Count -ne 2) {
+            throw 'Virtualized control did not preserve both process writes'
+        }
+    }
     Remove-AppxPackage -Package $Package.PackageFullName
     foreach ($path in $hashes.Keys) { if ((Get-FileHash $path).Hash -ne $hashes[$path]) { throw 'App removal deleted/changed shared data' } }
     foreach ($path in $privateFiles.FullName) { if (Test-Path -LiteralPath $path) { throw 'App removal retained virtualized control' } }
