@@ -74,6 +74,7 @@ if [[ $TB_ARM == codex-gil-user ]]; then
   model="openai/${TB_CODEX_MODEL:-gpt-5.6-luna}"
   OPENAI_API_KEY="$GIL_HARBOR_API_KEY" harbor run --path "$task" --agent codex --model "$model" \
     --user-agent codex --user-model "$model" --bridge acp --user-persona-path "$base/coding/codex_gil_user_persona.md" \
+    --bridge-prompt-path "$base/coding/codex_gil_user_bridge.md" \
     --mcp-config "$work/gil.mcp.json" --mounts "[{\"type\":\"bind\",\"source\":\"$kit\",\"target\":\"/gil\",\"read_only\":true}]" \
     --env docker --agent-timeout-multiplier "$multiplier" --jobs-dir "$output" --job-name pair || rc=$?
   TB_UPSTREAM="$upstream" python3 "$base/coding_report.py" "$output" "$TB_ARM" "$TB_TASK" || echo "coding_report could not summarise the codex-gil-user trial"
