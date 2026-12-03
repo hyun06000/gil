@@ -494,6 +494,27 @@ mod tests {
     }
 
     #[test]
+    fn unsupported_store_host_path_refuses_install_uninstall_and_helper_before_edits() {
+        let root = scratch("unsupported-store-host");
+        let env = store_env(&root);
+        let configs = [root.join("Roaming/Claude/claude_desktop_config.json"),
+            root.join("Local/Packages/Claude_unknown/LocalCache/Roaming/Claude/claude_desktop_config.json")];
+        for path in &configs {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, br#"{"theme":"dark"}"#).unwrap();
+        }
+        for result in [install(&env, InstallOptions::default()), uninstall(&env, false)] {
+            assert!(result.unwrap_err().contains("outside the MSIX shared-directory exclusions"));
+        }
+        let (message, code) = finish_claude_registration(&env, &paths::fixed_exe(&env).unwrap(), InstallOptions::default(), Some(false));
+        assert_eq!(code, ExitCode::FAILURE);
+        assert!(message.contains("outside the MSIX shared-directory exclusions"));
+        assert!(matches!(doctor::report(&env).claude, Status::Error(_)));
+        for path in &configs { assert_eq!(std::fs::read(path).unwrap(), br#"{"theme":"dark"}"#); }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn store_helper_log_is_writable_user_data_and_preserves_previous_entries() {
         let root = scratch("store-log");
         let env = store_env(&root);

@@ -106,6 +106,15 @@ try {
     if ($nativeAfter -ne $nativeBefore) { throw 'Packaged install created or replaced a native gil.exe' }
     if (-not $EvidencePath) { $EvidencePath = Join-Path $work 'virtualization-evidence.json' }
     & "$Here/test-msix-data.ps1" -Alias $alias -Version $ExpectedBinaryVersion -Package $package -EvidencePath $EvidencePath
+    $evidence = Get-Content -LiteralPath $EvidencePath -Raw | ConvertFrom-Json -AsHashtable
+    $evidence.manifest = @{
+        minimum_os = '10.0.22000.0'
+        excluded_directories = $excluded
+        package_wide_opt_out = $false
+        registry_opt_out = $false
+        capabilities = @('runFullTrust', 'unvirtualizedResources')
+    }
+    $evidence | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $EvidencePath -Encoding utf8
     Write-Host 'PASS: installed manifest, Start activation and bilingual console, CLI/MCP alias, install, doctor alias probe/verbose and helper log/error; actual Host UI and WACK not tested'
 } finally {
     # The preflight rejected an existing GIL.Dev. Remove only this check's package/certificates.

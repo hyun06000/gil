@@ -1,5 +1,5 @@
 name: Windows MSIX (manual, no release)
-run-name: Store MSIX ${{ inputs.version }} from ${{ github.ref_name }}
+run-name: ${{ inputs.verify_only && 'MSIX directory verification' || format('Store MSIX {0}', inputs.version) }} from ${{ github.ref_name }}
 on:
   workflow_dispatch:
     inputs:
@@ -175,7 +175,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --locked -p gil --lib install:: --features approved-plan,visual-authoring,product-safety
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked -p gil --test install --test start_menu --features approved-plan,visual-authoring,product-safety
+          cargo test --locked -p gil --test install_diagnostics --test start_menu --features approved-plan,visual-authoring,product-safety
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Installed MSIX exclusions and data lifecycle
         shell: pwsh
