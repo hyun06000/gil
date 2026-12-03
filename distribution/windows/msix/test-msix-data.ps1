@@ -15,7 +15,12 @@ $bindings = Join-Path $env:LOCALAPPDATA 'GIL\monitor-bindings-v1'
 $fixture = Join-Path $env:USERPROFILE ('gil-msix-fixture-' + [guid]::NewGuid().ToString('N'))
 $owned = @($roaming, $claudePackage, $codex, $records, $bindings, $fixture)
 foreach ($path in $owned) {
-    if (Test-Path -LiteralPath $path) { throw "Existing fixture target: $path; use a disposable account" }
+    if (Test-Path -LiteralPath $path) {
+        $entries = @(Get-Item -LiteralPath $path) + @(Get-ChildItem -LiteralPath $path -Recurse -Force)
+        if ($entries | Where-Object { -not $_.PSIsContainer -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }) {
+            throw "Existing fixture data or link: $path; use a disposable account"
+        }
+    }
 }
 if ($env:CODEX_HOME) { throw 'CODEX_HOME must be unset for the disposable account check' }
 $configs = @((Join-Path $roaming 'claude_desktop_config.json'), (Join-Path $cached 'claude_desktop_config.json'))
@@ -42,6 +47,8 @@ function Assert-Claude([bool] $Registered, [bool] $Preserved) {
 }
 try {
     foreach ($dir in @($roaming, $cached, $codex, $fixture)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    # An initialized Host has preferences even when its MCP config has never been created.
+    foreach ($dir in @($roaming, $cached)) { [IO.File]::WriteAllText((Join-Path $dir 'preferences.json'), '{}') }
     # Missing files must be newly created in the real Host directories, not only updated in place.
     Invoke-Gil -Arguments @('install', '--no-wait') | Write-Host
     Assert-Claude $true $false
@@ -97,17 +104,22 @@ try {
     foreach ($path in $hashes.Keys) { if ((Get-FileHash $path).Hash -ne $hashes[$path]) { throw 'App removal deleted/changed shared data' } }
     foreach ($path in $privateFiles.FullName) { if (Test-Path -LiteralPath $path) { throw 'App removal retained virtualized control' } }
     $checks.Add('OS package removal preserves external data and removes virtualized controls')
+    $os = Get-CimInstance Win32_OperatingSystem
+    $notVerified = @('minimum Windows 11 build 22000 device', 'real Claude/Codex integration and Monitor UI', 'WACK', 'Store certification')
+    if ($os.Caption -notmatch 'Windows 11') { $notVerified += 'Windows 11 client' }
     [ordered]@{
         source_commit = $env:GITHUB_SHA
         workflow_run = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
-        os = (Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber)
+        os = ($os | Select-Object Caption, Version, BuildNumber)
+        runner_architecture = $env:RUNNER_ARCH
+        package_architecture = 'x64'
         package_version = $Package.Version.ToString()
         checks = @($checks)
         virtualization = $project
-        not_verified = @('Windows 11 client/minimum build device', 'real Claude/Codex integration and Monitor UI', 'WACK', 'Store certification')
+        not_verified = $notVerified
     } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $EvidencePath -Encoding utf8
     Write-Host 'PASS: real config preservation, unregister, selective virtualization, package removal persistence/cleanup'
 } finally {
-    # Every target was absent at preflight; never clean a pre-existing Host or project directory.
+    # Preflight allowed only absent/empty directory trees; remove this disposable fixture data.
     foreach ($path in $owned) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
 }

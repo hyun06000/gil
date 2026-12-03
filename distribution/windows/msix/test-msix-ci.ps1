@@ -21,6 +21,15 @@ $helperLog = Join-Path $env:LOCALAPPDATA 'GIL\logs\install-log.txt'
 if (Test-Path -LiteralPath $helperLog) { throw 'Existing GIL install log: use a clean disposable account' }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'MSIX check requires a numeric X.Y.Z version' }
 if (-not $ExpectedBinaryVersion) { $ExpectedBinaryVersion = $Version }
+$hostDirectories = @((Join-Path $env:APPDATA 'Claude'),
+    (Join-Path $env:LOCALAPPDATA 'Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude'),
+    (Join-Path $env:USERPROFILE '.codex'))
+foreach ($dir in $hostDirectories) {
+    $present = Test-Path -LiteralPath $dir
+    $entries = if ($present) { @(Get-ChildItem -LiteralPath $dir -Force).Count } else { 0 }
+    Write-Host "Before MSIX: $dir exists=$present entries=$entries"
+    if ($entries -gt 0) { throw 'Existing Host data: use a clean disposable account' }
+}
 $Here = $PSScriptRoot
 $work = Join-Path ([IO.Path]::GetTempPath()) ('gil-msix-check-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
@@ -40,6 +49,11 @@ try {
     & "$Here/build-msix.ps1" -Exe $Exe -StartExe $StartExe -Version $Version -IdentityName 'GIL.Dev' `
         -Publisher 'CN=GIL Dev' -PublisherDisplayName 'GIL Dev' -Out $msix -SignWithPfx $pfx -PfxPassword $password
     Add-AppxPackage -Path $msix
+    foreach ($dir in $hostDirectories) {
+        $present = Test-Path -LiteralPath $dir
+        $entries = if ($present) { @(Get-ChildItem -LiteralPath $dir -Force).Count } else { 0 }
+        Write-Host "After MSIX install: $dir exists=$present entries=$entries"
+    }
     $package = Get-AppxPackage -Name 'GIL.Dev'
     if (-not $package -or $package.Version.ToString() -ne "$Version.0") { throw 'Installed package version mismatch' }
     $manifest = Get-AppxPackageManifest -Package $package.PackageFullName
@@ -74,6 +88,11 @@ try {
     # Invoke the registered alias, never the unpacked exe or a PATH-selected native installation.
     node "$Here/smoke.mjs" $alias $ExpectedBinaryVersion
     if ($LASTEXITCODE -ne 0) { throw 'Packaged CLI/MCP smoke failed' }
+    foreach ($dir in $hostDirectories) {
+        $present = Test-Path -LiteralPath $dir
+        $entries = if ($present) { @(Get-ChildItem -LiteralPath $dir -Force).Count } else { 0 }
+        Write-Host "After alias smoke: $dir exists=$present entries=$entries"
+    }
     & $alias install --no-wait
     if ($LASTEXITCODE -ne 0) { throw 'Packaged gil install failed' }
     $doctor = (& $alias doctor) -join "`n"

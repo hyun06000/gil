@@ -97,7 +97,11 @@ pub fn install_log(env: &Env) -> Result<PathBuf, String> {
 /// button opens `%APPDATA%\Claude`; both are returned so the entry lands wherever the app looks.
 /// The package id is discovered, never hard-coded. Empty means Claude Desktop is not installed.
 pub fn claude_configs(env: &Env) -> Vec<PathBuf> {
-    claude_config_dirs(env).into_iter().map(|dir| dir.join("claude_desktop_config.json")).collect()
+    claude_config_dirs(env).into_iter()
+        // An empty directory is not sufficient evidence of a Host in a packaged view:
+        // excluded locations may already be materialized before Claude has ever run.
+        .filter(|dir| !env.packaged || std::fs::read_dir(dir).map(|mut entries| entries.next().is_some()).unwrap_or(true))
+        .map(|dir| dir.join("claude_desktop_config.json")).collect()
 }
 
 fn claude_config_dirs(env: &Env) -> Vec<PathBuf> {
@@ -198,8 +202,22 @@ mod tests {
             assert!(!path.exists(), "validation must not write");
         }
         // Discovery still reports an unknown family, so it is an error rather than NOT_INSTALLED.
+        std::fs::write(refused[3].join("preferences.json"), b"{}").unwrap();
         assert!(require_shared_configs(&env).is_err());
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn packaged_discovery_does_not_treat_an_empty_exclusion_as_an_installed_host() {
+        let root = super::super::tests::scratch("empty-exclusion");
+        let env = Env { app_data: Some(root.clone()), packaged: true, ..Env::default() };
+        let dir = root.join("Claude");
+        std::fs::create_dir(&dir).unwrap();
+        assert!(claude_configs(&env).is_empty());
+        assert_eq!(claude_configs(&Env { packaged: false, ..env.clone() }).len(), 1);
+        std::fs::write(dir.join("preferences.json"), b"{}").unwrap();
+        assert_eq!(claude_configs(&env), vec![dir.join("claude_desktop_config.json")]);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
