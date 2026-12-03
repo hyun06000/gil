@@ -92,7 +92,16 @@ try {
     $checks.Add('unsupported AppData CODEX_HOME refuses before edits')
 
     node "$PSScriptRoot/test-virtualization.mjs" $Alias $Version $fixture $projectEvidence
-    if ($LASTEXITCODE -ne 0) { throw 'Installed virtualization isolation check failed' }
+    if ($LASTEXITCODE -ne 0) {
+        foreach ($path in @($bindings, $records)) {
+            if (Test-Path -LiteralPath $path) {
+                $acl = Get-Acl -LiteralPath $path
+                Write-Host "Fixture ACL: $path owner=$($acl.Owner) protected=$($acl.AreAccessRulesProtected) sddl=$($acl.Sddl)"
+                Get-ChildItem -LiteralPath $path -Force | Select-Object Name, Attributes | Out-String | Write-Host
+            }
+        }
+        throw 'Installed virtualization isolation check failed'
+    }
     $project = Get-Content -LiteralPath $projectEvidence -Raw | ConvertFrom-Json
     # Distinguish GIL unregister from OS app removal. External configs/records intentionally persist.
     $preserved = @($configs) + @($codexConfig, $project.binding) + @($project.projects.file)

@@ -19,6 +19,7 @@ const call = async (request, name, args) => {
 };
 
 for (const kind of ['shared', 'local-control', 'roaming-control']) {
+  console.log(`Checking virtualization case: ${kind}`);
   const root = join(fixtureRoot, kind);
   await mkdir(root);
   const control = kind === 'shared' ? null : kind === 'local-control'
