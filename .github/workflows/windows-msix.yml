@@ -210,7 +210,7 @@ jobs:
       - name: Core regression checks
         shell: pwsh
         run: |
-          cargo test --locked -p gil
+          cargo test --locked -p gil --no-fail-fast
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo build --locked -p gil --all-targets
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

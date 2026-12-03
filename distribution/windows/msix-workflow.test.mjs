@@ -9,7 +9,7 @@ test('selective verification is opt-in and transfers only x64 test binaries and 
   const job = workflow.slice(workflow.indexOf('  verify-selective-virtualization:'));
   assert.match(job, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.verify_only \}\}/);
   assert.match(job, /test-msix-ci\.ps1[^\n]+-EvidencePath/);
-  assert.match(job, /cargo test --locked -p gil\n/);
+  assert.match(job, /cargo test --locked -p gil --no-fail-fast\n/);
   assert.match(job, /cargo build --locked -p gil --all-targets/);
   assert.match(job, /path: target\/msix-verification\/evidence\.json\n/);
   assert.match(job, /runs-on: windows-11-arm/);
