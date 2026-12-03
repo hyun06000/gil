@@ -238,10 +238,15 @@ const jobsOf = text => text.slice(text.indexOf('\njobs:\n') + '\njobs:\n'.length
   .map(block => ({name: block.match(/^  ([\w-]+):\n/)?.[1], block}));
 const PAUSED = '    if: ${{ false }}';
 
-test('routine Windows CI stays paused; only explicitly requested MSIX verification can run', () => {
+test('routine Windows CI stays paused; only explicitly requested MSIX jobs can run', () => {
   const windowsRunner = /^\s+(?:runs-on|runner): windows-/m;
   for (const file of readdirSync(join(root, '.github/workflows')).filter(f => f.endsWith('.yml') && f !== 'windows-release.yml')) {
     for (const {name, block} of jobsOf(workflowText(file.slice(0, -4)))) {
+      if (file === 'windows-msix.yml' && ['package', 'verify-store-windows11'].includes(name)) {
+        assert.match(block, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.build_store_package && !inputs\.verify_only \}\}/);
+        assert.doesNotMatch(block, /gh release|secrets\.|contents: write/);
+        continue;
+      }
       if (file === 'windows-msix.yml' && ['verify-selective-virtualization', 'verify-windows11-client'].includes(name)) {
         assert.match(block, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.verify_only \}\}/);
         assert.doesNotMatch(block, /gh release|build-msix\.ps1|secrets\.|contents: write/);
@@ -261,8 +266,6 @@ test('paused Windows jobs are disabled unconditionally at job level; their trigg
   for (const [file, job, triggers, steps] of [
     ['windows-spike', 'windows-native', /\non:\n  pull_request:\n[\s\S]*\n  push:\n[\s\S]*\n  workflow_dispatch:\n/,
       ['Build native Core and MCP for the selected profile', 'Native protocol, read-only Monitor and process restart', 'MSIX packaging, installed CLI and MCP (development identity only)']],
-    ['windows-msix', 'package', /\non:\n  workflow_dispatch:\n/,
-      ['Build static x64 product and Start-menu guide', 'Verify installed development MSIX through its execution alias', 'Package unsigned Store submission and provenance']],
   ]) {
     const text = workflowText(file);
     const jobs = jobsOf(text).filter(j => !j.name.startsWith('verify-'));

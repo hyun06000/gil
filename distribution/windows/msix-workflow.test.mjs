@@ -4,6 +4,27 @@ import {readFile} from 'node:fs/promises';
 
 const workflow = await readFile(new URL('../../.github/workflows/windows-msix.yml', import.meta.url), 'utf8');
 
+test('Store packaging requires a separate manual opt-in and verification-only takes precedence', () => {
+  assert.match(workflow, /build_store_package:\n[\s\S]*?default: false\n\s+type: boolean/);
+  for (const name of ['package', 'verify-store-windows11']) {
+    const job = workflow.slice(workflow.indexOf(`  ${name}:`)).split(/\n(?=  [\w-]+:\n)/)[0];
+    assert.match(job, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.build_store_package && !inputs\.verify_only \}\}/);
+  }
+});
+
+test('Windows 11 validates the exact Store candidate binaries with provenance and digest checks', () => {
+  const job = workflow.slice(workflow.indexOf('  verify-store-windows11:')).split(/\n(?=  [\w-]+:\n)/)[0];
+  assert.match(job, /needs: package/);
+  assert.match(job, /runs-on: windows-11-arm/);
+  assert.match(job, /name: gil-msix-store-upload-\$\{\{ inputs.version \}\}/);
+  assert.match(job, /\$receipt.source_commit -ne \$env:GITHUB_SHA/);
+  assert.match(job, /\$receipt.version -ne \$env:VERSION/);
+  for (const hash of ['msix_sha256', 'executable_sha256', 'start_executable_sha256']) assert.ok(job.includes(`$receipt.${hash}`));
+  assert.match(job, /test-msix-ci\.ps1 -Exe \$exe -StartExe \$start -Version \$env:VERSION -EvidencePath/);
+  assert.match(job, /path: target\/msix-verification\/evidence\.json/);
+  assert.doesNotMatch(job, /cargo build|build-msix\.ps1|gh release|secrets\./);
+});
+
 test('selective verification is opt-in and transfers only x64 test binaries and evidence, never a package or signing material', () => {
   assert.match(workflow, /verify_only:\n[\s\S]*?default: false\n\s+type: boolean/);
   const job = workflow.slice(workflow.indexOf('  verify-selective-virtualization:'));

@@ -3,6 +3,11 @@ run-name: ${{ inputs.verify_only && 'MSIX directory verification' || format('Sto
 on:
   workflow_dispatch:
     inputs:
+      build_store_package:
+        description: 'Opt in to an unsigned Store upload artifact and Windows 11 verification (no release or submission)'
+        required: false
+        default: false
+        type: boolean
       verify_only:
         description: 'Opt in to directory-exclusion verification only (no Store artifact or release)'
         required: false
@@ -17,10 +22,8 @@ permissions:
 
 jobs:
   package:
-    # Windows MSIX build, packaging and install smoke are paused: this job never starts a runner,
-    # even when dispatched manually. The no-release definition below is kept verbatim but inactive;
-    # its skipped record is not a packaging result. The release workflow (windows-release.yml) is unchanged.
-    if: ${{ false }}
+    # Explicit manual opt-in only. Verification-only runs never create a Store upload artifact.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_store_package && !inputs.verify_only }}
     name: Build and verify Store MSIX (x64)
     runs-on: windows-2025
     timeout-minutes: 45
@@ -111,7 +114,7 @@ jobs:
             start_executable_sha256 = (Get-FileHash -LiteralPath 'target\x86_64-pc-windows-msvc\release\gil-start.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
             msix_sha256 = $hash
             signing = 'unsigned; Microsoft Store signs after certification'
-            verified = @('static CRT imports', 'dev MSIX installed manifest', 'Start activation and bilingual console input/output', 'alias CLI/MCP/Monitor resource/EOF', 'packaged install and doctor without Hosts')
+            verified = @('static CRT imports', 'dev MSIX installed manifest', 'Start activation and bilingual console input/output', 'alias CLI/MCP/Monitor resource/EOF', 'packaged install and doctor without Hosts', 'synthetic Host config preservation and unregister', 'directory exclusions and virtualized negative controls', 'Monitor binding persistence and package removal')
             not_verified = @('WACK', 'visual desktop appearance', 'actual Host UI', 'minimum OS device', 'Store signature/SAC')
           }
           $receipt | ConvertTo-Json -Depth 4 | Set-Content 'target\msix-submission\build-info.json' -Encoding utf8
@@ -127,8 +130,56 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  verify-store-windows11:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_store_package && !inputs.verify_only }}
+    needs: package
+    name: Verify Store candidate binaries on Windows 11 ARM (emulation)
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          persist-credentials: false
+      - name: Download the unsigned Store candidate
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: gil-msix-store-upload-${{ inputs.version }}
+          path: target/msix-submission
+      - name: Check provenance and test the exact candidate binaries
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          if ($os.Caption -notmatch 'Windows 11' -or [int]$os.BuildNumber -lt 22000) { throw 'Expected a Windows 11 client' }
+          $receipt = Get-Content 'target/msix-submission/build-info.json' -Raw | ConvertFrom-Json
+          $package = 'target/msix-submission/gil-store-upload.msix'
+          if ($receipt.source_commit -ne $env:GITHUB_SHA -or $receipt.version -ne $env:VERSION -or
+              (Get-FileHash $package -Algorithm SHA256).Hash -ne $receipt.msix_sha256) { throw 'Store candidate provenance mismatch' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $package).Path, "$pwd/target/msix-candidate")
+          $exe = 'target/msix-candidate/gil.exe'
+          $start = 'target/msix-candidate/gil-start.exe'
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $receipt.executable_sha256 -or
+              (Get-FileHash $start -Algorithm SHA256).Hash -ne $receipt.start_executable_sha256) { throw 'Candidate binary hash mismatch' }
+          New-Item -ItemType Directory -Path 'target/msix-verification' -Force | Out-Null
+          ./distribution/windows/msix/test-msix-ci.ps1 -Exe $exe -StartExe $start -Version $env:VERSION -EvidencePath "$pwd/target/msix-verification/evidence.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload candidate Windows 11 verification evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: msix-store-candidate-windows11-evidence
+          path: target/msix-verification/evidence.json
+          if-no-files-found: warn
+          retention-days: 30
+
   verify-selective-virtualization:
-    # Explicit one-run verification; the existing Store build and routine Windows CI stay paused.
+    # Explicit one-run verification without a Store artifact; routine Windows CI stays paused.
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
     name: Verify selective MSIX virtualization (x64)
     runs-on: windows-2025
