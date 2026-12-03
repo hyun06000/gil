@@ -4,6 +4,17 @@ import {readFile} from 'node:fs/promises';
 
 const workflow = await readFile(new URL('../../.github/workflows/windows-msix.yml', import.meta.url), 'utf8');
 
+test('selective verification is opt-in and exports evidence, never a package or signing material', () => {
+  assert.match(workflow, /verify_only:\n[\s\S]*?default: false\n\s+type: boolean/);
+  const job = workflow.slice(workflow.indexOf('  verify-selective-virtualization:'));
+  assert.match(job, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.verify_only \}\}/);
+  assert.match(job, /test-msix-ci\.ps1[^\n]+-EvidencePath/);
+  assert.match(job, /cargo test --locked -p gil\n/);
+  assert.match(job, /cargo build --locked -p gil --all-targets/);
+  assert.match(job, /path: target\/msix-verification\/evidence\.json\n/);
+  assert.doesNotMatch(job, /build-msix\.ps1|store-upload|\.pfx|\.cer|gh release|secrets\./);
+});
+
 test('manual MSIX build cannot publish a release or use a development Store identity fallback', () => {
   assert.match(workflow, /on:\n  workflow_dispatch:/);
   assert.doesNotMatch(workflow, /^  (push|pull_request|schedule):/m);

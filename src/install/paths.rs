@@ -137,6 +137,38 @@ pub fn codex_config(env: &Env) -> Option<PathBuf> {
     dir.is_dir().then(|| dir.join("config.toml"))
 }
 
+/// Store installs may only register Hosts in shared (non-virtualized) locations. Discovery
+/// remains dynamic, but an unknown Claude package family or custom CODEX_HOME inside AppData
+/// must fail visibly instead of reporting success for a private copy no Host can read.
+pub(crate) fn require_shared_config(env: &Env, path: &Path) -> Result<(), String> {
+    if !env.packaged { return Ok(()); }
+    let dir = path.parent().ok_or("settings path has no parent")?;
+    let normalized = |p: &Path| -> String {
+        p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
+            .to_string_lossy().replace('\\', "/").to_lowercase()
+    };
+    let dir = normalized(dir);
+    let inside = |root: &Path| {
+        let root = normalized(root);
+        dir == root || dir.starts_with(&(root.trim_end_matches('/').to_owned() + "/"))
+    };
+    let in_appdata = env.local_app_data.iter().chain(env.app_data.iter()).any(|root| inside(root))
+        || env.home.as_ref().is_some_and(|home| inside(&home.join("AppData")));
+    if !in_appdata { return Ok(()); } // e.g. the default %USERPROFILE%\.codex
+    let allowed = env.app_data.as_ref().is_some_and(|root| dir == normalized(&root.join("Claude")))
+        || env.local_app_data.as_ref().is_some_and(|root| dir == normalized(
+            &root.join("Packages").join("Claude_pzs8sxrjxfjjc").join("LocalCache").join("Roaming").join("Claude")));
+    if allowed { return Ok(()); }
+    Err(format!("settings location is outside the MSIX shared-directory exclusions: {}; no registration was changed. Use Codex's default user-profile location or a supported Claude Desktop package", path.display()))
+}
+
+pub(crate) fn require_shared_configs(env: &Env) -> Result<(), String> {
+    for path in claude_configs(env).into_iter().chain(codex_config(env)) {
+        require_shared_config(env, &path)?;
+    }
+    Ok(())
+}
+
 #[allow(dead_code)]
 pub(crate) fn display(path: &Path) -> String {
     path.display().to_string()
@@ -145,6 +177,30 @@ pub(crate) fn display(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packaged_host_settings_require_an_explicit_shared_directory() {
+        let root = super::super::tests::scratch("shared-configs");
+        let local = root.join("AppData").join("Local");
+        let roaming = root.join("AppData").join("Roaming");
+        let env = Env { local_app_data: Some(local.clone()), app_data: Some(roaming.clone()), home: Some(root.clone()), packaged: true, ..Env::default() };
+        let accepted = [roaming.join("Claude"), root.join(".codex"), root.join("custom-codex"),
+            local.join("Packages").join("Claude_pzs8sxrjxfjjc").join("LocalCache").join("Roaming").join("Claude")];
+        let refused = [local.join("custom-codex"), roaming.join("Claude-other"), roaming.join("Claude").join("child"),
+            local.join("Packages").join("Claude_unknown").join("LocalCache").join("Roaming").join("Claude"),
+            root.join("AppData").join("LocalLow").join("codex")];
+        for dir in accepted.iter().chain(&refused) { std::fs::create_dir_all(dir).unwrap(); }
+        for dir in &accepted { assert!(require_shared_config(&env, &dir.join("config.json")).is_ok(), "{}", dir.display()); }
+        for dir in &refused {
+            let path = dir.join("config.json");
+            assert!(require_shared_config(&env, &path).unwrap_err().contains("outside the MSIX"));
+            assert!(require_shared_config(&Env { packaged: false, ..env.clone() }, &path).is_ok());
+            assert!(!path.exists(), "validation must not write");
+        }
+        // Discovery still reports an unknown family, so it is an error rather than NOT_INSTALLED.
+        assert!(require_shared_configs(&env).is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn claude_configs_discovers_package_cache_and_roaming_folders_without_a_hard_coded_id() {

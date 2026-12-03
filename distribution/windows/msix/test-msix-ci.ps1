@@ -7,7 +7,8 @@ param(
     [Parameter(Mandatory)] [string] $StartExe,
     [Parameter(Mandatory)] [string] $Version,
     # PR binaries carry a -dev suffix; MSIX versions must be numeric. Release callers omit this.
-    [string] $ExpectedBinaryVersion = ''
+    [string] $ExpectedBinaryVersion = '',
+    [string] $EvidencePath = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -47,8 +48,14 @@ try {
     $ns.AddNamespace('uap', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')
     $ns.AddNamespace('desktop6', 'http://schemas.microsoft.com/appx/manifest/desktop/windows10/6')
     if ($manifest.SelectSingleNode('//uap:VisualElements', $ns).AppListEntry -ne 'default') { throw 'GIL must be visible in Start' }
-    if ($manifest.SelectSingleNode('//f:TargetDeviceFamily', $ns).MinVersion -ne '10.0.18362.0') { throw 'Unexpected minimum OS' }
+    if ($manifest.SelectSingleNode('//f:TargetDeviceFamily', $ns).MinVersion -ne '10.0.22000.0') { throw 'Unexpected minimum OS' }
     if ($manifest.SelectSingleNode('//desktop6:RegistryWriteVirtualization', $ns)) { throw 'Unexpected registry write exception' }
+    $ns.AddNamespace('virtualization', 'http://schemas.microsoft.com/appx/manifest/virtualization/windows10')
+    if ($manifest.SelectSingleNode('//desktop6:FileSystemWriteVirtualization', $ns)) { throw 'Package-wide virtualization opt-out is forbidden' }
+    $excluded = @($manifest.SelectNodes('//virtualization:ExcludedDirectory', $ns) | ForEach-Object InnerText)
+    [xml] $template = Get-Content -LiteralPath "$Here/AppxManifest.xml" -Raw
+    $expected = @($template.SelectNodes('//virtualization:ExcludedDirectory', $ns) | ForEach-Object InnerText)
+    if ($excluded.Count -ne 5 -or (Compare-Object $expected $excluded)) { throw 'Installed exclusions differ from the five declared directories' }
     $application = $manifest.SelectSingleNode('//f:Application', $ns)
     if ($application.Executable -ne 'gil-start.exe') { throw 'Start must launch the guide' }
     $start = Join-Path $package.InstallLocation 'gil-start.exe'
@@ -97,6 +104,8 @@ try {
     Remove-Item -LiteralPath $helperLog
     $nativeAfter = if (Test-Path -LiteralPath $native) { (Get-FileHash -LiteralPath $native).Hash } else { $null }
     if ($nativeAfter -ne $nativeBefore) { throw 'Packaged install created or replaced a native gil.exe' }
+    if (-not $EvidencePath) { $EvidencePath = Join-Path $work 'virtualization-evidence.json' }
+    & "$Here/test-msix-data.ps1" -Alias $alias -Version $ExpectedBinaryVersion -Package $package -EvidencePath $EvidencePath
     Write-Host 'PASS: installed manifest, Start activation and bilingual console, CLI/MCP alias, install, doctor alias probe/verbose and helper log/error; actual Host UI and WACK not tested'
 } finally {
     # The preflight rejected an existing GIL.Dev. Remove only this check's package/certificates.

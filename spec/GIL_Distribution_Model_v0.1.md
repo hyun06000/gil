@@ -427,6 +427,16 @@ MSIX 패키지 캐시와 `%APPDATA%` 두 곳)과 Codex(`config.toml`, 서식 보
 금지의 본뜻 — 보안 기능 해제, 실행 정책 변경, 관리자 권한, cache 손편집 금지 — 는 그대로다. 서명·Store는
 미서명 exe가 실기기에서 실제로 차단되거나(특히 Smart App Control) 차단·오탐 신고가 들어올 때만 재검토한다.
 
+**Windows MSIX 재검토 후보(2026-12-04 사용자 결정).** Store 후보는 Windows 11(build 22000) 이상으로
+제한하고 패키지 전체 파일 가상화 해제를 제거한다. `unvirtualizedResources`는 폴더별 예외에도 필요하다.
+예외는 RoamingAppData의 `Claude`, LocalAppData의 `Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude`,
+`GIL/logs`, `GIL/project-state-v1`, `GIL/monitor-bindings-v1` 다섯 폴더뿐이다. Claude의 설정과 옆의
+잠금·백업·임시 파일은 원래 위치에 기록하며, 사용자 프로필의 기본 `.codex`는 AppData 예외가 필요 없다.
+패키지 설치본은 그 밖의 AppData Host 설정 경로를 발견하면 편집 전 거절하고 doctor에서도 오류로 표시한다.
+`gil uninstall`은 GIL의 Host 등록만 제거한다. OS에서 MSIX를 제거해도 예외 폴더의 설정·백업·프로젝트
+기록은 남으며 자동 삭제하지 않는다. 일반 Windows CI·Store 제작은 중지 상태를 유지하고 명시적으로
+선택한 수동 검증 job만 실행한다. 이 후보 구현은 릴리스·심사 재제출·실제 Host 화면 인수를 뜻하지 않는다.
+
 ### 6.2d OS마다 하나의 사용자 설치물과 두 종류의 새 시작 (2026-11-24 결정, 후보 구현)
 
 사용자 결정(2026-11-24): macOS Apple Silicon과 Linux x64(GNU) 각각 **하나의 사용자 설치물**을 제공한다.

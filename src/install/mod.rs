@@ -153,6 +153,7 @@ fn refuse(message: &str) -> ExitCode {
 type Outcome = Result<(String, ExitCode), String>;
 
 fn install(env: &Env, options: InstallOptions) -> Outcome {
+    paths::require_shared_configs(env)?;
     let fixed = paths::fixed_exe(env)?;
     if options.after_desktop_exit {
         return wait_then_register_claude(env, &fixed, options);
@@ -202,6 +203,7 @@ fn doctor(env: &Env, verbose: bool) -> Outcome {
 }
 
 fn uninstall(env: &Env, remove_binary: bool) -> Outcome {
+    paths::require_shared_configs(env)?;
     let fixed = paths::fixed_exe(env)?;
     let mut lines = Vec::new();
     lines.push(format!("codex: {}", match paths::codex_config(env) {
@@ -429,6 +431,9 @@ fn wait_then_register_claude(env: &Env, fixed: &Path, options: InstallOptions) -
 }
 
 fn finish_claude_registration(env: &Env, fixed: &Path, options: InstallOptions, running: Option<bool>) -> (String, ExitCode) {
+    if let Err(why) = paths::require_shared_configs(env) {
+        return (format!("claude-desktop: ERROR {why}\n"), ExitCode::FAILURE);
+    }
     let mut lines = Vec::new();
     let mut code = ExitCode::SUCCESS;
     match running {
@@ -582,7 +587,7 @@ mod tests {
         let config = root.join("Roaming/Claude/claude_desktop_config.json");
         std::fs::create_dir_all(config.parent().unwrap()).unwrap();
         std::fs::write(&config, br#"{"theme":"dark"}"#).unwrap();
-        let bad = root.join("Local/Packages/Claude_test/LocalCache/Roaming/Claude/claude_desktop_config.json");
+        let bad = root.join("Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/claude_desktop_config.json");
         std::fs::create_dir_all(bad.parent().unwrap()).unwrap();
         std::fs::write(&bad, b"{ broken").unwrap();
         let (text, code) = finish_claude_registration(&env, &fixed, InstallOptions::default(), Some(false));

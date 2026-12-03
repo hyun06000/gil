@@ -3,6 +3,11 @@ run-name: Store MSIX ${{ inputs.version }} from ${{ github.ref_name }}
 on:
   workflow_dispatch:
     inputs:
+      verify_only:
+        description: 'Opt in to directory-exclusion verification only (no Store artifact or release)'
+        required: false
+        default: false
+        type: boolean
       version:
         description: 'New Store version X.Y.Z (packaged as X.Y.Z.0)'
         required: true
@@ -120,4 +125,78 @@ jobs:
             target/msix-submission/build-info.json
             target/msix-submission/checksums.txt
           if-no-files-found: error
+          retention-days: 30
+
+  verify-selective-virtualization:
+    # Explicit one-run verification; the existing Store build and routine Windows CI stay paused.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
+    name: Verify selective MSIX virtualization (x64)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          persist-credentials: false
+      - name: Restore verification dependencies
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.npm
+            target/debug
+          key: ${{ runner.os }}-msix-selective-rust-1.97.1-${{ hashFiles('Cargo.lock', '**/package-lock.json', '.github/workflows/windows-msix.yml') }}
+      - name: Locked toolchain and embedded UI
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ci --prefix mcp-app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node mcp-app/build.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Packaging and CI contracts
+        shell: pwsh
+        run: |
+          node --test distribution/windows/msix*.test.mjs tools/ci/*.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build verification product and run installer tests
+        shell: pwsh
+        run: |
+          cargo build --locked -p gil --bin gil --bin gil-start --features approved-plan,visual-authoring,product-safety
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p gil --lib install:: --features approved-plan,visual-authoring,product-safety
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p gil --test install --test start_menu --features approved-plan,visual-authoring,product-safety
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Installed MSIX exclusions and data lifecycle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path 'target/msix-verification' -Force | Out-Null
+          $version = (& target/debug/gil.exe --version) -replace '^gil ', ''
+          if ($LASTEXITCODE -ne 0) { throw 'Version query failed' }
+          ./distribution/windows/msix/test-msix-ci.ps1 -Exe 'target/debug/gil.exe' -StartExe 'target/debug/gil-start.exe' -Version ($version.Trim() -replace '-.*$', '') -ExpectedBinaryVersion $version.Trim() -EvidencePath "$pwd/target/msix-verification/evidence.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Core regression checks
+        shell: pwsh
+        run: |
+          cargo test --locked -p gil
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked -p gil --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload verification evidence only
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: msix-selective-verification
+          path: target/msix-verification/evidence.json
+          if-no-files-found: warn
           retention-days: 30
