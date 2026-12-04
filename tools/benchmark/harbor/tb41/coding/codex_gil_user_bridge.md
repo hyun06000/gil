@@ -14,6 +14,6 @@ Never put the message itself inside the quotes of the acpx command: the shell wo
 
 - The command blocks until the coding agent finishes its turn; long waits are normal.
 - Run the two steps again to continue the same session, one message each time.
-- If the agent's turn comes back with nothing but an error of the service (a rate limit, a dropped connection), that is not its answer: wait a minute (sleep 60) and send "Go on from where you stopped."
+- If the agent's turn comes back with nothing but an error of the service (a rate limit, a dropped connection), that is not its answer: wait a minute (sleep 60) and send "Go on from where you stopped." That sentence is for a service error only: never send it as your answer to something the agent said or asked.
 - Do not edit files, run the project's commands or complete the task yourself. You may read the workspace to see what the agent delivered. Keep your own files under /tmp.
 - When there is nothing more to say (see below), stop sending messages and end your session.
