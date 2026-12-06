@@ -86,6 +86,8 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
             // refused, and the refusal shows them.
             let bare = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":{"interpretation":"정리했다","unresolved":"없음"}}})), "an Interpretation without the three answers");
             assert!(everything(&bare).contains("major_problems"), "{bare}");
+            // What cannot be observed here is laid out as what the delivered work does about it.
+            assert!(everything(&bare).contains("실제 입력") || everything(&bare).contains("real input"), "{bare}");
             let unnamed = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":{"interpretation":"정리했다","unresolved":"없음",
                 "major_problems":"구현과 검증","anti_goals":"없음","edge_cases":"없음","hardest":"없음","not_observable_here":"none"}}})), "major problems without names");
             assert!(everything(&unnamed).contains("M1:"), "{unnamed}");
@@ -102,6 +104,8 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
         // The first plan is a tree under the major problems the Interpretation listed: the receipt
         // puts them back, and a leaf that hangs under none of them is refused by name.
         assert!(everything(&opened).contains("M1: the fixture's result"), "{opened}");
+        // An item's observation is one this session can make: "the grader reports it" is not one.
+        assert!(everything(&opened).contains("이 세션에서 할 수 있는 관측") || everything(&opened).contains("can be made in this session"), "{opened}");
         for split in ["관측 하나가 잎 하나를 판정할 때까지", "until ONE observation decides each leaf", "원자 단위", "Atomic check", "as small as they can be made", "가능한 한 작게"] {
             assert!(!everything(&opened).contains(split), "the Synthesis asks to split into atomic leaves ({split}): {opened}");
         }
@@ -897,6 +901,56 @@ fn a_failure_seen_on_an_item_is_answered_by_another_way_not_by_none() {
     assert!(none.contains("R1") && none.contains(&failed), "{none}");
     ok(raw(&mut r, json!({"interpretation":"다른 방법으로 간다","unresolved":"R1","outside_record":"none",
         "untried":"R1: a different way to produce the format"})), "another way to meet R1");
+}
+
+/// Every Experiment is asked where its next question comes from and what it gave up, and a check
+/// that leaves the same thing unshown is asked what it added. A KS trial closed 44 Experiments as
+/// successes on inputs it made just past its own last cutoff (40 → 176) while cutting its time steps
+/// 8192 → 512 to stay under the limit, wrote the same "not the hidden grader" against every one, and
+/// never asked what the solver is handed when the grader runs it; the grader read 0.155 against 1e-7
+/// (2026-12-06). A VF2 trial delivered a build left in a temp directory and ran at 0.9x.
+#[cfg(all(feature = "tracking-policy", unix))]
+#[test]
+fn every_experiment_is_asked_where_its_next_question_comes_from_and_what_it_gave_up() {
+    let mut r = rig("unattended-direction", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
+    ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    interview(&mut r, &["R1"]);
+    let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+    // Twice over: none of this is said once and then dropped.
+    for round in 0..2 {
+        let n = r.open_experiment("R1");
+        let define = everything(&ok(r.model("gil_open", json!({"kind":"define","contract":CONTRACT})), "define"));
+        assert!(define.contains("방법 자신의 꼴") || define.contains("method's own forms"), "round {round}: an input the work makes itself: {define}");
+        ok(r.model("gil_close", json!({"report":{"problem":"입력 파일이 있는가?","success_condition":"data/in.txt 를 읽을 수 있다"}})), "close define");
+        ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "hypothesis");
+        ok(r.model("gil_close", json!({"report":{"hypothesis":"읽으면 된다","change":"none","rationale":"파일이 있다","guardrail":"다른 파일은 두지 않는다"}})), "close hypothesis");
+        ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
+        r.write(&format!("evidence/D{round}.md"), "있다\n");
+        ok(raw(&mut r, json!({"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":format!("evidence/D{round}.md")})), "close verify");
+        let analysis = everything(&ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis"));
+        assert!(analysis.contains("무엇을 더했는지") || analysis.contains("what this check added"), "round {round}: {analysis}");
+        ok(raw(&mut r, json!({"hypothesis_fit":"yes","problem_solved":"true","success_condition_met":"true","unverified":"none",
+            "against_item":"weaker: a stand-in made here, not the request's own input","guardrail_triggered":"no","interpretation":"대체 입력에서는 된다"})), "a weaker success");
+        let opened = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
+        let said = everything(&opened);
+        assert!(said.contains("next_from") && said.contains("gave_up"), "round {round}: {said}");
+        assert!(said.contains("접근 자체") || said.contains("about the approach"), "round {round}: {said}");
+        let outcome = step_ref(&opened, "outcome");
+        ok(raw(&mut r, json!({"verdict":"success","lesson":"대체 입력에서 통과했다","next_from":"the test this Experiment just ran",
+            "gave_up":"none","next_direction.action":"close_cycle","next_direction.reason":"판정을 마쳤다"})), "an Outcome that says where the next question comes from");
+        ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, None)})), "close experiment");
+    }
+    ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview");
+    ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
+    ok(r.model("gil_close", json!({"report":QUESTION})), "close question");
+    let opened = everything(&ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation"));
+    // Before another stand-in: what the delivered work is handed when it really runs.
+    assert!(opened.contains("건네받는지") || opened.contains("handed when it really runs"), "{opened}");
+    // The whole check runs from the delivered folder alone, with room under the request's limits.
+    assert!(opened.contains("전달되는 폴더만으로") || opened.contains("delivered folder alone"), "{opened}");
+    assert!(opened.contains("여유") || opened.contains("room to spare"), "{opened}");
 }
 
 /// A refusal at the wire speaks the project's language: an English session heard the no-image
