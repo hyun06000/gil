@@ -32,7 +32,7 @@ fn run(binary: &Path, args: &[&str], root: &Path) -> Output {
 fn check_doctor(binary: &Path, root: &Path, claude: &str, codex: &str, success: bool) {
     let plain = run(binary, &["doctor"], root);
     let verbose = run(binary, &["doctor", "--verbose"], root);
-    assert_eq!(plain.status.success(), success);
+    assert_eq!(plain.status.success(), success, "expected Claude {claude}, Codex {codex}; stdout: {}; stderr: {}", String::from_utf8_lossy(&plain.stdout), String::from_utf8_lossy(&plain.stderr));
     assert_eq!(plain.status.code(), verbose.status.code());
     assert_eq!(plain.stdout, verbose.stdout);
     assert!(plain.stderr.is_empty());
@@ -65,7 +65,8 @@ fn verbose_doctor_only_guides_absent_hosts_and_preserves_stdout_and_exit_status(
     let installed = run(Path::new(env!("CARGO_BIN_EXE_gil")), &["install", "--no-wait"], &root.0);
     assert!(installed.status.success(), "{}", String::from_utf8_lossy(&installed.stderr));
     assert!(String::from_utf8_lossy(&installed.stdout).contains("PENDING is not completed registration"));
-    let fixed = if cfg!(windows) { root.0.join("Local/Programs/gil/gil.exe") }
+    // Match the installer's native separators when writing synthetic registrations.
+    let fixed = if cfg!(windows) { root.0.join("Local").join("Programs").join("gil").join("gil.exe") }
         else { root.0.join("home/Library/Application Support/GIL/bin/gil") };
     check_doctor(&fixed, &root.0, "NOT_INSTALLED", "NOT_INSTALLED", true);
 
