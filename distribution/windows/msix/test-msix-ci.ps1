@@ -23,6 +23,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'MSIX check requires a numeric
 if (-not $ExpectedBinaryVersion) { $ExpectedBinaryVersion = $Version }
 $hostDirectories = @((Join-Path $env:APPDATA 'Claude'),
     (Join-Path $env:LOCALAPPDATA 'Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude'),
+    (Join-Path $env:LOCALAPPDATA 'Claude-Data\anthropicpbc.claude_fnn82j28hfe8t'),
     (Join-Path $env:USERPROFILE '.codex'))
 foreach ($dir in $hostDirectories) {
     $present = Test-Path -LiteralPath $dir
@@ -69,7 +70,7 @@ try {
     $excluded = @($manifest.SelectNodes('//virtualization:ExcludedDirectory', $ns) | ForEach-Object InnerText)
     [xml] $template = Get-Content -LiteralPath "$Here/AppxManifest.xml" -Raw
     $expected = @($template.SelectNodes('//virtualization:ExcludedDirectory', $ns) | ForEach-Object InnerText)
-    if ($excluded.Count -ne 3 -or (Compare-Object $expected $excluded)) { throw 'Installed exclusions differ from the three declared directories' }
+    if ($excluded.Count -ne 4 -or (Compare-Object $expected $excluded)) { throw 'Installed exclusions differ from the four declared directories' }
     $application = $manifest.SelectSingleNode('//f:Application', $ns)
     if ($application.Executable -ne 'gil-start.exe') { throw 'Start must launch the guide' }
     $start = Join-Path $package.InstallLocation 'gil-start.exe'

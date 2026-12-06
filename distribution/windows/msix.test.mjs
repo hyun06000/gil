@@ -19,6 +19,7 @@ test('the manifest template declares exactly the capabilities the CLI and Start 
   assert.deepEqual([...xml.matchAll(/<virtualization:ExcludedDirectory>([^<]+)<\/virtualization:ExcludedDirectory>/g)].map(m => m[1]), [
     String.raw`$(KnownFolder:RoamingAppData)\Claude`,
     String.raw`$(KnownFolder:LocalAppData)\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude`,
+    String.raw`$(KnownFolder:LocalAppData)\Claude-Data\anthropicpbc.claude_fnn82j28hfe8t`,
     String.raw`$(KnownFolder:LocalAppData)\GIL`,
   ], 'only Host config folders and GIL-owned data; no AppData/Packages-wide exception or wildcard');
   assert.match(xml, /<uap5:ExecutionAlias Alias="gil\.exe" \/>/);

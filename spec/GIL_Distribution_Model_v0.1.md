@@ -430,7 +430,9 @@ MSIX 패키지 캐시와 `%APPDATA%` 두 곳)과 Codex(`config.toml`, 서식 보
 **Windows MSIX 재검토 후보(2026-12-04 사용자 결정).** Store 후보는 Windows 11(build 22000) 이상으로
 제한하고 패키지 전체 파일 가상화 해제를 제거한다. `unvirtualizedResources`는 폴더별 예외에도 필요하다.
 예외는 RoamingAppData의 `Claude`, LocalAppData의 `Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude`,
-`GIL` 세 폴더뿐이다. GIL 폴더에는 로그·프로젝트 기록·Monitor 연결 정보가 있다. 연결 정보 폴더 자체를
+`Claude-Data/anthropicpbc.claude_fnn82j28hfe8t`, `GIL` 네 폴더뿐이다. Claude-Data 경로는 2026-12-07 실기기의
+Claude Edit Config에서 확인했고, 0.3.5의 검색·예외 누락을 수정한다. 상위 Claude-Data 전체나 다른 family는 허용하지 않는다.
+GIL 폴더에는 로그·프로젝트 기록·Monitor 연결 정보가 있다. 연결 정보 폴더 자체를
 예외로 지정하면 Windows가 상속 ACL로 먼저 만들므로, GIL 전용 상위 폴더를 예외로 두고 연결 정보
 하위 폴더는 기존의 보호된 사용자 전용 DACL로 생성한다. 기존 ACL을 완화하거나 자동 수리하지 않는다. Claude의 설정과 옆의
 잠금·백업·임시 파일은 원래 위치에 기록하며, 사용자 프로필의 기본 `.codex`는 AppData 예외가 필요 없다.

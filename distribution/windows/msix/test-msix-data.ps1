@@ -9,11 +9,12 @@ Set-StrictMode -Version Latest
 $roaming = Join-Path $env:APPDATA 'Claude'
 $claudePackage = Join-Path $env:LOCALAPPDATA 'Packages\Claude_pzs8sxrjxfjjc'
 $cached = Join-Path $claudePackage 'LocalCache\Roaming\Claude'
+$claudeData = Join-Path $env:LOCALAPPDATA 'Claude-Data\anthropicpbc.claude_fnn82j28hfe8t'
 $codex = Join-Path $env:USERPROFILE '.codex'
 $records = Join-Path $env:LOCALAPPDATA 'GIL\project-state-v1'
 $bindings = Join-Path $env:LOCALAPPDATA 'GIL\monitor-bindings-v1'
 $fixture = Join-Path $env:USERPROFILE ('gil-msix-fixture-' + [guid]::NewGuid().ToString('N'))
-$owned = @($roaming, $claudePackage, $codex, $records, $bindings, $fixture)
+$owned = @($roaming, $claudePackage, $claudeData, $codex, $records, $bindings, $fixture)
 foreach ($path in $owned) {
     if (Test-Path -LiteralPath $path) {
         $entries = @(Get-Item -LiteralPath $path) + @(Get-ChildItem -LiteralPath $path -Recurse -Force)
@@ -23,7 +24,8 @@ foreach ($path in $owned) {
     }
 }
 if ($env:CODEX_HOME) { throw 'CODEX_HOME must be unset for the disposable account check' }
-$configs = @((Join-Path $roaming 'claude_desktop_config.json'), (Join-Path $cached 'claude_desktop_config.json'))
+$configs = @((Join-Path $roaming 'claude_desktop_config.json'), (Join-Path $cached 'claude_desktop_config.json'),
+    (Join-Path $claudeData 'claude_desktop_config.json'))
 $codexConfig = Join-Path $codex 'config.toml'
 $original = '{"theme":"dark","mcpServers":{"keep":{"command":"fixture-only","args":["keep-me"]}}}'
 $toml = "# preserve this comment`nmodel = 'fixture-model'`n`n[mcp_servers.keep]`ncommand = 'fixture-only'`nargs = ['keep-me']`n"
@@ -46,9 +48,9 @@ function Assert-Claude([bool] $Registered, [bool] $Preserved) {
     }
 }
 try {
-    foreach ($dir in @($roaming, $cached, $codex, $fixture)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    foreach ($dir in @($roaming, $cached, $claudeData, $codex, $fixture)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     # An initialized Host has preferences even when its MCP config has never been created.
-    foreach ($dir in @($roaming, $cached)) { [IO.File]::WriteAllText((Join-Path $dir 'preferences.json'), '{}') }
+    foreach ($dir in @($roaming, $cached, $claudeData)) { [IO.File]::WriteAllText((Join-Path $dir 'preferences.json'), '{}') }
     # Missing files must be newly created in the real Host directories, not only updated in place.
     Invoke-Gil -Arguments @('install', '--no-wait') | Write-Host
     Assert-Claude $true $false
@@ -128,6 +130,7 @@ try {
         runner_architecture = $env:RUNNER_ARCH
         package_architecture = 'x64'
         package_version = $Package.Version.ToString()
+        claude_configuration_files = @($configs)
         checks = @($checks)
         virtualization = $project
         not_verified = $notVerified
