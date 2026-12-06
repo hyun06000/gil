@@ -2,12 +2,16 @@
 # The private key is non-exportable and deleted even if signing or installation checks fail.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if (-not $IsWindows -or $env:VERSION -ne '0.3.5') { throw 'This one-candidate device test requires Windows and version 0.3.5' }
-$sourceCommit = 'dbc550984e3d0c60ec2d2fcfc36ebbc461161474'
-$sourceHash = '14fd61f8f2a498a464cc402776b873a550ae110cc19576c6ebb20e3d6e8739a6'
+if (-not $IsWindows -or $env:VERSION -notmatch '^\d+\.\d+\.\d+$' -or
+    $env:SOURCE_COMMIT -notmatch '^[a-f0-9]{40}$' -or $env:SOURCE_SHA256 -notmatch '^[a-f0-9]{64}$' -or
+    $env:SOURCE_RUN_ID -notmatch '^\d+$') { throw 'Device testing requires Windows and pinned candidate inputs' }
+$sourceCommit = $env:SOURCE_COMMIT
+$sourceHash = $env:SOURCE_SHA256
+$version = $env:VERSION
 $inputPackage = 'target/original-candidate/gil-store-upload.msix'
 $receipt = Get-Content 'target/original-candidate/build-info.json' -Raw | ConvertFrom-Json
-if ($receipt.source_commit -ne $sourceCommit -or $receipt.package_version -ne '0.3.5.0' -or
+if ($receipt.source_commit -ne $sourceCommit -or $receipt.package_version -ne "$version.0" -or
+    $receipt.workflow_run -ne "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:SOURCE_RUN_ID" -or
     $receipt.msix_sha256 -ne $sourceHash -or (Get-FileHash $inputPackage -Algorithm SHA256).Hash -ne $sourceHash) {
     throw 'Original candidate provenance mismatch'
 }
@@ -31,7 +35,7 @@ $package = "$out/gil-device-test.msix"
 $publicCert = "$out/gil-device-test.cer"
 $cert = $null
 try {
-    & './candidate-source/distribution/windows/msix/build-msix.ps1' -Exe $exe -StartExe $start -Version '0.3.5' `
+    & './candidate-source/distribution/windows/msix/build-msix.ps1' -Exe $exe -StartExe $start -Version $version `
         -IdentityName 'GIL.Dev' -Publisher 'CN=GIL Dev' -PublisherDisplayName 'GIL Dev' -Out $package
     if ($LASTEXITCODE -ne 0) { throw 'Development packaging failed' }
     [System.IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $package).Path, "$pwd/target/device-manifest-check")
@@ -41,7 +45,7 @@ try {
         if ((Get-FileHash "target/device-manifest-check/$($pair[0])" -Algorithm SHA256).Hash -ne $pair[1]) { throw 'Packaged executable hash mismatch' }
     }
     $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=GIL Dev' -KeyUsage DigitalSignature `
-        -FriendlyName 'GIL 0.3.5 temporary device test' -CertStoreLocation Cert:\CurrentUser\My `
+        -FriendlyName "GIL $version temporary device test" -CertStoreLocation Cert:\CurrentUser\My `
         -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddDays(14) `
         -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
     Export-Certificate -Cert $cert -FilePath $publicCert | Out-Null
@@ -55,12 +59,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Package signature verification failed' }
     Add-AppxPackage -Path $package
     $installed = Get-AppxPackage -Name 'GIL.Dev'
-    if (-not $installed -or $installed.Version.ToString() -ne '0.3.5.0') { throw 'Device package install verification failed' }
-    node ./candidate-source/distribution/windows/msix/smoke.mjs $alias '0.3.5'
+    if (-not $installed -or $installed.Version.ToString() -ne "$version.0") { throw 'Device package install verification failed' }
+    node ./candidate-source/distribution/windows/msix/smoke.mjs $alias $version
     if ($LASTEXITCODE -ne 0) { throw 'Installed device package CLI/MCP smoke failed' }
     $info = [ordered]@{
         purpose = 'Temporary device test only; not Microsoft Store approved or signed'
-        version = '0.3.5.0'
+        version = "$version.0"
         identity_name = 'GIL.Dev'
         publisher = 'CN=GIL Dev'
         source_commit = $sourceCommit
@@ -74,7 +78,7 @@ try {
         workflow_commit = $env:GITHUB_SHA
         workflow_run = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
         verified = @('source artifact and executable hashes', 'manifest unchanged except development identity', 'package signature', 'installed CLI and MCP protocol/Monitor resource')
-        not_verified = @('real Claude/Codex integration and Monitor UI', 'WACK', 'Store certification')
+        not_verified = @('real Claude/Codex integration and Monitor UI', 'WACK', 'Store certification', 'Smart App Control enforcement; development-signed package may be blocked')
     }
     $info | ConvertTo-Json -Depth 4 | Set-Content "$out/test-package-info.json" -Encoding utf8
     @("$($info.device_msix_sha256)  gil-device-test.msix", "$($info.public_certificate_sha256)  gil-device-test.cer") |

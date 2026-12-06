@@ -92,7 +92,7 @@ pub fn install_log(env: &Env) -> Result<PathBuf, String> {
 }
 
 /// Every `claude_desktop_config.json` the Claude Desktop on this PC may read, as existing
-/// folders. On Windows the MSIX build reads its package cache
+/// folders. Current Windows builds may use `Claude-Data/<package family>`. Older builds read
 /// (`%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`) while its *Edit Config*
 /// button opens `%APPDATA%\Claude`; both are returned so the entry lands wherever the app looks.
 /// The package id is discovered, never hard-coded. Empty means Claude Desktop is not installed.
@@ -108,6 +108,14 @@ fn claude_config_dirs(env: &Env) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if cfg!(windows) || cfg!(test) {
         if let Some(local) = &env.local_app_data {
+            let mut data: Vec<PathBuf> = std::fs::read_dir(local.join("Claude-Data")).into_iter().flatten().filter_map(Result::ok)
+                .filter(|entry| {
+                    let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                    name.starts_with("anthropicpbc.claude_") || name.starts_with("claude_")
+                })
+                .map(|entry| entry.path()).filter(|dir| dir.is_dir()).collect();
+            data.sort();
+            dirs.extend(data);
             let packages = local.join("Packages");
             let mut found: Vec<PathBuf> = std::fs::read_dir(&packages).into_iter().flatten().filter_map(Result::ok)
                 .filter(|entry| entry.file_name().to_string_lossy().starts_with("Claude_"))
@@ -161,7 +169,9 @@ pub(crate) fn require_shared_config(env: &Env, path: &Path) -> Result<(), String
     if !in_appdata { return Ok(()); } // e.g. the default %USERPROFILE%\.codex
     let allowed = env.app_data.as_ref().is_some_and(|root| dir == normalized(&root.join("Claude")))
         || env.local_app_data.as_ref().is_some_and(|root| dir == normalized(
-            &root.join("Packages").join("Claude_pzs8sxrjxfjjc").join("LocalCache").join("Roaming").join("Claude")));
+            &root.join("Packages").join("Claude_pzs8sxrjxfjjc").join("LocalCache").join("Roaming").join("Claude")))
+        || env.local_app_data.as_ref().is_some_and(|root| dir == normalized(
+            &root.join("Claude-Data").join("anthropicpbc.claude_fnn82j28hfe8t")));
     if allowed { return Ok(()); }
     Err(format!("settings location is outside the MSIX shared-directory exclusions: {}; no registration was changed. Use Codex's default user-profile location or a supported Claude Desktop package", path.display()))
 }
@@ -189,10 +199,13 @@ mod tests {
         let roaming = root.join("AppData").join("Roaming");
         let env = Env { local_app_data: Some(local.clone()), app_data: Some(roaming.clone()), home: Some(root.clone()), packaged: true, ..Env::default() };
         let accepted = [roaming.join("Claude"), root.join(".codex"), root.join("custom-codex"),
-            local.join("Packages").join("Claude_pzs8sxrjxfjjc").join("LocalCache").join("Roaming").join("Claude")];
+            local.join("Packages").join("Claude_pzs8sxrjxfjjc").join("LocalCache").join("Roaming").join("Claude"),
+            local.join("Claude-Data/anthropicpbc.claude_fnn82j28hfe8t")];
         let refused = [local.join("custom-codex"), roaming.join("Claude-other"), roaming.join("Claude").join("child"),
             local.join("Packages").join("Claude_unknown").join("LocalCache").join("Roaming").join("Claude"),
-            root.join("AppData").join("LocalLow").join("codex")];
+            root.join("AppData").join("LocalLow").join("codex"),
+            local.join("Claude-Data"), local.join("Claude-Data/anthropicpbc.claude_unknown"),
+            local.join("Claude-Data/anthropicpbc.claude_fnn82j28hfe8t/child")];
         for dir in accepted.iter().chain(&refused) { std::fs::create_dir_all(dir).unwrap(); }
         for dir in &accepted { assert!(require_shared_config(&env, &dir.join("config.json")).is_ok(), "{}", dir.display()); }
         for dir in &refused {
@@ -217,6 +230,26 @@ mod tests {
         assert_eq!(claude_configs(&Env { packaged: false, ..env.clone() }).len(), 1);
         std::fs::write(dir.join("preferences.json"), b"{}").unwrap();
         assert_eq!(claude_configs(&env), vec![dir.join("claude_desktop_config.json")]);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn packaged_discovery_finds_claude_data_and_refuses_unknown_families() {
+        let root = super::super::tests::scratch("claude-data");
+        let env = Env { local_app_data: Some(root.clone()), packaged: true, ..Env::default() };
+        let dir = root.join("Claude-Data/AnthropicPBC.Claude_fnn82j28hfe8t");
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(claude_configs(&env).is_empty(), "empty exclusions do not prove a Host exists");
+        let config = dir.join("claude_desktop_config.json");
+        std::fs::write(&config, br#"{"theme":"dark"}"#).unwrap();
+        assert_eq!(claude_configs(&env), vec![config.clone()]);
+        assert!(require_shared_configs(&env).is_ok());
+        let unknown = root.join("Claude-Data/anthropicpbc.claude_unknown");
+        std::fs::create_dir_all(&unknown).unwrap();
+        std::fs::write(unknown.join("preferences.json"), b"{}").unwrap();
+        assert_eq!(claude_configs(&env).len(), 2);
+        assert!(require_shared_configs(&env).unwrap_err().contains("outside the MSIX"));
+        assert_eq!(std::fs::read(config).unwrap(), br#"{"theme":"dark"}"#);
         std::fs::remove_dir_all(root).unwrap();
     }
 

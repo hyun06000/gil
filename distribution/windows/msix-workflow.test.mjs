@@ -8,8 +8,9 @@ const device = workflow.slice(workflow.indexOf('  prepare-device-test:')).split(
 test('device test export is opt-in, isolated from other modes and exports no private signing material', async () => {
   assert.match(workflow, /prepare_device_test:\n[\s\S]*?default: false\n\s+type: boolean/);
   assert.match(device, /inputs\.prepare_device_test && !inputs\.verify_only && !inputs\.build_store_package/);
-  assert.match(device, /run-id: 47193359351/);
-  assert.match(device, /ref: dbc550984e3d0c60ec2d2fcfc36ebbc461161474/);
+  assert.match(device, /run-id: \$\{\{ inputs.device_run_id \}\}/);
+  assert.match(device, /ref: \$\{\{ inputs.device_source_commit \}\}/);
+  assert.ok(device.indexOf('Validate pinned candidate inputs') < device.indexOf('uses: actions/checkout'));
   const artifacts = device.slice(device.indexOf('          path: |')).split('          if-no-files-found:')[0];
   assert.deepEqual(artifacts.trim().split('\n').slice(1).map(s => s.trim()), [
     'target/msix-device-test/gil-device-test.msix',
@@ -22,7 +23,9 @@ test('device test export is opt-in, isolated from other modes and exports no pri
   assert.match(script, /finally \{[\s\S]*-DeleteKey -ErrorAction Stop/);
   assert.doesNotMatch(script, /Export-PfxCertificate|\.pfx|cargo build|Invoke-WebRequest/);
   assert.match(script, /\$actual.OuterXml -cne \$expected.OuterXml/);
-  assert.match(script, /14fd61f8f2a498a464cc402776b873a550ae110cc19576c6ebb20e3d6e8739a6/);
+  assert.match(script, /\$sourceHash = \$env:SOURCE_SHA256/);
+  assert.match(script, /\$receipt.workflow_run -ne/);
+  assert.match(script, /Smart App Control enforcement/);
 });
 
 test('Store packaging requires a separate manual opt-in and verification-only takes precedence', () => {

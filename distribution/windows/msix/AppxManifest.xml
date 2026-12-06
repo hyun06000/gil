@@ -16,7 +16,7 @@
     (%APPDATA%\Claude\claude_desktop_config.json, %USERPROFILE%\.codex\config.toml) so those
     separate apps can read the entry (including Claude MSIX LocalCache settings). GIL also stores
     project records and Monitor consent must remain visible and survive package removal.
-    Only the three directories below are excluded, including atomic-write backups/lock files.
+    Only the four directories below are excluded, including atomic-write backups/lock files.
     Claude's package family is recorded in microsoft/winget-pkgs (Anthropic.Claude).
     Codex settings outside AppData do not require this exception. Registry writes are not needed;
     registry virtualization remains at its default. Writes stay in the user's own profile.
@@ -49,6 +49,8 @@
       <virtualization:ExcludedDirectories>
         <virtualization:ExcludedDirectory>$(KnownFolder:RoamingAppData)\Claude</virtualization:ExcludedDirectory>
         <virtualization:ExcludedDirectory>$(KnownFolder:LocalAppData)\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude</virtualization:ExcludedDirectory>
+        <!-- Confirmed through Claude Desktop's Edit Config on the Windows test device. -->
+        <virtualization:ExcludedDirectory>$(KnownFolder:LocalAppData)\Claude-Data\anthropicpbc.claude_fnn82j28hfe8t</virtualization:ExcludedDirectory>
         <!-- Exclude the GIL parent, not the private consent leaf: Windows materializes exact
              exclusions with inherited ACLs; GIL must create its consent directory with its
              protected current-user DACL. Existing unsafe ACLs are never silently repaired. -->

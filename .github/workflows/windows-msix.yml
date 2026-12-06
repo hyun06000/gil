@@ -1,13 +1,25 @@
 name: Windows MSIX (manual, no release)
-run-name: ${{ inputs.verify_only && 'MSIX directory verification' || inputs.prepare_device_test && 'MSIX 0.3.5 device test' || format('Store MSIX {0}', inputs.version) }} from ${{ github.ref_name }}
+run-name: ${{ inputs.verify_only && 'MSIX directory verification' || inputs.prepare_device_test && format('MSIX {0} device test', inputs.version) || format('Store MSIX {0}', inputs.version) }} from ${{ github.ref_name }}
 on:
   workflow_dispatch:
     inputs:
       prepare_device_test:
-        description: 'Export a development-signed 0.3.5 candidate for a tester (public certificate only; no release)'
+        description: 'Export the specified candidate for a tester (public certificate only; no release)'
         required: false
         default: false
         type: boolean
+      device_run_id:
+        description: 'Device test only: successful Store candidate workflow run ID'
+        type: string
+        default: '47193359351'
+      device_source_commit:
+        description: 'Device test only: exact candidate source commit (40 hex characters)'
+        type: string
+        default: 'dbc550984e3d0c60ec2d2fcfc36ebbc461161474'
+      device_msix_sha256:
+        description: 'Device test only: independently verified unsigned Store MSIX SHA256'
+        type: string
+        default: '14fd61f8f2a498a464cc402776b873a550ae110cc19576c6ebb20e3d6e8739a6'
       build_store_package:
         description: 'Opt in to an unsigned Store upload artifact and Windows 11 verification (no release or submission)'
         required: false
@@ -28,13 +40,23 @@ permissions:
 jobs:
   prepare-device-test:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.prepare_device_test && !inputs.verify_only && !inputs.build_store_package }}
-    name: Prepare exact 0.3.5 candidate for device testing
+    name: Prepare exact candidate for device testing
     runs-on: windows-2025
     timeout-minutes: 15
     permissions:
       contents: read
       actions: read
+    env:
+      VERSION: ${{ inputs.version }}
+      SOURCE_COMMIT: ${{ inputs.device_source_commit }}
+      SOURCE_SHA256: ${{ inputs.device_msix_sha256 }}
+      SOURCE_RUN_ID: ${{ inputs.device_run_id }}
     steps:
+      - name: Validate pinned candidate inputs
+        shell: pwsh
+        run: |
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$' -or $env:SOURCE_COMMIT -notmatch '^[a-f0-9]{40}$' -or
+              $env:SOURCE_SHA256 -notmatch '^[a-f0-9]{64}$' -or $env:SOURCE_RUN_ID -notmatch '^\d+$') { throw 'Invalid pinned candidate inputs' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -45,25 +67,23 @@ jobs:
           GIT_CONFIG_KEY_0: core.autocrlf
           GIT_CONFIG_VALUE_0: 'false'
         with:
-          ref: dbc550984e3d0c60ec2d2fcfc36ebbc461161474
+          ref: ${{ inputs.device_source_commit }}
           path: candidate-source
           persist-credentials: false
       - name: Download the verified unsigned Store candidate
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
         with:
-          name: gil-msix-store-upload-0.3.5
-          run-id: 47193359351
+          name: gil-msix-store-upload-${{ inputs.version }}
+          run-id: ${{ inputs.device_run_id }}
           github-token: ${{ github.token }}
           path: target/original-candidate
       - name: Package, sign and verify without exporting a private key
         shell: pwsh
-        env:
-          VERSION: ${{ inputs.version }}
         run: ./distribution/windows/msix/prepare-device-test.ps1
       - name: Upload device test package and public certificate only
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: gil-msix-device-test-0.3.5
+          name: gil-msix-device-test-${{ inputs.version }}
           path: |
             target/msix-device-test/gil-device-test.msix
             target/msix-device-test/gil-device-test.cer
