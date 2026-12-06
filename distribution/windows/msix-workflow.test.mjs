@@ -3,6 +3,27 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const workflow = await readFile(new URL('../../.github/workflows/windows-msix.yml', import.meta.url), 'utf8');
+const device = workflow.slice(workflow.indexOf('  prepare-device-test:')).split(/\n(?=  [\w-]+:\n)/)[0];
+
+test('device test export is opt-in, isolated from other modes and exports no private signing material', async () => {
+  assert.match(workflow, /prepare_device_test:\n[\s\S]*?default: false\n\s+type: boolean/);
+  assert.match(device, /inputs\.prepare_device_test && !inputs\.verify_only && !inputs\.build_store_package/);
+  assert.match(device, /run-id: 47193359351/);
+  assert.match(device, /ref: dbc550984e3d0c60ec2d2fcfc36ebbc461161474/);
+  const artifacts = device.slice(device.indexOf('          path: |')).split('          if-no-files-found:')[0];
+  assert.deepEqual(artifacts.trim().split('\n').slice(1).map(s => s.trim()), [
+    'target/msix-device-test/gil-device-test.msix',
+    'target/msix-device-test/gil-device-test.cer',
+    'target/msix-device-test/test-package-info.json',
+    'target/msix-device-test/checksums.txt',
+  ]);
+  const script = await readFile(new URL('./msix/prepare-device-test.ps1', import.meta.url), 'utf8');
+  assert.match(script, /-KeyExportPolicy NonExportable/);
+  assert.match(script, /finally \{[\s\S]*-DeleteKey -ErrorAction Stop/);
+  assert.doesNotMatch(script, /Export-PfxCertificate|\.pfx|cargo build|Invoke-WebRequest/);
+  assert.match(script, /\$actual.OuterXml -cne \$expected.OuterXml/);
+  assert.match(script, /14fd61f8f2a498a464cc402776b873a550ae110cc19576c6ebb20e3d6e8739a6/);
+});
 
 test('Store packaging requires a separate manual opt-in and verification-only takes precedence', () => {
   assert.match(workflow, /build_store_package:\n[\s\S]*?default: false\n\s+type: boolean/);
@@ -59,7 +80,8 @@ test('tested product build precedes unsigned packaging, and artifact allowlist e
   const pack = workflow.indexOf('./distribution/windows/msix/build-msix.ps1');
   assert.ok(check >= 0 && check < pack);
   assert.doesNotMatch(workflow.slice(pack), /-SignWithPfx|\.pfx|\.cer/);
-  const artifacts = workflow.slice(workflow.indexOf('          path: |')).split('          if-no-files-found:')[0];
+  const storeJob = workflow.slice(workflow.indexOf('  package:')).split(/\n(?=  [\w-]+:\n)/)[0];
+  const artifacts = storeJob.slice(storeJob.indexOf('          path: |')).split('          if-no-files-found:')[0];
   assert.deepEqual(artifacts.trim().split('\n').slice(1).map(s => s.trim()), [
     'target/msix-submission/gil-store-upload.msix',
     'target/msix-submission/build-info.json',

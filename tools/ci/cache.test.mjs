@@ -242,6 +242,11 @@ test('routine Windows CI stays paused; only explicitly requested MSIX jobs can r
   const windowsRunner = /^\s+(?:runs-on|runner): windows-/m;
   for (const file of readdirSync(join(root, '.github/workflows')).filter(f => f.endsWith('.yml') && f !== 'windows-release.yml')) {
     for (const {name, block} of jobsOf(workflowText(file.slice(0, -4)))) {
+      if (file === 'windows-msix.yml' && name === 'prepare-device-test') {
+        assert.match(block, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.prepare_device_test && !inputs\.verify_only && !inputs\.build_store_package \}\}/);
+        assert.doesNotMatch(block, /gh release|secrets\.|contents: write/);
+        continue;
+      }
       if (file === 'windows-msix.yml' && ['package', 'verify-store-windows11'].includes(name)) {
         assert.match(block, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.build_store_package && !inputs\.verify_only \}\}/);
         assert.doesNotMatch(block, /gh release|secrets\.|contents: write/);

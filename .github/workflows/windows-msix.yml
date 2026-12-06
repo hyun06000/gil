@@ -1,8 +1,13 @@
 name: Windows MSIX (manual, no release)
-run-name: ${{ inputs.verify_only && 'MSIX directory verification' || format('Store MSIX {0}', inputs.version) }} from ${{ github.ref_name }}
+run-name: ${{ inputs.verify_only && 'MSIX directory verification' || inputs.prepare_device_test && 'MSIX 0.3.5 device test' || format('Store MSIX {0}', inputs.version) }} from ${{ github.ref_name }}
 on:
   workflow_dispatch:
     inputs:
+      prepare_device_test:
+        description: 'Export a development-signed 0.3.5 candidate for a tester (public certificate only; no release)'
+        required: false
+        default: false
+        type: boolean
       build_store_package:
         description: 'Opt in to an unsigned Store upload artifact and Windows 11 verification (no release or submission)'
         required: false
@@ -21,6 +26,52 @@ permissions:
   contents: read
 
 jobs:
+  prepare-device-test:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.prepare_device_test && !inputs.verify_only && !inputs.build_store_package }}
+    name: Prepare exact 0.3.5 candidate for device testing
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check out the candidate's original packaging source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        env:
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          ref: dbc550984e3d0c60ec2d2fcfc36ebbc461161474
+          path: candidate-source
+          persist-credentials: false
+      - name: Download the verified unsigned Store candidate
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: gil-msix-store-upload-0.3.5
+          run-id: 47193359351
+          github-token: ${{ github.token }}
+          path: target/original-candidate
+      - name: Package, sign and verify without exporting a private key
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: ./distribution/windows/msix/prepare-device-test.ps1
+      - name: Upload device test package and public certificate only
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: gil-msix-device-test-0.3.5
+          path: |
+            target/msix-device-test/gil-device-test.msix
+            target/msix-device-test/gil-device-test.cer
+            target/msix-device-test/test-package-info.json
+            target/msix-device-test/checksums.txt
+          if-no-files-found: error
+          retention-days: 14
+
   package:
     # Explicit manual opt-in only. Verification-only runs never create a Store upload artifact.
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_store_package && !inputs.verify_only }}
