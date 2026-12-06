@@ -1567,7 +1567,14 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     if session.project().exploration_contract() {
         match opened.kind {
             crate::NodeKind::Verify => out.push_str(text("guide.verify_change")),
-            crate::NodeKind::Outcome if cycle.kind() == CycleKind::Experiment => out.push_str(text("guide.outcome_changed")),
+            crate::NodeKind::Outcome if cycle.kind() == CycleKind::Experiment => {
+                out.push_str(text("guide.outcome_changed"));
+                // Asked at every Outcome, not once: where the next question comes from and what
+                // this Experiment traded away. A KS trial closed 44 Experiments as successes while
+                // raising one cutoff 40 → 176 against inputs it made just past the last cutoff, and
+                // cut its time steps 8192 → 512 to stay under the limit (2026-12-06).
+                out.push_str(text("guide.outcome_direction"));
+            }
             _ => {}
         }
         if opened.kind == crate::NodeKind::Hypothesis { out.push_str(text("guide.hypothesis_change")); }
@@ -1884,13 +1891,15 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             fields.insert("anti_goals".into(), "what would make this a failure even though it runs".into());
             fields.insert("edge_cases".into(), "inputs and conditions the request implies but does not spell out, one per line".into());
             fields.insert("hardest".into(), "the part most likely to fail, and why".into());
-            fields.insert("not_observable_here".into(), "none | what cannot be observed here yet, and the means you will build to observe it".into());
+            fields.insert("not_observable_here".into(), "none | what cannot be observed here, what that leaves unknown about the real input, and what the delivered work does about it when it runs (what it measures then, how it adjusts, what margin it keeps)".into());
         }
         if subject.contains("hypothesis") {
             fields.insert("change".into(), "what you will change, in which files".into());
         }
         if subject.contains("outcome") && project.current_cycle().kind() == CycleKind::Experiment {
             fields.insert("changed".into(), "on failure: what this Experiment changed in the files".into());
+            fields.insert("next_from".into(), "where the next question comes from: the request | the test this Experiment just ran".into());
+            fields.insert("gave_up".into(), "none | what this Experiment gave up for what it gained, and whether the request makes that trade".into());
             // An Outcome hands on to the Cycle Report, or goes back inside this Cycle to its Define to
             // try another Hypothesis; the skeleton offers both, as the grammar does.
             fields.insert("next_direction.action".into(), "close_cycle | revisit".into());
