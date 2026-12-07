@@ -123,7 +123,9 @@ impl ProjectSession {
             // KS trials closed so over their own failing stand-ins with four hours left (2026-12-01, B5).
             if crate::approved_plan::said_none(untried).is_some() {
                 let seen: Vec<String> = self.project.unsolved_items().iter().filter_map(|(item, _)| {
-                    let failed = self.project.failures_seen(&item.id);
+                    // Only a failure on the item's own observation: one seen on an input the work
+                    // made is the model's to judge (does the request ask for that input?).
+                    let failed = self.project.failures_on_item(&item.id);
                     (!failed.is_empty()).then(|| format!("{} ({})", item.id, failed.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")))
                 }).collect();
                 if !seen.is_empty() {

@@ -357,6 +357,12 @@ fn a_previous_cycle_expands_no_step_graph() {
             // 판정 중에서는 **가리켜지지 않은 것**이 오지 않는다.
             let expands = match node.kind {
                 NodeKind::Define => false,
+                // An Interview has no Define: its own frame reads what the user answered (each
+                // Question) and the reading that set the direction (its last Interpretation).
+                // Context Model §7.1, "Interview의 투영". An earlier Interpretation still does not come.
+                NodeKind::Question if ancestor.kind() == gil::CycleKind::Interview => false,
+                NodeKind::Interpretation if ancestor.kind() == gil::CycleKind::Interview => ancestor.steps().nodes().iter().rev()
+                    .find(|other| other.kind == NodeKind::Interpretation).is_none_or(|last| last.id != node.id),
                 NodeKind::Outcome => name_of(ancestor, node.id) != judged,
                 _ => true,
             };
