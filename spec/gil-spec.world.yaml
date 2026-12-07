@@ -135,6 +135,7 @@ cycle_kinds:
           - reference
           - only_at_run_time
           - input_kinds
+          - by_answer
           - measure
           - not_seen
           - cannot_be_seen

@@ -1190,6 +1190,18 @@ impl Project {
             if !left.is_empty() && !none {
                 return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = left)));
             }
+            // A line that says "not seen" in input_kinds or by_answer is a kind left, whatever
+            // not_seen says, unless cannot_be_seen gives a reason. One reading listed its unseen
+            // kinds and still closed; another folded the pairs that answer yes and the pairs that
+            // answer no into one line, and the work was judged on the answer it had not run
+            // (2026-12-07).
+            let said = |field: &str| last.and_then(|report| report.get(field)).map(str::trim).unwrap_or("");
+            let is_none = |value: &str| value.is_empty() || value.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            let unseen: Vec<String> = ["input_kinds", "by_answer"].iter().flat_map(|field| said(field).split(['\n', ';']))
+                .map(str::trim).filter(|line| line.to_ascii_lowercase().contains("not seen")).map(str::to_owned).collect();
+            if !unseen.is_empty() && is_none(said("cannot_be_seen")) {
+                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = unseen.join("\n"))));
+            }
         }
 
         // ③④ 문법 판정이 먼저다 — 거절되면 이름도 Will 도 나지 않는다.
