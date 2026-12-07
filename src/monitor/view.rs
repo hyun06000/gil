@@ -660,8 +660,10 @@ fn world(facts: &WorldFacts) -> WorldV1 {
 
 pub(super) fn cycle_kind(kind: CycleKind) -> CycleKindV1 {
     match kind {
-        CycleKind::Interview => CycleKindV1::Interview,
-        CycleKind::Experiment => CycleKindV1::Experiment,
+        // World-first proposal D5: this wire version is not raised yet. Until it is, a Survey shows
+        // as the kind it shares its world rule with (Interview) and an Explore as an Experiment.
+        CycleKind::Interview | CycleKind::Survey => CycleKindV1::Interview,
+        CycleKind::Experiment | CycleKind::Explore => CycleKindV1::Experiment,
     }
 }
 

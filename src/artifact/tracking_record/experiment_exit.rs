@@ -155,8 +155,8 @@ pub(super) fn owned_cycle(target: CycleRef, chains: &[Chain]) -> Result<(ChainRe
 fn locate(target: CycleRef, chains: &[Chain]) -> Result<Located, ExperimentExitProblem> {
     let (chain, cycle) = owned_cycle(target, chains).map_err(ExperimentExitProblem::Target)?;
     match cycle.kind() {
-        CycleKind::Interview => return Err(ExperimentExitProblem::InterviewOutOfScope { cycle: target, chain }),
-        CycleKind::Experiment => {}
+        CycleKind::Interview | CycleKind::Survey => return Err(ExperimentExitProblem::InterviewOutOfScope { cycle: target, chain }),
+        CycleKind::Experiment | CycleKind::Explore => {}
     }
     if !cycle.is_closed() {
         return Err(ExperimentExitProblem::Experiment(ExperimentTargetProblem::NotClosed { cycle: target, chain }));

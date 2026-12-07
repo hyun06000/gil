@@ -750,6 +750,14 @@ impl Project {
         {
             return Err(bad(crate::locale::text("plan.err.open_interview_synthesis")));
         }
+        // World-first order: requirements are written after the given world has been read. A plan
+        // drawn before anything was run fixed its items in under three minutes in every trial and
+        // the Experiments followed them for hours (2026-12-07).
+        #[cfg(feature = "world-cycles")]
+        if !draft.items.is_empty() && !self.current_chain().is_some_and(|chain| chain.cycles().nodes().iter()
+            .any(|cycle| cycle.kind() == CycleKind::Explore && cycle.is_closed())) {
+            return Err(bad(crate::locale::text("plan.err.explore_first")));
+        }
         let target = c.step_ref(at).to_string();
         let state = self
             .approved_plan()

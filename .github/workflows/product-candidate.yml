@@ -80,9 +80,9 @@ on:
         options: ['1', '3', '5']
         default: '1'
       cpu_timeout_multiplier:
-        description: 'Three-CPU preset: Harbor agent timeout multiplier (0.0625 = 30 min of the 8 h tasks, enough to read the first plan and the first Outcomes; 0.125 = 1 h; 0.6875 = 5.5 h, the most a hosted 6 h job holds)'
+        description: 'Three-CPU preset: Harbor agent timeout multiplier (0.0625 = 30 min of the 8 h tasks, enough to read the first plan and the first Outcomes; 0.125 = 1 h; 0.1875 = 90 min, past which the six read trials showed nothing new; 0.6875 = 5.5 h, the most a hosted 6 h job holds)'
         type: choice
-        options: ['0.0625', '0.125', '0.6875']
+        options: ['0.0625', '0.125', '0.1875', '0.6875']
         default: '0.125'
       cpu_budget_usd:
         description: 'Three-CPU preset: estimated model cost at which one trial stops asking (USD)'
@@ -586,7 +586,7 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.harbor_benchmark && inputs.harbor_model == 'three-cpu' }}
     runs-on: ubuntu-24.04
     # A hosted job stops at 6 h; the longest agent timeout offered above leaves room for build and grading.
-    timeout-minutes: ${{ inputs.cpu_timeout_multiplier == '0.6875' && 360 || 95 }}
+    timeout-minutes: ${{ inputs.cpu_timeout_multiplier == '0.6875' && 360 || inputs.cpu_timeout_multiplier == '0.1875' && 130 || 95 }}
     strategy:
       fail-fast: false
       matrix:
@@ -608,7 +608,9 @@ jobs:
           rustup target add x86_64-unknown-linux-musl
           # Release: the product ships optimized. Unoptimized, every GIL call that observes the folder
           # took seconds once a trial installed packages in it (2026-11-29).
-          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
+          # world-cycles: the three-CPU benchmark alone starts each Chain with a Survey and an Explore
+          # (spec/proposals/World_Survey_Exploring_Cycles_v0.1.md); the product candidate does not.
+          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES,world-cycles" --target x86_64-unknown-linux-musl --bin gil
       - name: Install Harbor
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"

@@ -508,8 +508,8 @@ fn chosen(seen: &MonitorSnapshot) -> Vec<String> {
 /// 사람이 먼저 읽는 이름 — typed reference 는 작은 글씨로 따로 남는다.
 pub(super) fn name_of(kind: CycleKind, address: &str) -> String {
     let word = match kind {
-        CycleKind::Experiment => crate::locale::text("mon.kind.experiment"),
-        CycleKind::Interview => crate::locale::text("mon.kind.interview"),
+        CycleKind::Experiment | CycleKind::Explore => crate::locale::text("mon.kind.experiment"),
+        CycleKind::Interview | CycleKind::Survey => crate::locale::text("mon.kind.interview"),
     };
     match address.rsplit(':').next() {
         Some(id) if !id.is_empty() && id != address => format!("{word} {id}"),

@@ -138,7 +138,7 @@ impl Cycles {
             nodes: vec![Cycle::start(
                 rules.clone(),
                 id,
-                CycleKind::Interview,
+                CycleKind::ROOT,
                 existence,
                 None,
                 entry,
@@ -431,7 +431,7 @@ impl Cycles {
                     // 그리고 뿌리는 **Interview** 다(Cycle Model §5). 사용자의 요청을 곧바로
                     // 실험한 Graph 는 걸어서 만들 수 없다 — `gil start` 가 여는 것은 Interview
                     // 하나뿐이고, Experiment 는 승인된 Synthesis 뒤에만 태어난다.
-                    if cycle.kind() != CycleKind::Interview {
+                    if cycle.kind() != CycleKind::Interview && cycle.kind() != CycleKind::ROOT {
                         return Err(RestoreError::RootCycleNotInterview {
                             cycle: id,
                             kind: cycle.kind(),
