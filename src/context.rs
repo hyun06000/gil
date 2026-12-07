@@ -465,9 +465,39 @@ fn write_previous_cycles(out: &mut String, cycles: &Cycles) {
 
     out.push_str(&tr!("ctx.previous_head", n = ancestors.len()));
 
+    let fold = fold_before(cycles);
+    if let Some((_, interview)) = fold { out.push_str(&tr!("ctx.previous_folded", interview = interview.to_ref())); }
     for cycle in ancestors {
-        write_one_previous_cycle(out, cycle);
+        if fold.is_some_and(|(at, _)| position(cycles, cycle) < at) { write_folded_cycle(out, cycle); } else { write_one_previous_cycle(out, cycle); }
     }
+}
+
+/// Where the fold lies: the last closed Interview on the path to here that is not the path's first
+/// Cycle, as (its place in creation order, its id). Cycles made before it are folded to one line.
+///
+/// That Interview's Interpretation read what came before it and set the direction since, so what
+/// precedes it is carried by one line per Cycle and by the Interview itself; the originals stay
+/// readable with gil_report_read. No count decides this. In one trial gil_context grew from 20 000
+/// to 93 000 characters over 66 closed Cycles and was more than half of all the session received
+/// (2026-12-06).
+fn fold_before(cycles: &Cycles) -> Option<(usize, crate::CycleId)> {
+    let lineage = cycles.lineage(cycles.current_id()).ok()?;
+    let ancestors = &lineage[..lineage.len() - 1];
+    let interview = ancestors.iter().skip(1).rev().find(|cycle| cycle.kind() == crate::CycleKind::Interview && cycle.is_closed())?;
+    Some((position(cycles, interview), interview.id()))
+}
+
+/// A Cycle's place in creation order.
+fn position(cycles: &Cycles, cycle: &Cycle) -> usize {
+    cycles.nodes().iter().position(|other| other.id() == cycle.id()).unwrap_or(usize::MAX)
+}
+
+/// One folded Cycle: its id, kind, verdict and handoff on one line.
+fn write_folded_cycle(out: &mut String, cycle: &Cycle) {
+    let report = cycle.report();
+    let verdict = report.and_then(|r| r.get(VERDICT)).unwrap_or("—");
+    let handoff = report.and_then(|r| r.get(HANDOFF_SUMMARY)).map(|said| said.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+    let _ = writeln!(out, "\n{} · {} · {verdict} — {handoff}", cycle.id(), cycle.kind());
 }
 
 /// **되돌아오며 버린 실패 Cycle** — 계보 위에는 없지만 반드시 전해야 하는 것.
@@ -486,7 +516,10 @@ fn write_failed_cycles(out: &mut String, cycles: &Cycles) {
     if failures.is_empty() { return; }
 
     out.push_str(&tr!("ctx.failed_head", n = failures.len()));
+    let fold = fold_before(cycles);
     for cycle in failures {
+        // A failure made before the last Interview was read there too: one line, like its ancestors.
+        if fold.is_some_and(|(at, _)| position(cycles, cycle) < at) { write_folded_cycle(out, cycle); continue; }
         write_one_previous_cycle(out, cycle);
         out.push_str(&tr!("ctx.failed_source", cycle = cycle.id().to_ref()));
     }
@@ -544,6 +577,29 @@ fn write_one_previous_cycle(out: &mut String, cycle: &Cycle) {
     }
 
     let mut projected: Vec<(&str, String)> = Vec::new();
+    // An Interview has its own frame. It has no Define; what it holds is what the user answered,
+    // how the agent read it, what stayed open and what was set to try. Shown in the Experiment's
+    // frame it carried only a lesson and a handoff, so the reading that set the direction never
+    // reached a later session (2026-12-07). These are the Interview's own recorded fields, read
+    // from its Questions and its last Interpretation; nothing here is summarised anew.
+    if cycle.kind() == crate::CycleKind::Interview {
+        let nodes = cycle.steps().nodes();
+        let answers: Vec<String> = nodes.iter().filter(|node| node.kind == NodeKind::Question).filter_map(|node| {
+            let report = node.report.as_ref()?;
+            let one = |field: &str| report.get(field).map(|said| said.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+            (!one("response").is_empty()).then(|| format!("{} → {}", one("question"), one("response")))
+        }).collect();
+        if !answers.is_empty() { projected.push((text("ctx.label.answers"), answers.join("\n"))); }
+        if let Some(reading) = nodes.iter().rev().find(|node| node.kind == NodeKind::Interpretation).and_then(|node| node.report.as_ref()) {
+            if let Some(said) = reading.get("interpretation") { projected.push((text("ctx.label.reading"), said.to_string())); }
+            if let Some(said) = reading.get("unresolved") { projected.push((text("ctx.label.open"), said.to_string())); }
+            // The fields the exploration contract adds, under their own names: the agent writes
+            // the next Interpretation with the same names.
+            for field in ["major_problems", "anti_goals", "edge_cases", "hardest", "not_observable_here", "untried", "why_nothing_more", "whole_check"] {
+                if let Some(said) = reading.get(field) { projected.push((field, said.to_string())); }
+            }
+        }
+    }
     if let Some(define) = cycle.define() {
         if let Some(problem) = define.get(PROBLEM) {
             projected.push((text("ctx.label.purpose"), problem.to_string()));

@@ -692,6 +692,18 @@ fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure(
     ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 새 방법을 항목으로 더했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 이어 간다\n")})), "close outcome");
     ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome}\nhandoff_summary: R1 로 이어 간다\nnext_direction.action: open_child\nnext_direction.reason: 같은 항목의 새 방법\n")})), "close the Interview");
     r.open_experiment("R1");
+    // What was made before the last Interview is folded to one line in the context: that Interview
+    // read it and set the direction since. gil_context grew to 93 000 characters over 66 closed
+    // Cycles, more than half of what one trial received (2026-12-06).
+    let context = r.context();
+    assert!(context.contains("한 줄씩으로 접는다") || context.contains("folded to one line"), "{context}");
+    assert!(context.contains("Cycle 1 · interview · success — "), "the first Interview is one line: {context}");
+    assert!(context.contains("R1 로 이어 간다"), "the last Interview is carried in full: {context}");
+    // An Interview is shown in its own frame: what the user answered, the agent's reading, what
+    // stayed open and what was set to try, from its own Questions and Interpretation.
+    assert!(context.contains("사용자가 답한 것") || context.contains("what the user answered"), "{context}");
+    assert!(context.contains("합성 자료로 항목별 보고서를 작성해줘"), "the user's answer: {context}");
+    assert!(context.contains("R1 은 작은 시험부터 다시 한다") && context.contains("R1: 입력 하나로 좁힌 시험"), "the reading and what was set to try: {context}");
 }
 
 /// Two refusals say what is wrong in words an agent can act on: an item id outside the allowed
@@ -918,6 +930,8 @@ fn every_experiment_is_asked_where_its_next_question_comes_from_and_what_it_gave
     ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
     interview(&mut r, &["R1"]);
     let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+    let mut made_failure = String::new();
+    let mut last = 0;
     // Twice over: none of this is said once and then dropped.
     for round in 0..2 {
         let n = r.open_experiment("R1");
@@ -929,6 +943,23 @@ fn every_experiment_is_asked_where_its_next_question_comes_from_and_what_it_gave
         ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
         r.write(&format!("evidence/D{round}.md"), "있다\n");
         ok(raw(&mut r, json!({"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":format!("evidence/D{round}.md")})), "close verify");
+        if round == 0 {
+            // A failure on an input the work made for itself, then another Hypothesis in the same Cycle.
+            ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+            ok(raw(&mut r, json!({"hypothesis_fit":"no","problem_solved":"false","success_condition_met":"false","unverified":"none",
+                "against_item":"weaker: an input made here just past the method's limit","guardrail_triggered":"no","interpretation":"자작 입력에서 실패했다"})), "a failure on a made input");
+            ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
+            made_failure = format!("step:C{n}/S5");
+            ok(raw(&mut r, json!({"verdict":"failure","lesson":"자작 입력에서 멈춘다","changed":"none","next_from":"none: only the made input asks for it","gave_up":"none",
+                "next_direction.action":"revisit","next_direction.target_node_ref":format!("step:C{n}/S1"),"next_direction.reason":"another method"})), "a failure, then a step revisit");
+            let root = r.root.clone();
+            ok(revisit(&mut r.c, &root), "back to the Define");
+            ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "another hypothesis");
+            ok(r.model("gil_close", json!({"report":{"hypothesis":"다시 읽는다","change":"none","rationale":"파일이 있다","guardrail":"다른 파일은 두지 않는다"}})), "close hypothesis");
+            ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
+            r.write("evidence/D0b.md", "있다\n");
+            ok(raw(&mut r, json!({"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":"evidence/D0b.md"})), "close verify");
+        }
         let analysis = everything(&ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis"));
         assert!(analysis.contains("무엇을 더했는지") || analysis.contains("what this check added"), "round {round}: {analysis}");
         ok(raw(&mut r, json!({"hypothesis_fit":"yes","problem_solved":"true","success_condition_met":"true","unverified":"none",
@@ -936,11 +967,13 @@ fn every_experiment_is_asked_where_its_next_question_comes_from_and_what_it_gave
         let opened = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
         let said = everything(&opened);
         assert!(said.contains("next_from") && said.contains("gave_up"), "round {round}: {said}");
-        assert!(said.contains("접근 자체") || said.contains("about the approach"), "round {round}: {said}");
+        // Its own words, not a box to tick: the sentence of the request the next question serves.
+        assert!(said.contains("요청의 문장") || said.contains("sentence of the request"), "round {round}: {said}");
         let outcome = step_ref(&opened, "outcome");
         ok(raw(&mut r, json!({"verdict":"success","lesson":"대체 입력에서 통과했다","next_from":"the test this Experiment just ran",
             "gave_up":"none","next_direction.action":"close_cycle","next_direction.reason":"판정을 마쳤다"})), "an Outcome that says where the next question comes from");
         ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome, None)})), "close experiment");
+        last = n;
     }
     ok(r.model("gil_open", json!({"kind":"interview"})), "a later Interview");
     ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
@@ -951,6 +984,14 @@ fn every_experiment_is_asked_where_its_next_question_comes_from_and_what_it_gave
     // The whole check runs from the delivered folder alone, with room under the request's limits.
     assert!(opened.contains("전달되는 폴더만으로") || opened.contains("delivered folder alone"), "{opened}");
     assert!(opened.contains("여유") || opened.contains("room to spare"), "{opened}");
+    // The failure on a made input is listed as such, apart from one on the item's own observation.
+    assert!((opened.contains("일이 만든 입력에서 실패를 봤다") || opened.contains("on an input the work made")) && opened.contains(&made_failure), "{opened}");
+    assert!(!opened.contains("항목 자신의 관측에서 실패를 봤다:") && !opened.contains("seen on the item's own observation:"), "{opened}");
+    // What each Experiment said its next question was for is read together here.
+    assert!(opened.contains("the test this Experiment just ran") && (opened.contains("접근을 바꾸는") || opened.contains("change of approach")), "{opened}");
+    // Whether the request asks for that input is the model's to judge: none is taken with its reason.
+    ok(raw(&mut r, json!({"interpretation":"요청은 그 입력을 묻지 않는다","unresolved":"R1","outside_record":"none",
+        "untried":"none — the request does not ask for the input that failed","whole_check":format!("cycle:C{last} read data/in.txt on the final files")})), "none after a failure on a made input");
 }
 
 /// A refusal at the wire speaks the project's language: an English session heard the no-image

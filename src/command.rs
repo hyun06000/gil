@@ -1523,11 +1523,19 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                     let said = |field: &str| report.and_then(|r| r.get(field)).map(|v| v.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect::<String>()).unwrap_or_default();
                     format!("{} {}: {}", cycle.id().to_ref(), said("verdict"), said("reflection"))
                 }).unwrap_or_else(|| "no Experiment".into());
-                let failed = session.project().failures_seen(&item.id);
-                let failed = if failed.is_empty() { String::new() } else {
-                    tr!("cmd.unsolved_failed_here", refs = failed.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "))
-                };
-                format!("  {}{place}: {}\n    {tried}\n{failed}", item.id, item.question)
+                // A failure on the item's own observation is told apart from one on an input the
+                // work made: only the first shows the item unmet.
+                let on_item = session.project().failures_on_item(&item.id);
+                let made: Vec<_> = session.project().failures_seen(&item.id).into_iter().filter(|at| !on_item.contains(at)).collect();
+                let refs = |list: &[crate::StepRef]| list.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+                let mut failed = if on_item.is_empty() { String::new() } else { tr!("cmd.unsolved_failed_here", refs = refs(&on_item)) };
+                if !made.is_empty() { failed.push_str(&tr!("cmd.unsolved_failed_made", refs = refs(&made))); }
+                // What each Experiment since the last Interview said its next question was for and
+                // what it gave up, read together here where the direction is chosen.
+                let short = |said: &str| said.chars().take(160).collect::<String>();
+                let directions: String = session.project().directions_since_interview(&item.id).iter().map(|(cycle, verdict, next_from, gave_up)|
+                    tr!("cmd.unsolved_direction", cycle = cycle, verdict = verdict, next_from = short(next_from), gave_up = short(gave_up))).collect();
+                format!("  {}{place}: {}\n    {tried}\n{failed}{directions}", item.id, item.question)
             }).collect();
             out.push_str(&tr!("cmd.opened_interpretation_unsolved", lines = lines));
         }
@@ -1898,7 +1906,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
         }
         if subject.contains("outcome") && project.current_cycle().kind() == CycleKind::Experiment {
             fields.insert("changed".into(), "on failure: what this Experiment changed in the files".into());
-            fields.insert("next_from".into(), "where the next question comes from: the request | the test this Experiment just ran".into());
+            fields.insert("next_from".into(), "the sentence of the request the next question (after a failure: the next Hypothesis) serves, in the request's words | none: it follows only from a test this work made, and why it is still worth doing".into());
             fields.insert("gave_up".into(), "none | what this Experiment gave up for what it gained, and whether the request makes that trade".into());
             // An Outcome hands on to the Cycle Report, or goes back inside this Cycle to its Define to
             // try another Hypothesis; the skeleton offers both, as the grammar does.

@@ -896,6 +896,46 @@ impl Project {
                 .map(|node| cycle.step_ref(node.id)))
             .collect()
     }
+    /// The failures of [`Self::failures_seen`] whose own Analysis said the check was the item's
+    /// observation itself (against_item: same). Only these show the item unmet. A failure on an
+    /// input the work made for itself shows the method's limit on that input: whether the request
+    /// asks for that input is the model's to judge. A KS trial piled up 23 failures on stand-ins it
+    /// had set just past its own method's limit, none of which could be let go, and spent three
+    /// hours on them (2026-12-06).
+    pub fn failures_on_item(&self, requirement_id: &str) -> Vec<crate::StepRef> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        state.linked(requirement_id)
+            .filter_map(|execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref))
+            .flat_map(|cycle| {
+                let nodes = cycle.steps().nodes();
+                nodes.iter().enumerate()
+                    .filter(|(_, node)| node.kind == NodeKind::Outcome && node.report.as_ref().and_then(|report| report.get("verdict")) == Some("failure"))
+                    .filter(|(at, _)| nodes[..*at].iter().rev().find(|node| node.kind == NodeKind::Analysis)
+                        .and_then(|node| node.report.as_ref()?.get("against_item")).is_some_and(says_same))
+                    .map(|(_, node)| cycle.step_ref(node.id)).collect::<Vec<_>>()
+            })
+            .collect()
+    }
+    /// What each Experiment linked to an item since the last closed Interview said its next
+    /// question was for and what it gave up: (Cycle, verdict, next_from, gave_up) of its last
+    /// Outcome. Asked at each Outcome, the answers changed nothing there (58 of 69 said the next
+    /// question came from the work's own test, 2026-12-06); they are read together where the
+    /// direction is chosen.
+    pub fn directions_since_interview(&self, requirement_id: &str) -> Vec<(crate::CycleRef, String, String, String)> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        let nodes = chain.cycles().nodes();
+        let from = nodes.iter().rposition(|cycle| cycle.kind() == crate::CycleKind::Interview && cycle.report().is_some()).map_or(0, |at| at + 1);
+        state.linked(requirement_id)
+            .filter_map(|execution| nodes.iter().position(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref))
+            .filter(|at| *at >= from)
+            .filter_map(|at| {
+                let cycle = &nodes[at];
+                let report = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Outcome)?.report.as_ref()?;
+                let said = |field: &str| report.get(field).map(|v| v.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+                (!said("next_from").is_empty() || !said("gave_up").is_empty()).then(|| (cycle.id().to_ref(), said("verdict"), said("next_from"), said("gave_up")))
+            })
+            .collect()
+    }
     /// The Synthesis Report as it will be recorded: the approval fields (`approved`, `plan_revision`,
     /// `plan_digest`) left out are filled from the recorded approval, and everything else must be the
     /// approved close_report. A digest retyped by hand lost characters or ran on for minutes
