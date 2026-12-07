@@ -52,6 +52,9 @@ cycle_kinds:
           - outcome
         close_requires:
           - told_given
+          - real_input
+          - judged_by
+          - reference
           - look_first
           - keep_out
           - user_unknown
@@ -129,8 +132,12 @@ cycle_kinds:
         close_requires:
           - given
           - ran
+          - reference
           - only_at_run_time
           - input_kinds
+          - measure
+          - not_seen
+          - cannot_be_seen
           - told_vs_seen
           - unanswered
 

@@ -1894,6 +1894,9 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
         match (project.current_cycle().kind(), subject) {
             (CycleKind::Survey, kind) if kind.contains("interpretation") => {
                 fields.insert("told_given".into(), "none | what the user said is given: data, code, how it is run, where the real input comes from".into());
+                fields.insert("real_input".into(), "none | what the user said about the input the delivered work will really receive: who makes it, its kinds and sizes".into());
+                fields.insert("judged_by".into(), "none | what the user said will run the delivered work and decide the result, and by what measure".into());
+                fields.insert("reference".into(), "none | what the user named to compare against or build on (a library and version, a tool, an earlier result) and where it can be got".into());
                 fields.insert("look_first".into(), "none | where the user said to look first".into());
                 fields.insert("keep_out".into(), "none | traps the user named and what must not be touched".into());
                 fields.insert("user_unknown".into(), "none | what the user said they do not know".into());
@@ -1901,8 +1904,12 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             (CycleKind::Explore, kind) if kind.contains("analysis") => {
                 fields.insert("given".into(), "files, tools, reference implementation, existing test setup".into());
                 fields.insert("ran".into(), "what was run and what it showed, citing the evidence files".into());
-                fields.insert("only_at_run_time".into(), "none | what exists only when the delivered work runs, and what that leaves unknown here".into());
-                fields.insert("input_kinds".into(), "the kinds of real input the request's words and the world allow; which were seen here and which were not".into());
+                fields.insert("reference".into(), "none named | what the request names to compare against or build on, where it was got (outside the project folder) and what running it showed".into());
+                fields.insert("only_at_run_time".into(), "none | what exists only when the delivered work runs, and what the delivered work itself can call or measure of it then".into());
+                fields.insert("input_kinds".into(), "one line per kind of real input the request's words allow (each answer of a yes/no, each form, each size): <kind> — seen in <evidence file> | not seen".into());
+                fields.insert("measure".into(), "none | per kind, what the request's own measure (time, error, pass or fail) came to on the reference or the existing code; kinds that differ in it are different problems".into());
+                fields.insert("not_seen".into(), "none | <kind> — what the next Verify gets, generates or builds to see it".into());
+                fields.insert("cannot_be_seen".into(), "none | <kind> — why nothing got, generated or built here can show it".into());
                 fields.insert("told_vs_seen".into(), "none | what the Survey was told that was confirmed, seen otherwise, or not checked".into());
                 fields.insert("unanswered".into(), "none | what the world does not answer and the user must be asked".into());
             }

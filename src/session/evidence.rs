@@ -113,6 +113,16 @@ impl ProjectSession {
         // what cannot be observed here together with how the means to observe it will be made.
         // A plan drawn straight from the request listed what was easy to check and left out what
         // the work is judged by (2026-11-27).
+        // A Survey defines nothing: the fields that lay the work out belong to the Interview, after
+        // the world was looked at. All three first Surveys carried them, written from the request
+        // alone before anything was run (2026-12-07).
+        if node.kind == NodeKind::Interpretation && cycle.kind() == CycleKind::Survey {
+            for field in ["major_problems", "anti_goals", "edge_cases", "hardest", "not_observable_here"] {
+                if report.get(field).is_some() {
+                    return Err(SessionError::Evidence(crate::tr!("evidence.survey_defines_nothing", field = field)));
+                }
+            }
+        }
         #[cfg(feature = "approved-plan")]
         if node.kind == NodeKind::Interpretation && cycle.kind() == CycleKind::Interview && self.project.exploration_contract() && !self.project.plan_approved_in_chain() {
             for field in ["major_problems", "anti_goals", "edge_cases", "hardest", "not_observable_here"] {
