@@ -3,7 +3,7 @@ set -euo pipefail
 # The model id reaches a command line: letters, digits, dot, dash and underscore only.
 if [[ -n ${TB_CODEX_MODEL:-} && ! $TB_CODEX_MODEL =~ ^[A-Za-z0-9._-]+$ ]]; then echo "TB_CODEX_MODEL is not a model id" >&2; exit 2; fi
 multiplier=${TB_TIMEOUT_MULTIPLIER:-0.125}
-case "$multiplier" in 0.0625|0.125|0.1875|0.6875) ;; *) echo "TB_TIMEOUT_MULTIPLIER must be 0.0625, 0.125, 0.1875 or 0.6875" >&2; exit 2 ;; esac
+case "$multiplier" in 0.0417|0.0625|0.125|0.1875|0.6875) ;; *) echo "TB_TIMEOUT_MULTIPLIER must be 0.0417, 0.0625, 0.125, 0.1875 or 0.6875" >&2; exit 2 ;; esac
 export TB_TIMEOUT_MULTIPLIER=$multiplier
 case "$TB_TASK" in
   react-lead-form|ks-solver-cpp|vf2-speedup-networkx) ;;

@@ -1178,6 +1178,20 @@ impl Project {
             return Err(refused);
         }
 
+        // An Explore does not judge itself done while its last reading names a kind of real input
+        // it has not seen and has a way to see: the next step is another Verify. Whether a kind
+        // can be seen here at all is the model's judgment, written in cannot_be_seen. With an
+        // empty folder an Explore listed the files, ran nothing and closed in twenty seconds, and
+        // the kind the work was judged on was first measured fifty minutes later (2026-12-07).
+        if kind == NodeKind::Outcome && self.current_cycle().kind() == CycleKind::Explore {
+            let last = self.current_cycle().steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref());
+            let left = last.and_then(|report| report.get("not_seen")).map(str::trim).unwrap_or("");
+            let none = left.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            if !left.is_empty() && !none {
+                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = left)));
+            }
+        }
+
         // ③④ 문법 판정이 먼저다 — 거절되면 이름도 Will 도 나지 않는다.
         let cycle = next.cycles_mut().current_mut();
         cycle.open_step(kind)?;

@@ -186,7 +186,16 @@ fn opened(result: &CallToolResult) -> String {
     // Chain's approval carries over. The generic sentence would ask for a gil_close that does not exist.
     if first_line_is_chain(said, text("receipt.opened_lead")) { return tr!("guide.opened.chain"); }
     let Some(kind) = first_line_kind(said, text("receipt.opened_lead")) else { return tr!("guide.opened.generic"); };
+    // The two world-reading kinds have their own leads: the Core writes its Survey and Explore
+    // notes only in those Cycles. Under the Interview's lead a Survey was told that a specific
+    // request needs no further question, and under the Experiment's an Explore was told to save a
+    // plan document (2026-12-07).
+    let world = [("cmd.opened_survey_question_note", "guide.opened.survey_question"), ("cmd.opened_survey_noting_note", "guide.opened.survey_interpretation"),
+        ("cmd.opened_explore_observe_note", "guide.opened.explore_verify"), ("cmd.opened_explore_reading_note", "guide.opened.explore_analysis")];
+    if let Some((_, lead)) = world.iter().find(|(note, _)| said.contains(text(note).trim())) { return text(lead).to_owned(); }
     let key = match kind {
+        "survey" => "guide.opened.survey",
+        "explore" => "guide.opened.explore",
         "question" => "guide.opened.question",
         "interpretation" => "guide.opened.interpretation",
         "synthesis" => return String::new(), // The open receipt carries the project-specific guidance.
