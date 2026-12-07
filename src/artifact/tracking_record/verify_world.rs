@@ -145,8 +145,8 @@ struct Located {
 fn locate(target: StepRef, chains: &[Chain]) -> Result<Located, VerifyWorldProblem> {
     let (chain, cycle) = owned_cycle(target.cycle(), chains).map_err(VerifyWorldProblem::Target)?;
     match cycle.kind() {
-        CycleKind::Interview => return Err(VerifyWorldProblem::InterviewOutOfScope { step: target, chain }),
-        CycleKind::Experiment => {}
+        CycleKind::Interview | CycleKind::Survey => return Err(VerifyWorldProblem::InterviewOutOfScope { step: target, chain }),
+        CycleKind::Experiment | CycleKind::Explore => {}
     }
     let step = |problem| Err(VerifyWorldProblem::Step(problem));
     let Some(node) = cycle.steps().nodes().iter().find(|node| cycle.step_ref(node.id) == target) else {

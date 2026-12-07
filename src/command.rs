@@ -1560,7 +1560,7 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
         }
     }
     #[cfg(feature = "approved-plan")]
-    if opened.kind == crate::NodeKind::Analysis && session.project().exploration_contract() {
+    if opened.kind == crate::NodeKind::Analysis && session.project().exploration_contract() && cycle.kind() == CycleKind::Experiment {
         out.push_str(text("cmd.opened_analysis_boolean"));
         // The item this Experiment serves, as approved: what was seen is set beside it.
         if let Some(item) = session.project().current_plan_item() {
@@ -1568,13 +1568,13 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
         }
     }
     #[cfg(feature = "approved-plan")]
-    if matches!(opened.kind, crate::NodeKind::Verify | crate::NodeKind::Analysis) && session.project().exploration_contract() {
+    if matches!(opened.kind, crate::NodeKind::Verify | crate::NodeKind::Analysis) && session.project().exploration_contract() && cycle.kind() == CycleKind::Experiment {
         out.push_str(text("guide.report_fields"));
     }
     #[cfg(feature = "approved-plan")]
     if session.project().exploration_contract() {
         match opened.kind {
-            crate::NodeKind::Verify => out.push_str(text("guide.verify_change")),
+            crate::NodeKind::Verify if cycle.kind() == CycleKind::Experiment => out.push_str(text("guide.verify_change")),
             crate::NodeKind::Outcome if cycle.kind() == CycleKind::Experiment => {
                 out.push_str(text("guide.outcome_changed"));
                 // Asked at every Outcome, not once: where the next question comes from and what
@@ -1605,6 +1605,13 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
         }
     } else if opened.kind == NodeKind::Define {
         out.push_str(text("cmd.opened_define_note"));
+    }
+    match (cycle.kind(), opened.kind) {
+        (CycleKind::Survey, NodeKind::Question) => out.push_str(text("cmd.opened_survey_question_note")),
+        (CycleKind::Survey, NodeKind::Interpretation) => out.push_str(text("cmd.opened_survey_noting_note")),
+        (CycleKind::Explore, NodeKind::Verify) => out.push_str(text("cmd.opened_explore_observe_note")),
+        (CycleKind::Explore, NodeKind::Analysis) => out.push_str(text("cmd.opened_explore_reading_note")),
+        _ => {}
     }
     if opened.kind == NodeKind::Outcome {
         out.push_str(text("cmd.opened_outcome_note"));
@@ -1716,15 +1723,19 @@ fn closed_cycle(session: &Session, closed: &crate::ClosedCycle) -> String {
     }
     match cycles.why_not_open_child() {
         None => {
-            if kind == CycleKind::Interview {
-                out.push_str(text("cmd.closed_interview_note"));
+            match kind {
+                CycleKind::Interview => out.push_str(text("cmd.closed_interview_note")),
+                CycleKind::Survey => out.push_str(text("cmd.closed_survey_note")),
+                CycleKind::Explore => out.push_str(text("cmd.closed_explore_note")),
+                CycleKind::Experiment => {}
             }
             out.push_str(&tr!("cmd.closed_openable", heading = text("receipt.openable_heading"), choices = cycle_choices(session, &CycleKind::ALL)));
             if exploration {
-                out.push_str(&note(match kind {
-                    CycleKind::Interview => "cmd.exploration_after_interview",
-                    CycleKind::Experiment => "cmd.exploration_after_success",
-                }));
+                match kind {
+                    CycleKind::Interview => out.push_str(&note("cmd.exploration_after_interview")),
+                    CycleKind::Experiment => out.push_str(&note("cmd.exploration_after_success")),
+                    CycleKind::Survey | CycleKind::Explore => {}
+                }
             }
         }
         Some(why) => {
@@ -1878,23 +1889,42 @@ fn chain_ledger(project: &crate::Project) -> String {
 fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Option<&crate::Project>) {
     #[cfg(feature = "approved-plan")]
     if let (Some(project), Some(fields)) = (project.filter(|p| p.exploration_contract()), report.as_object_mut()) {
+        let interview = project.current_cycle().kind() == CycleKind::Interview;
+        // The two world-reading kinds say in the skeleton what each field holds.
+        match (project.current_cycle().kind(), subject) {
+            (CycleKind::Survey, kind) if kind.contains("interpretation") => {
+                fields.insert("told_given".into(), "none | what the user said is given: data, code, how it is run, where the real input comes from".into());
+                fields.insert("look_first".into(), "none | where the user said to look first".into());
+                fields.insert("keep_out".into(), "none | traps the user named and what must not be touched".into());
+                fields.insert("user_unknown".into(), "none | what the user said they do not know".into());
+            }
+            (CycleKind::Explore, kind) if kind.contains("analysis") => {
+                fields.insert("given".into(), "files, tools, reference implementation, existing test setup".into());
+                fields.insert("ran".into(), "what was run and what it showed, citing the evidence files".into());
+                fields.insert("only_at_run_time".into(), "none | what exists only when the delivered work runs, and what that leaves unknown here".into());
+                fields.insert("input_kinds".into(), "the kinds of real input the request's words and the world allow; which were seen here and which were not".into());
+                fields.insert("told_vs_seen".into(), "none | what the Survey was told that was confirmed, seen otherwise, or not checked".into());
+                fields.insert("unanswered".into(), "none | what the world does not answer and the user must be asked".into());
+            }
+            _ => {}
+        }
         if subject.contains("verify") {
             fields.insert("command".into(), "…".into());
             fields.insert("observed".into(), "…".into());
             if project.plan_document().is_some() { fields.insert("plan_document".into(), PLAN_DOCUMENT_PATH.into()); }
         }
-        if subject.contains("interpretation") && project.plan_approved_in_chain() && !project.unsolved_items().is_empty() {
+        if interview && subject.contains("interpretation") && project.plan_approved_in_chain() && !project.unsolved_items().is_empty() {
             fields.insert("untried".into(), "for each unsolved problem, a method not yet tried (a stand-in for a check that cannot be made here counts) | none".into());
             fields.insert("why_nothing_more".into(), "with untried none only: why nothing more can be tried".into());
         }
-        if subject.contains("interpretation") && project.plan_approved_in_chain() && project.unsolved_items().is_empty() {
+        if interview && subject.contains("interpretation") && project.plan_approved_in_chain() && project.unsolved_items().is_empty() {
             fields.insert("untried".into(), "nothing is unsolved: leave this out to close the Chain, or name what must still run first (such as the whole check on the final files); it becomes a new item".into());
         }
-        if subject.contains("interpretation") && project.plan_approved_in_chain() {
+        if interview && subject.contains("interpretation") && project.plan_approved_in_chain() {
             fields.insert("whole_check".into(), "when this may close the Chain: the cycle:C… of the Experiment that ran the whole deliverable as it will be judged on the files as they are now, and what it showed".into());
             fields.insert("outside_record".into(), "for each path the receipt listed outside the record: belongs in what is delivered or not | none".into());
         }
-        if subject.contains("interpretation") && !project.plan_approved_in_chain() {
+        if interview && subject.contains("interpretation") && !project.plan_approved_in_chain() {
             fields.insert("major_problems".into(), "M1: <a result the request asks for> — judged by <what shows it is done>\nM2: …".into());
             fields.insert("anti_goals".into(), "what would make this a failure even though it runs".into());
             fields.insert("edge_cases".into(), "inputs and conditions the request implies but does not spell out, one per line".into());
@@ -1934,7 +1964,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 fields.insert("next_direction.action".into(), "open_child".into());
             }
         }
-        if subject.contains("analysis") {
+        if subject.contains("analysis") && project.current_cycle().kind() == CycleKind::Experiment {
             for answer in ["problem_solved", "success_condition_met"] { fields.insert(answer.into(), "true | false | unknown".into()); }
             fields.insert("unverified".into(), "none | what was not seen".into());
             if project.current_plan_item().is_some() {

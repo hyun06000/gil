@@ -162,6 +162,13 @@ pub const BUILTIN_SPEC: &str = include_str!(concat!(
     "/spec/gil-spec.yaml"
 ));
 
+/// 세계를 읽는 두 Cycle 종류의 문법 — `world-cycles` 빌드에서만 더해진다.
+#[cfg(feature = "world-cycles")]
+pub const WORLD_SPEC: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/spec/gil-spec.world.yaml"
+));
+
 /// `gil-spec.yaml` 한 벌.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -235,7 +242,17 @@ impl RuleSet {
 
     /// 문자열에서 읽는다. 읽고 나서 스스로 앞뒤가 맞는지 확인한다.
     pub fn from_yaml_str(yaml: &str) -> Result<Self, SpecError> {
-        let set: RuleSet = serde_norway::from_str(yaml).map_err(SpecError::Parse)?;
+        #[allow(unused_mut)]
+        let mut set: RuleSet = serde_norway::from_str(yaml).map_err(SpecError::Parse)?;
+        // `world-cycles`: the two world-reading kinds live in their own file and join whatever
+        // grammar is read, so a build without the feature never declares them.
+        #[cfg(feature = "world-cycles")]
+        {
+            let world: RuleSet = serde_norway::from_str(WORLD_SPEC).map_err(SpecError::Parse)?;
+            for (kind, rules) in world.cycle_kinds {
+                set.cycle_kinds.entry(kind).or_insert(rules);
+            }
+        }
         set.check_symmetry()?;
         set.check_every_cycle_kind_has_rules()?;
         set.check_every_step_kind_says_what_it_is()?;

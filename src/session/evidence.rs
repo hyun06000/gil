@@ -56,6 +56,7 @@ impl ProjectSession {
             if found.get(&path) != Some(&expected) { return Err(refused(crate::locale::text("evidence.plan_mismatch"))); }
             Some(path)
         } else { None };
+        let declared_paths: BTreeSet<String> = paths.iter().map(ToString::to_string).collect();
         let mut fresh = false;
         for path in paths {
             let digest = found.get(&path)
@@ -65,6 +66,22 @@ impl ProjectSession {
         }
         if !fresh {
             return Err(refused(crate::locale::text("evidence.not_fresh")));
+        }
+        // An Explore reads the world and leaves it as it was: what this Verify changed is its
+        // declared evidence and nothing else. Nothing is put back; the model moves or removes
+        // what it wrote and closes again.
+        if self.project.current_cycle().kind() == CycleKind::Explore {
+            let mut changed: Vec<String> = found.paths().filter(|path| before.get(path) != found.get(path))
+                .chain(before.paths().filter(|path| found.get(path).is_none()))
+                .map(ToString::to_string)
+                .filter(|path| !declared_paths.contains(path) && plan_path.as_ref().map(ToString::to_string).as_ref() != Some(path))
+                .collect();
+            changed.sort();
+            changed.dedup();
+            if !changed.is_empty() {
+                changed.truncate(12);
+                return Err(refused(crate::tr!("evidence.explore_changed_world", paths = changed.join(", "))));
+            }
         }
         Ok(())
     }
@@ -97,7 +114,7 @@ impl ProjectSession {
         // A plan drawn straight from the request listed what was easy to check and left out what
         // the work is judged by (2026-11-27).
         #[cfg(feature = "approved-plan")]
-        if node.kind == NodeKind::Interpretation && self.project.exploration_contract() && !self.project.plan_approved_in_chain() {
+        if node.kind == NodeKind::Interpretation && cycle.kind() == CycleKind::Interview && self.project.exploration_contract() && !self.project.plan_approved_in_chain() {
             for field in ["major_problems", "anti_goals", "edge_cases", "hardest", "not_observable_here"] {
                 if report.get(field).is_none_or(|value| value.trim().is_empty()) {
                     return Err(SessionError::Evidence(crate::tr!("evidence.interpretation_field", field = field)));
@@ -111,7 +128,7 @@ impl ProjectSession {
         // anything is proposed, what has not been tried for them; or, when nothing is left to try,
         // why. Closing a Chain as a failure had become the way out while time was left (2026-11-29).
         #[cfg(feature = "approved-plan")]
-        if node.kind == NodeKind::Interpretation && self.project.exploration_contract() && self.project.plan_approved_in_chain()
+        if node.kind == NodeKind::Interpretation && cycle.kind() == CycleKind::Interview && self.project.exploration_contract() && self.project.plan_approved_in_chain()
             && !self.project.unsolved_items().is_empty() {
             let untried = report.get("untried").map(str::trim).unwrap_or("");
             if untried.is_empty() {
@@ -141,7 +158,7 @@ impl ProjectSession {
         // folder holds outside the record. The Core reads that they are written, not whether the
         // check was good: that is the model's judgment.
         #[cfg(feature = "approved-plan")]
-        if node.kind == NodeKind::Interpretation && self.project.exploration_contract() && self.project.plan_approved_in_chain() {
+        if node.kind == NodeKind::Interpretation && cycle.kind() == CycleKind::Interview && self.project.exploration_contract() && self.project.plan_approved_in_chain() {
             // When this Interview may close the Chain (nothing unsolved, or nothing more to try), the
             // whole deliverable has been checked on the files as they are: whole_check names the
             // Experiment that did it, and that Experiment's world is the current one. Written as a

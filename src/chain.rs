@@ -253,7 +253,7 @@ impl Chain {
         let Some(first) = cycles.nodes().first() else {
             return Err(ChainError::Invalid("Chain has no opening Interview"));
         };
-        if id.number() == 0 || first.kind() != CycleKind::Interview || first.parent().is_some() {
+        if id.number() == 0 || (first.kind() != CycleKind::Interview && first.kind() != CycleKind::ROOT) || first.parent().is_some() {
             return Err(ChainError::Invalid(
                 "the root Chain must contain its opening Interview",
             ));

@@ -18,6 +18,11 @@ approved-plan = ["chain-core"]
 # Chains keep their recorded contract; a build without this feature refuses the new records.
 # Opt-in: no release profile enables it until that publication is decided separately.
 exploration-flow = ["approved-plan"]
+# World-first proposal (spec/proposals/World_Survey_Exploring_Cycles_v0.1.md): Chains opened by this
+# build begin with a Survey (what the user knows of the given world) and need a closed Explore
+# (what reading and running the world showed) before a plan with requirements is proposed.
+# Opt-in: benchmark builds only; no storage-format or Monitor decision has been made.
+world-cycles = ["exploration-flow"]
 # Implementation order 1a (Storage Transition Contract §3–§4): projects STARTED by this build use
 # format 8 (9 with the visual registry). Their Journey keeps one end history (`ended_wills`) whose
 # records carry `end_result: achieved | unachieved`, and `gil close` accepts the unachieved marker.

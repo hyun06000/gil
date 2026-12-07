@@ -835,7 +835,7 @@ fn topic_for(kind: ActionKind) -> Option<TopicId> {
         // **Interview 에는 붙이지 않는다.** 두 Cycle 은 요구하는 칸도 허용값도 다르므로,
         // 한 Topic 으로 뭉뚱그리면 읽는 쪽이 남의 규칙을 배운다(Router 와 같은 규율).
         ActionKind::CloseCycle(CycleKind::Experiment) => Bundled::ExperimentClose,
-        ActionKind::CloseCycle(CycleKind::Interview) | ActionKind::CloseChain | ActionKind::OpenChain => return None,
+        ActionKind::CloseCycle(CycleKind::Interview | CycleKind::Survey | CycleKind::Explore) | ActionKind::CloseChain | ActionKind::OpenChain => return None,
         ActionKind::OpenCycle(_) => return None,
         ActionKind::Revisit | ActionKind::OpenBranch(_) => Bundled::CycleRevisit,
         ActionKind::Restore => Bundled::Restore,

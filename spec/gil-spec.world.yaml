@@ -1,0 +1,162 @@
+# GIL — 세계를 먼저 이해하는 두 Cycle 종류 (개발 프로필 `world-cycles`)
+#
+# 제안서: spec/proposals/World_Survey_Exploring_Cycles_v0.1.md
+# 이 파일은 `world-cycles` 빌드에서만 `gil-spec.yaml` 의 `cycle_kinds` 에 더해진다.
+# Step 종류는 새로 만들지 않는다 — `outcome` 이 이미 그렇듯, 같은 이름의 Step 이 Cycle 종류마다
+# 다른 Report 를 요구한다. 서베이는 question · interpretation 을, 익스플로어링은 verify · analysis 를 쓴다.
+
+cycle_kinds:
+  survey:
+    description: 사용자에게 주어진 세계가 어떠한지 묻는다
+    close_requires:
+      - verdict
+      - outcome_ref
+      - handoff_summary
+      - next_direction.action
+      - next_direction.reason
+    field_constraints:
+      verdict:
+        allowed_values:
+          - success
+        value_descriptions:
+          success: 사용자가 세계에 대해 아는 것을 받아 적어 이 서베이가 목적을 이뤘다 (Cycle 계층의 판정)
+      handoff_summary:
+        non_empty: true
+      next_direction.action:
+        allowed_values:
+          - open_child
+        value_descriptions:
+          open_child: 방금 닫은 이 Cycle 을 부모로 다음 Cycle 을 연다 (Cycle 계층의 이동)
+      next_direction.reason:
+        non_empty: true
+
+    step_kinds:
+      question:
+        description: 사용자에게 세계에 대해 묻고 그 원문 응답을 그대로 받는다
+        allowed_parents:
+          - cycle_entry
+          - interpretation
+        allowed_children:
+          - interpretation
+        close_requires:
+          - question
+          - choices
+          - response
+
+      interpretation:
+        description: 응답에서 세계에 대해 들은 것을 가른다 — 들은 것은 사실이 아니라 가리킴이다
+        allowed_parents:
+          - question
+        allowed_children:
+          - question
+          - outcome
+        close_requires:
+          - told_given
+          - look_first
+          - keep_out
+          - user_unknown
+
+      outcome:
+        description: 더 물을 것이 없다고 판정하고 Cycle 경계로 갈 방향을 정한다
+        allowed_parents:
+          - interpretation
+        allowed_children:
+          - cycle_exit
+        close_requires:
+          - verdict
+          - lesson
+          - next_direction.action
+          - next_direction.reason
+        field_constraints:
+          verdict:
+            allowed_values:
+              - success
+            value_descriptions:
+              success: 사용자가 아는 세계를 받아 적었다 (Step 계층)
+          next_direction.action:
+            allowed_values:
+              - close_cycle
+            value_descriptions:
+              close_cycle: >-
+                이 Cycle 의 Step Graph 를 끝내고 Cycle Report 경계로 옮겨 선다
+                (Step 계층 · Cycle 자체는 아직 열려 있다)
+          next_direction.reason:
+            non_empty: true
+
+  explore:
+    description: 주어진 세계를 직접 읽고 돌려 본다
+    close_requires:
+      - verdict
+      - outcome_ref
+      - handoff_summary
+      - next_direction.action
+      - next_direction.reason
+    field_constraints:
+      verdict:
+        allowed_values:
+          - success
+        value_descriptions:
+          success: 문제를 정의할 만큼 세계를 읽어 이 익스플로어링이 목적을 이뤘다 (Cycle 계층의 판정)
+      handoff_summary:
+        non_empty: true
+      next_direction.action:
+        allowed_values:
+          - open_child
+        value_descriptions:
+          open_child: 방금 닫은 이 Cycle 을 부모로 다음 Cycle 을 연다 (Cycle 계층의 이동)
+      next_direction.reason:
+        non_empty: true
+
+    step_kinds:
+      verify:
+        description: 세계를 읽고 돌려 본다 — 바뀌는 것은 증거 파일뿐이다
+        allowed_parents:
+          - cycle_entry
+          - analysis
+        allowed_children:
+          - analysis
+        close_requires:
+          - execution
+          - result
+
+      analysis:
+        description: 본 것을 가른다 — 주어진 것, 돌려 본 것, 실행 시점에만 있는 것, 입력의 종류
+        allowed_parents:
+          - verify
+        allowed_children:
+          - verify
+          - outcome
+        close_requires:
+          - given
+          - ran
+          - only_at_run_time
+          - input_kinds
+          - told_vs_seen
+          - unanswered
+
+      outcome:
+        description: 문제를 정의하기에 충분히 읽었다고 판정하고 Cycle 경계로 갈 방향을 정한다
+        allowed_parents:
+          - analysis
+        allowed_children:
+          - cycle_exit
+        close_requires:
+          - verdict
+          - lesson
+          - next_direction.action
+          - next_direction.reason
+        field_constraints:
+          verdict:
+            allowed_values:
+              - success
+            value_descriptions:
+              success: 문제를 정의할 만큼 세계를 읽었다 (Step 계층)
+          next_direction.action:
+            allowed_values:
+              - close_cycle
+            value_descriptions:
+              close_cycle: >-
+                이 Cycle 의 Step Graph 를 끝내고 Cycle Report 경계로 옮겨 선다
+                (Step 계층 · Cycle 자체는 아직 열려 있다)
+          next_direction.reason:
+            non_empty: true

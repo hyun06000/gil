@@ -461,6 +461,19 @@ impl Project {
         self.open_child_cycle_linked(kind, None)
     }
 
+    /// World-first order (`world-cycles`): a Chain that began with a Survey opens no Interview and
+    /// no Experiment until an Explore has closed in it. An Interview opened earlier could not
+    /// close: its plan proposal would be refused for the same reason.
+    fn world_read_first(&self, kind: CycleKind) -> Result<(), String> {
+        if kind.reads_world() { return Ok(()); }
+        let cycles = self.cycles().nodes();
+        let began_with_survey = cycles.first().is_some_and(|first| first.kind() == CycleKind::Survey);
+        if began_with_survey && !cycles.iter().any(|cycle| cycle.kind() == CycleKind::Explore && cycle.is_closed()) {
+            return Err(crate::locale::text("plan.err.explore_first").into());
+        }
+        Ok(())
+    }
+
     /// The same door with the requirement link an exploration Chain requires of an Experiment.
     /// An item-queue Chain takes none, and an Interview never carries one.
     pub fn open_child_cycle_linked(
@@ -469,6 +482,7 @@ impl Project {
         link: Option<&crate::approved_plan::ExperimentLink>,
     ) -> Result<CycleId, CyclesError> {
         let existence = self.current_existence;
+        self.world_read_first(kind).map_err(CyclesError::Plan)?;
         let binding = if kind == CycleKind::Experiment { self.next_plan_execution(link).map_err(CyclesError::Plan)? } else { None };
         // 형식 10/11: Entry 는 S(N) 이고 Experiment 는 적용 정책으로 확정한 세계에서만 연다(공유 계약 §6.2). 복제본에서 연 뒤
         // load 와 같은 검사를 통과했을 때만 갈아 끼운다 — 거절하면 이름 발급기도 움직이지 않는다.
@@ -500,6 +514,7 @@ impl Project {
         #[cfg(feature = "tracking-policy")]
         self.refuse_while_halted().map_err(OpenAfterRevisitError::Plan)?;
         let existence = self.current_existence;
+        self.world_read_first(kind).map_err(OpenAfterRevisitError::Plan)?;
         let binding = if kind == CycleKind::Experiment {
             // The item queue keeps its one fixed sentence. A requirement link is an input the
             // Agent can correct, so the exploration contract says which part was refused.
