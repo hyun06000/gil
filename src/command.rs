@@ -1907,6 +1907,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 fields.insert("reference".into(), "none named | what the request names to compare against or build on, where it was got (outside the project folder) and what running it showed".into());
                 fields.insert("only_at_run_time".into(), "none | what exists only when the delivered work runs, and what the delivered work itself can call or measure of it then".into());
                 fields.insert("input_kinds".into(), "one line per kind of real input the request's words allow (each answer of a yes/no, each form, each size): <kind> — seen in <evidence file> | not seen".into());
+                fields.insert("by_answer".into(), "none: the delivered work returns no fixed set of answers | one line per answer it can return on the real input (True / False, accept / reject, each class): <answer> — an input made to give it, seen in <evidence file>, with the request's measure on it | not seen".into());
                 fields.insert("measure".into(), "none | per kind, what the request's own measure (time, error, pass or fail) came to on the reference or the existing code; kinds that differ in it are different problems".into());
                 fields.insert("not_seen".into(), "none | <kind> — what the next Verify gets, generates or builds to see it".into());
                 fields.insert("cannot_be_seen".into(), "none | <kind> — why nothing got, generated or built here can show it".into());

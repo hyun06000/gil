@@ -107,7 +107,8 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let bare = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":{"given":"data/dates.csv"}}})), "a reading without its fields");
     assert!(everything(&bare).contains("input_kinds"), "{bare}");
     assert!(everything(&bare).contains("not_seen") && everything(&bare).contains("measure") && everything(&bare).contains("cannot_be_seen"), "{bare}");
-    let read = |not_seen: &str| format!("given: data/dates.csv 한 파일\nran: cat 으로 두 행을 읽었다 (evidence/C2-look.md)\nreference: none named\nonly_at_run_time: none\ninput_kinds: ISO 형식 — seen in evidence/C2-look.md; 일/월/년 형식 — seen in evidence/C2-look.md; 빈 값 — not seen\nmeasure: none\nnot_seen: {not_seen}\ncannot_be_seen: none\ntold_vs_seen: 두 형식이 섞여 있다는 말은 확인됐다\nunanswered: 어느 형식으로 맞출지\n");
+    let read_with = |not_seen: &str, by_answer: &str, empty: &str| format!("given: data/dates.csv 한 파일\nran: cat 으로 두 행을 읽었다 (evidence/C2-look.md)\nreference: none named\nonly_at_run_time: none\ninput_kinds: ISO 형식 — seen in evidence/C2-look.md; 일/월/년 형식 — seen in evidence/C2-look.md; 빈 값 — {empty}\nby_answer: {by_answer}\nmeasure: none\nnot_seen: {not_seen}\ncannot_be_seen: none\ntold_vs_seen: 두 형식이 섞여 있다는 말은 확인됐다\nunanswered: 어느 형식으로 맞출지\n");
+    let read = |not_seen: &str| read_with(not_seen, "none: 값을 돌려준다", "seen in evidence/C2-look.md");
     ok(r.model("gil_close", json!({"report":read("빈 값 — 다음 Verify 에서 빈 값 행을 만들어 읽는다")})), "close explore analysis with a kind left");
     // A kind that was not seen and can be seen here keeps the Outcome shut; another Verify opens.
     let shut = refused(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "an Explore's Outcome with a kind left unseen");
@@ -117,7 +118,17 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     r.write("evidence/C2-empty.md", "빈 값 행을 만들어 읽었다: 형식 없음으로 분류된다\n");
     ok(r.c.call("gil_close", verify_args(&r.root, &verify, "execution: 프로젝트 밖에서 빈 값 행을 만들어 읽었다\nresult: 형식 없음으로 분류된다\ncommand: printf\nobserved: 빈 값 1건\nevidence_files: evidence/C2-empty.md\n")), "close second explore verify");
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "second explore analysis");
-    ok(r.model("gil_close", json!({"report":read("none")})), "close explore analysis with nothing left");
+    assert!(everything(&bare).contains("by_answer"), "{bare}");
+    // A line that still says "not seen" keeps the Outcome shut even when not_seen says none.
+    ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — not seen", "seen in evidence/C2-empty.md")})), "close explore analysis with an answer left");
+    let shut = refused(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "an Explore's Outcome with an answer left unseen");
+    assert!(everything(&shut).contains("변환 안 됨"), "{shut}");
+    let v = ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "third explore verify");
+    let verify = step_ref(&v, "verify");
+    r.write("evidence/C2-answers.md", "변환 안 되는 값도 만들어 읽었다\n");
+    ok(r.c.call("gil_close", verify_args(&r.root, &verify, "execution: 변환 안 되는 값을 만들어 읽었다\nresult: 형식 없음으로 남는다\ncommand: printf\nobserved: 1건\nevidence_files: evidence/C2-answers.md\n")), "close third explore verify");
+    ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "third explore analysis");
+    ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — seen in evidence/C2-answers.md", "seen in evidence/C2-empty.md")})), "close explore analysis with nothing left");
     let closed = close_cycle(&mut r, "explore", 2);
     assert!(everything(&closed).contains("interview"), "the receipt names the Interview as next: {closed}");
 
