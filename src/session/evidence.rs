@@ -153,6 +153,26 @@ impl ProjectSession {
                 return Err(SessionError::Evidence(crate::locale::text("evidence.major_problems_shape").into()));
             }
         }
+        // World-first plan: drawn where the work will be judged. A form was built to post to a
+        // server the judge never starts, with "nothing running there" already written in the
+        // Explore and shown four calls earlier; a solver was fitted to inputs made here and never
+        // measured anything on the real one it is handed when it runs (2026-12-08). The first
+        // plan's Interpretation names what must be running where the work is called, and what the
+        // work measures on its real input. The Core reads that both are written.
+        #[cfg(feature = "world-cycles")]
+        if node.kind == NodeKind::Interpretation && cycle.kind() == CycleKind::Interview && !self.project.plan_approved_in_chain()
+            && self.project.explored("input_kinds").is_some() {
+            for field in ["needs_running", "checks_itself"] {
+                if report.get(field).is_none_or(|value| value.trim().is_empty()) {
+                    return Err(SessionError::Evidence(crate::tr!("evidence.world_plan_field", field = field)));
+                }
+            }
+            let at_run_time = self.project.explored("only_at_run_time").unwrap_or_default();
+            let met_then = !at_run_time.trim().is_empty() && crate::approved_plan::said_none(&at_run_time).is_none();
+            if met_then && crate::approved_plan::said_none(report.get("checks_itself").unwrap_or("")).is_some_and(str::is_empty) {
+                return Err(SessionError::Evidence(crate::locale::text("evidence.checks_itself_reason").into()));
+            }
+        }
         // A later Interview of a Chain whose plan still has unsolved problems answers, before
         // anything is proposed, what has not been tried for them; or, when nothing is left to try,
         // why. Closing a Chain as a failure had become the way out while time was left (2026-11-29).
@@ -224,6 +244,26 @@ impl ProjectSession {
             }
         }
         if cycle.kind() != CycleKind::Experiment { return Ok(report); }
+        // Each answer the Explore recorded is judged by itself, so a Define that sets a measure
+        // names every answer with the input made to give it. A speed check ran twelve pairs that
+        // answer no and one copy that answers yes; the judge timed only pairs that answer yes
+        // (2026-12-08). The Core reads that every answer has a line, or that none carries a reason.
+        #[cfg(feature = "world-cycles")]
+        if node.kind == NodeKind::Define {
+            let answers = self.project.explored_answers();
+            if !answers.is_empty() {
+                let said = report.get("by_answer").map(str::trim).unwrap_or("");
+                let reasoned_none = crate::approved_plan::said_none(said).is_some_and(|why| !why.is_empty());
+                if !reasoned_none {
+                    let lines: Vec<String> = said.split(['\n', ';']).map(|line| line.trim().to_lowercase()).collect();
+                    let missing: Vec<&str> = answers.iter().map(String::as_str)
+                        .filter(|answer| !lines.iter().any(|line| line.starts_with(&answer.to_lowercase()))).collect();
+                    if !missing.is_empty() {
+                        return Err(refused(crate::tr!("evidence.define_by_answer", missing = missing.join("; "))));
+                    }
+                }
+            }
+        }
         // Exploration contract: the Analysis answers the Define's one observation with a boolean,
         // true or false, and an Outcome is a success only when neither answer was false. The Core
         // reads the two declared values; whether they are honest is not something it can check.
@@ -263,6 +303,23 @@ impl ProjectSession {
                 if self.project.exploration_contract() && self.project.current_plan_item().is_some()
                     && report.get("against_item").is_none_or(|value| value.trim().is_empty()) {
                     return Err(refused(crate::locale::text("evidence.against_item_required")));
+                }
+                // A check this work made and failed is not dropped by going on to another. A
+                // stand-in failed in eleven variants over 35 minutes, was written off as something
+                // the request does not mention, and the method was delivered on the checks it
+                // passed (2026-12-08). Every earlier failure of the item is answered by reference;
+                // one that still fails cannot stand beside problem_solved: true.
+                #[cfg(feature = "world-cycles")]
+                if let Some(item) = self.project.current_plan_item() {
+                    let failures: Vec<String> = self.project.failures_seen(&item.id).iter().map(ToString::to_string).collect();
+                    let said = report.get("earlier_failures").unwrap_or("");
+                    let left: Vec<&str> = failures.iter().map(String::as_str).filter(|at| !said.contains(*at)).collect();
+                    if !left.is_empty() {
+                        return Err(refused(crate::tr!("evidence.earlier_failures", refs = left.join(", "))));
+                    }
+                    if said.to_lowercase().contains("still fails") && plain(report.get("problem_solved")) == Some("true") {
+                        return Err(refused(crate::locale::text("evidence.earlier_still_fails")));
+                    }
                 }
             }
             // A Hypothesis names the change it will make: an Experiment brings a state about, it does
