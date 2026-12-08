@@ -630,7 +630,7 @@ fn write_one_previous_cycle(out: &mut String, cycle: &Cycle) {
         }).collect();
         if !answers.is_empty() { projected.push((text("ctx.label.answers"), answers.join("\n"))); }
         if let Some(noted) = nodes.iter().rev().find(|node| node.kind == NodeKind::Interpretation).and_then(|node| node.report.as_ref()) {
-            for field in ["told_given", "real_input", "judged_by", "reference", "look_first", "keep_out", "user_unknown"] {
+            for field in ["told_given", "real_input", "judged_by", "reference", "look_first", "keep_out", "deadline", "user_unknown"] {
                 if let Some(said) = noted.get(field) { projected.push((field, said.to_string())); }
             }
         }

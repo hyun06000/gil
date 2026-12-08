@@ -57,6 +57,7 @@ cycle_kinds:
           - reference
           - look_first
           - keep_out
+          - deadline
           - user_unknown
 
       outcome:
