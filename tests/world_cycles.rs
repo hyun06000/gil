@@ -131,6 +131,9 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — seen in evidence/C2-answers.md", "seen in evidence/C2-empty.md")})), "close explore analysis with nothing left");
     let closed = close_cycle(&mut r, "explore", 2);
     assert!(everything(&closed).contains("interview"), "the receipt names the Interview as next: {closed}");
+    // The closing receipt says the three things the plan must keep: answers judged apart, the
+    // work judged where it is called, and a one-answer question being a confirmation.
+    assert!(everything(&closed).contains("따로 판정") && everything(&closed).contains("띄우지 않는") && everything(&closed).contains("확인"), "{closed}");
 
     // ── The Interview now opens, a plan with requirements is approved, and an Experiment runs.
     let opened = ok(r.model("gil_open", json!({"kind":"interview"})), "open interview");
@@ -167,4 +170,5 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     // A later session still reads what the Survey and the Explore recorded.
     let context = r.context();
     assert!(context.contains("survey") && context.contains("explore"), "{context}");
+    assert!(context.contains("이후 모든 단계에서 지킬 것") && context.contains("평균으로 판정하지 않습니다"), "{context}");
 }
