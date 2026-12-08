@@ -72,8 +72,19 @@ if [[ $TB_ARM == codex-gil-user ]]; then
   chmod -R a+rX "$kit"
   printf '{"mcpServers":{"gil":{"command":"python3","args":["/gil/gil_proxy.py","/gil/gil","/app","/logs/agent","user"]}}}\n' > "$work/gil.mcp.json"
   model="openai/${TB_CODEX_MODEL:-gpt-5.6-luna}"
+  # The user has a deadline, as a person would: the task's own agent time times the multiplier, in
+  # whole minutes. The persona says it in the first message and the minutes left in every later one.
+  minutes=$(python3 - "$task/task.toml" "$multiplier" <<'PY'
+import sys, tomllib
+with open(sys.argv[1], "rb") as file:
+    seconds = float(tomllib.load(file)["agent"]["timeout_sec"])
+print(int(seconds * float(sys.argv[2]) // 60))
+PY
+)
+  [[ $minutes =~ ^[0-9]+$ && $minutes -gt 0 ]] || { echo "the task names no agent time" >&2; exit 2; }
+  sed "s/TB_MINUTES/$minutes/g" "$base/coding/codex_gil_user_persona.md" > "$work/user-persona.md"
   OPENAI_API_KEY="$GIL_HARBOR_API_KEY" harbor run --path "$task" --agent codex --model "$model" \
-    --user-agent codex --user-model "$model" --bridge acp --user-persona-path "$base/coding/codex_gil_user_persona.md" \
+    --user-agent codex --user-model "$model" --bridge acp --user-persona-path "$work/user-persona.md" \
     --bridge-prompt-path "$base/coding/codex_gil_user_bridge.md" \
     --mcp-config "$work/gil.mcp.json" --mounts "[{\"type\":\"bind\",\"source\":\"$kit\",\"target\":\"/gil\",\"read_only\":true}]" \
     --env docker --agent-timeout-multiplier "$multiplier" --jobs-dir "$output" --job-name pair || rc=$?

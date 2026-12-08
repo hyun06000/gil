@@ -304,3 +304,22 @@ Run 47820514347 gave KS its first pass and two failures that the guidance could 
 
 The first two are also kept as one line in the Explore's context frame, so every later Define and
 Analysis reads them. All three are guidance; the Core checks none of them.
+
+## 16. A deadline from the user, and an answer that is the user's (2026-12-08)
+
+The full audit of run 48047590006 showed two things that hold in ordinary use too.
+
+- **The user's deadline.** The task statement names eight hours while the session is cut at ninety
+  minutes, and no agent mentioned a deadline. GIL is not given a clock: a person says how long
+  there is. The Survey now asks by when the work is needed and what counts when the time runs
+  out, and records it in `deadline`; the Explore's context frame keeps one line on it (read the
+  clock before anything long, keep the delivered folder in its best checked state). In the
+  benchmark the simulated user says the real limit in its first message and the minutes left in
+  every later one — the benchmark's part is the user's, not GIL's.
+- **An answer is the user's.** Closing Questions were closed with an earlier reply's words, once
+  before the reply came and once with nothing sent. A Question's `response` that repeats an
+  earlier Question's response word for word is refused unless the report carries `said_again`,
+  saying when the user said those words again and to what. A person who answers "yes" twice is
+  recorded with that field; a pasted answer is not.
+
+Both stay under `world-cycles` with the rest of this proposal until it is taken into the product.

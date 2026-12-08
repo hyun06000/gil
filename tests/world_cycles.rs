@@ -72,7 +72,8 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let bare = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":{"interpretation":"들었다"}}})), "a Survey Interpretation without what was told");
     assert!(everything(&bare).contains("told_given") && everything(&bare).contains("look_first"), "{bare}");
     assert!(everything(&bare).contains("real_input") && everything(&bare).contains("judged_by") && everything(&bare).contains("reference"), "{bare}");
-    let noted = "told_given: data/dates.csv 에 날짜가 두 형식으로 섞여 있다\nreal_input: 같은 형식의 더 큰 파일\njudged_by: none\nreference: none\nlook_first: data/dates.csv\nkeep_out: none\nuser_unknown: none\n";
+    assert!(everything(&bare).contains("deadline"), "{bare}");
+    let noted = "told_given: data/dates.csv 에 날짜가 두 형식으로 섞여 있다\nreal_input: 같은 형식의 더 큰 파일\njudged_by: none\nreference: none\nlook_first: data/dates.csv\nkeep_out: none\ndeadline: none\nuser_unknown: none\n";
     // A Survey defines nothing: the Interview's fields are refused by name.
     let defined = refused(r.model("gil_close", json!({"report":format!("{noted}major_problems: M1: 날짜를 맞춘다 — judged by 변환 결과\n")})), "a Survey that lays the work out");
     assert!(everything(&defined).contains("major_problems") && everything(&defined).contains("Interview"), "{defined}");
@@ -146,6 +147,13 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     for (kind, report) in [("question", QUESTION), ("interpretation", INTERPRETATION)] {
         let opened = ok(r.model("gil_open", json!({"kind":kind,"contract":CONTRACT})), kind);
         basis.push(step_ref(&opened, kind));
+        if kind == "question" {
+            // An answer is what the user said to this question: the Survey's reply, word for word,
+            // does not close another Question unless the report says the user said it again.
+            let copied = "question: 계획을 이대로 진행할까요\nchoices: 자유 응답\nresponse: data/dates.csv 에  날짜가 두 형식으로 섞여 있어요. 그 파일부터 보세요.\n";
+            let shut = refused(r.model("gil_close", json!({"report":copied})), "a Question closed with an earlier answer");
+            assert!(everything(&shut).contains("글자 그대로") && everything(&shut).contains("step:C1/S1") && everything(&shut).contains("said_again"), "{shut}");
+        }
         ok(r.model("gil_close", json!({"report":report})), kind);
     }
     let opened = ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");

@@ -1899,6 +1899,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 fields.insert("reference".into(), "none | what the user named to compare against or build on (a library and version, a tool, an earlier result) and where it can be got".into());
                 fields.insert("look_first".into(), "none | where the user said to look first".into());
                 fields.insert("keep_out".into(), "none | traps the user named and what must not be touched".into());
+                fields.insert("deadline".into(), "none: the user was asked and named no time | by when the user needs the work or how long there is, in their words, and what they said is taken as the result when the time runs out".into());
                 fields.insert("user_unknown".into(), "none | what the user said they do not know".into());
             }
             (CycleKind::Explore, kind) if kind.contains("analysis") => {

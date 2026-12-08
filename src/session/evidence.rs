@@ -113,6 +113,25 @@ impl ProjectSession {
         // what cannot be observed here together with how the means to observe it will be made.
         // A plan drawn straight from the request listed what was easy to check and left out what
         // the work is judged by (2026-11-27).
+        // An answer is what the user said to this question. Closing Questions were closed with the
+        // words of an earlier reply, once before the reply came and once with nothing sent at all
+        // (2026-12-08). The same words are refused until the report says the user said them again.
+        #[cfg(feature = "world-cycles")]
+        if node.kind == NodeKind::Question && report.get("said_again").is_none_or(|said| said.trim().is_empty()) {
+            let words = |said: &str| said.split_whitespace().collect::<Vec<_>>().join(" ");
+            let now = report.get("response").map(words).unwrap_or_default();
+            if !now.is_empty() {
+                for earlier in self.project.cycles().nodes() {
+                    for step in earlier.steps().nodes() {
+                        if step.kind != NodeKind::Question { continue; }
+                        let Some(before) = step.report.as_ref().and_then(|report| report.get("response")) else { continue; };
+                        if words(before) == now {
+                            return Err(SessionError::Evidence(crate::tr!("evidence.answer_repeats", step = earlier.step_ref(step.id))));
+                        }
+                    }
+                }
+            }
+        }
         // A Survey defines nothing: the fields that lay the work out belong to the Interview, after
         // the world was looked at. All three first Surveys carried them, written from the request
         // alone before anything was run (2026-12-07).
