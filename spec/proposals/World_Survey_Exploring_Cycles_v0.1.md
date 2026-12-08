@@ -323,3 +323,39 @@ The full audit of run 48047590006 showed two things that hold in ordinary use to
   recorded with that field; a pasted answer is not.
 
 Both stay under `world-cycles` with the rest of this proposal until it is taken into the product.
+
+## 17. Checks this work made are not the world (2026-12-09)
+
+Run 48136071713 (full ninety minutes, all three unsolved) failed three ways with one root: the
+work judged itself on something it had made, and what it had made was not what it is judged on.
+
+- A form was built to post to a server the judge never starts. The Explore had written "no
+  external service is running"; the paragraph that says so was shown once, four calls before the
+  design was chosen.
+- A speed check ran twelve pairs that answer no and one copy that answers yes; the judge timed
+  only pairs that answer yes.
+- A solver stayed inside one kind of method for 83 minutes. A check the work made failed in
+  eleven variants and was then left out as "not mentioned by the request".
+
+Four additions, each something a person using GIL would want too:
+
+- **What must be running.** The first plan's Interpretation carries `needs_running`: everything
+  that must be running or present where the delivered work is called, with whether the Explore
+  saw it there. A way that needs something not seen there is asked of the user as something
+  they must keep running, beside the way that needs nothing more.
+- **The work checks itself.** The same Interpretation carries `checks_itself`: what the
+  delivered work measures on its real input when it runs and what it does when the measure is
+  bad. A bare none is refused when the Explore recorded something that exists only at run time.
+  The two sentences on this, issued until now only at a closing Interview, are also said when
+  the first plan is drawn and at the Hypothesis after a failure.
+- **Every answer by name.** Where the Explore's `by_answer` lists answers, each Experiment
+  Define carries `by_answer` with one line per answer (the input made to give it, made the way
+  the real one comes about, and the condition on it alone), or none with a reason.
+- **A failed check stays.** An Analysis of an item that has failed before carries
+  `earlier_failures`: one line per earlier failed Outcome, by reference: passes now, still
+  fails, or let go with what the world shows. `still fails` beside `problem_solved: true` is
+  refused: the item is held to the worst of the checks made for it.
+
+The Core reads that the fields are written, that answers and references are all named, and the
+one contradiction above. Whether what is written is right stays the model's judgment. No count
+is limited. All four stay under `world-cycles`.

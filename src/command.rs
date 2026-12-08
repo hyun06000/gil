@@ -1606,6 +1606,30 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     } else if opened.kind == NodeKind::Define {
         out.push_str(text("cmd.opened_define_note"));
     }
+    // World-first order: what the Explore's closing receipt said once is said again where it is
+    // used. The first plan is drawn where the work will be judged; a Define names every answer
+    // the Explore recorded; after a failure the next Hypothesis and Analysis answer for it.
+    #[cfg(feature = "world-cycles")]
+    {
+        let project = session.project();
+        if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Interpretation && !project.plan_approved_in_chain() && project.explored("input_kinds").is_some() {
+            out.push_str(text("cmd.opened_world_plan_note"));
+        }
+        if cycle.kind() == CycleKind::Experiment {
+            let failures = project.current_plan_item().map(|item| project.failures_seen(&item.id)).unwrap_or_default();
+            let refs = failures.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+            match opened.kind {
+                NodeKind::Define if !project.explored_answers().is_empty() => {
+                    let answers: String = project.explored("by_answer").unwrap_or_default().split(['\n', ';']).map(str::trim)
+                        .filter(|line| !line.is_empty()).map(|line| format!("    {line}\n")).collect();
+                    out.push_str(&tr!("cmd.opened_define_answers", answers = answers));
+                }
+                NodeKind::Hypothesis if !failures.is_empty() => out.push_str(&tr!("cmd.opened_hypothesis_after_failure", refs = refs)),
+                NodeKind::Analysis if !failures.is_empty() => out.push_str(&tr!("cmd.opened_analysis_earlier_failures", refs = refs)),
+                _ => {}
+            }
+        }
+    }
     match (cycle.kind(), opened.kind) {
         (CycleKind::Survey, NodeKind::Question) => out.push_str(text("cmd.opened_survey_question_note")),
         (CycleKind::Survey, NodeKind::Interpretation) => out.push_str(text("cmd.opened_survey_noting_note")),
@@ -1939,6 +1963,20 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             fields.insert("edge_cases".into(), "inputs and conditions the request implies but does not spell out, one per line".into());
             fields.insert("hardest".into(), "the part most likely to fail, and why".into());
             fields.insert("not_observable_here".into(), "none | what cannot be observed here, what that leaves unknown about the real input, and what the delivered work does about it when it runs (what it measures then, how it adjusts, what margin it keeps)".into());
+        }
+        #[cfg(feature = "world-cycles")]
+        {
+            if interview && subject.contains("interpretation") && !project.plan_approved_in_chain() && project.explored("input_kinds").is_some() {
+                fields.insert("needs_running".into(), "none: the delivered work does its work in the process that calls it | everything that must be running or present where it is called (a server, a service, another process, a file made elsewhere), each with whether the Explore's only_at_run_time saw it there".into());
+                fields.insert("checks_itself".into(), "what the delivered work measures on its real input when it runs (a residual, a held-out part, a count against what was expected) and what it does when the measure is bad | none — why nothing of the real input can be measured then".into());
+            }
+            if subject.contains("define") && project.current_cycle().kind() == CycleKind::Experiment && !project.explored_answers().is_empty() {
+                fields.insert("by_answer".into(), "one line per answer the Explore recorded, starting with the answer: the input made to give it, made the way the request says the real one comes about, and the condition on it alone | none — why this condition is not a measure the answers differ in".into());
+            }
+            if subject.contains("analysis") && project.current_cycle().kind() == CycleKind::Experiment
+                && project.current_plan_item().is_some_and(|item| !project.failures_seen(&item.id).is_empty()) {
+                fields.insert("earlier_failures".into(), "one line per earlier failed Outcome of this item, starting with its step reference: passes now, seen in <evidence file> | still fails | let go: <what the request, the user's words or the reference shows>".into());
+            }
         }
         if subject.contains("hypothesis") {
             fields.insert("change".into(), "what you will change, in which files".into());
