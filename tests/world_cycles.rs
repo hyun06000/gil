@@ -174,6 +174,9 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
             // Something exists only at run time, so a bare none is not an answer.
             let none = refused(r.model("gil_close", json!({"report":format!("{report}needs_running: none\nchecks_itself: none\n")})), "a bare none where something is met only at run time");
             assert!(everything(&none).contains("only_at_run_time"), "{none}");
+            // The line is read again beside every later check: a sentence that means none is written as none.
+            let loose = refused(r.model("gil_close", json!({"report":format!("{report}needs_running: 따로 띄울 것은 없다\nchecks_itself: 행 수를 센다\n")})), "a needs_running that neither says none nor lists");
+            assert!(everything(&loose).contains("none 으로 시작"), "{loose}");
             ok(r.model("gil_close", json!({"report":format!("{report}needs_running: none\nchecks_itself: 변환하지 못한 행 수를 세어 0 이 아니면 그 행을 알린다\n")})), kind);
             continue;
         }
@@ -211,7 +214,11 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     assert!(everything(&bare).contains("asks"), "{bare}");
     let none = refused(r.model("gil_close", json!({"report":format!("{method}asks: 형식이 섞여 있어 행마다 판정해야 한다\nother_ways: none\nswitch_when: 없음\n")})), "a bare none for other ways");
     assert!(everything(&none).contains("other_ways"), "{none}");
-    let ways = "asks: 형식이 섞여 있어 행마다 판정해야 한다\nother_ways: 정규식 대신 날짜 해석기로 행마다 해석한다 — 느리지만 형식을 덜 놓친다\nswitch_when: 정규식이 놓치는 형식이 하나라도 나오면 해석기로 옮긴다\n";
+    // Something is met only at run time: the first Hypothesis says what the work measures on it then.
+    assert!(everything(&h).contains("on_arrival") && everything(&h).contains("그 밖에 떠 있는 것은 없다") && everything(&h).contains("0 이 아니면 그 행을 알린다"), "{h}");
+    let unmet = refused(r.model("gil_close", json!({"report":format!("{method}asks: 형식이 섞여 있어 행마다 판정해야 한다\nother_ways: 날짜 해석기로 해석한다\nswitch_when: 놓치는 형식이 나오면\n")})), "a first Hypothesis without on_arrival");
+    assert!(everything(&unmet).contains("on_arrival") && everything(&unmet).contains("평가받는 전체"), "{unmet}");
+    let ways = "on_arrival: 모든 행에서 변환하지 못한 행 수를 세어 0 이 아니면 그 행을 알린다. 허용 시간은 거의 쓰지 않는다\nasks: 형식이 섞여 있어 행마다 판정해야 한다\nother_ways: 정규식 대신 날짜 해석기로 행마다 해석한다 — 느리지만 형식을 덜 놓친다\nswitch_when: 정규식이 놓치는 형식이 하나라도 나오면 해석기로 옮긴다\n";
     ok(r.model("gil_close", json!({"report":format!("{method}{ways}")})), "close first hypothesis");
     let verify = |r: &mut Rig, n: u32| {
         let v = ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
@@ -227,14 +234,29 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
         ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome_ref, back)})), "close experiment");
         outcome_ref
     };
-    verify(&mut r, c4);
+    // A Verify that changes a file its Hypothesis did not name says so: the Core lists the file.
+    {
+        let v = ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
+        assert!(everything(&v).contains("changed_unplanned"), "{v}");
+        let verify_ref = step_ref(&v, "verify");
+        r.write("evidence/C4.md", "벗어나는 값 1건\n");
+        r.write("src/convert.txt", "모양 검사를 조였다\n");
+        let report = format!("execution: 합성 자료를 관측했다\nresult: 관측했다\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C4.md\n");
+        let silent = refused(r.c.call("gil_close", verify_args(&r.root, &verify_ref, &report)), "a Verify that changed an unnamed file");
+        assert!(everything(&silent).contains("바뀐 파일") && everything(&silent).contains("src/convert.txt") && !everything(&silent).contains("evidence/C4.md"), "{silent}");
+        ok(r.c.call("gil_close", verify_args(&r.root, &verify_ref, &format!("{report}changed_unplanned: src/convert.txt 의 모양 검사를 조였다. 그 뒤 항목이 든 입력으로 돌린 확인은 없다\n"))), "close verify");
+    }
     let opened = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    assert!(everything(&opened).contains("항목이 든 입력으로 돌린 확인은 없다") && everything(&opened).contains("on_arrival"), "{opened}");
     // The plan's own line is set beside the check, with the three things a check says of itself.
     assert!(everything(&opened).contains("needs_running") && everything(&opened).contains("started_or_replaced"), "{opened}");
     assert!(everything(&opened).contains("spread") && everything(&opened).contains("check_checked") && everything(&opened).contains("넘나들면"), "{opened}");
     let bare = refused(r.model("gil_close", json!({"report":analysis_report(true)})), "an Analysis that says nothing of its check");
     assert!(everything(&bare).contains("started_or_replaced"), "{bare}");
-    let own = "spread: none\ncheck_checked: none: 요청의 자료 그대로다\n";
+    // none says the check is the request's own: it names a file the request came with.
+    let claimed = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: none: 요청 자신의 확인이다\n", analysis_report(true))})), "none over a check that names nothing of the request");
+    assert!(everything(&claimed).contains("요청과 함께 온"), "{claimed}");
+    let own = "spread: none\ncheck_checked: none: data/dates.csv 요청의 자료 그대로다\n";
     // The plan said nothing needs to be running: a check that started a server is not `same`.
     let served = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: 시험용 서버를 띄웠다\n{own}", analysis_report(true))})), "same over a check that started a server");
     assert!(everything(&served).contains("띄운 것이 떠 있지 않고"), "{served}");
@@ -255,12 +277,25 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     assert!(everything(&h).contains("largest_left") && !everything(&h).contains("종류가 다른 길"), "{h}");
     let aimless = refused(r.model("gil_close", json!({"report":method})), "a Hypothesis after a failure that says nothing of what is left");
     assert!(everything(&aimless).contains("largest_left"), "{aimless}");
-    ok(r.model("gil_close", json!({"report":format!("{method}largest_left: none: 실패는 측정이 아니었다\n")})), "close hypothesis");
+    assert!(everything(&h).contains("switch_answer") && everything(&h).contains("모든 행에서 변환하지 못한 행 수"), "{h}");
+    let stays = refused(r.model("gil_close", json!({"report":format!("{method}largest_left: none: 실패는 측정이 아니었다\n")})), "a Hypothesis after a failure that does not answer its own switch_when");
+    assert!(everything(&stays).contains("switch_answer") && everything(&stays).contains("came"), "{stays}");
+    ok(r.model("gil_close", json!({"report":format!("{method}largest_left: none: 실패는 측정이 아니었다\nswitch_answer: not come: 정규식이 놓친 형식은 0건이다\n")})), "close hypothesis");
     verify(&mut r, c5);
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
-    ok(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\n{own}", analysis_report(false))})), "close analysis");
+    // What was named unverified does not become none over the same Verify.
+    let good = format!("{}started_or_replaced: none\n{own}", analysis_report(false));
+    let named = refused(r.model("gil_close", json!({"report":format!("{good}unverified: 빈 값 행은 보지 못했다\n")})), "true over something unverified");
+    assert!(everything(&named).contains("unverified"), "{named}");
+    let dropped = refused(r.model("gil_close", json!({"report":good})), "none over the same Verify after naming something unverified");
+    assert!(everything(&dropped).contains("새로 본 것이 없습니다") && everything(&dropped).contains("빈 값 행은 보지 못했다"), "{dropped}");
+    ok(r.model("gil_close", json!({"report":good.replace("against_item: same", "against_item: 빈 값 행은 이 Define 이 묻지 않았다")})), "close analysis");
     finish(&mut r, c5, false, None);
     assert_eq!(r.experiments("R1"), vec![("cycle:C4".to_owned(), "failure".to_owned()), ("cycle:C5".to_owned(), "success".to_owned())]);
+    // A later proposal may leave out scope and items: the approved ones are kept, so the call is
+    // read as a proposal and refused only for where it stands (no Synthesis is open here).
+    let kept = refused(r.model("gil_plan_propose", json!({"draft":{"synthesis":{"statement":"닫는다","basis_refs":"step:C3/S1","exploration_checklist":"R1"}}})), "a proposal outside a Synthesis");
+    assert!(everything(&kept).contains("먼저 Synthesis"), "{kept}");
     // A later session still reads what the Survey and the Explore recorded.
     let context = r.context();
     assert!(context.contains("survey") && context.contains("explore"), "{context}");

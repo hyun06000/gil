@@ -1619,6 +1619,9 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
         if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Interpretation && !project.plan_approved_in_chain() && project.explored("input_kinds").is_some() {
             out.push_str(text("cmd.opened_world_plan_note"));
         }
+        if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Synthesis && project.plan_approved_in_chain() {
+            out.push_str(text("cmd.opened_synthesis_kept"));
+        }
         if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Question && project.plan_approved_in_chain() {
             if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_question_planned", planned = planned.trim())); }
         }
@@ -1637,8 +1640,25 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                                 switch = project.first_way(&item.id, "switch_when").unwrap_or_default().trim())),
                             Some(_) => {}
                         }
+                        // What the Explore saw only at run time, and what the plan said the work
+                        // measures then, are read where a method is taken.
+                        if let Some(at_run_time) = project.explored("only_at_run_time").filter(|said| !said.trim().is_empty() && !none(said)) {
+                            match project.first_way(&item.id, "on_arrival") {
+                                None => out.push_str(&tr!("cmd.opened_hypothesis_arrival", at_run_time = at_run_time.trim(),
+                                    checks = project.planned("checks_itself").unwrap_or_default().trim())),
+                                Some(arrival) if !failures.is_empty() => out.push_str(&tr!("cmd.opened_hypothesis_own_arrival", arrival = arrival.trim())),
+                                Some(_) => {}
+                            }
+                        }
                     }
                     NodeKind::Analysis => {
+                        if let Some(said) = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Verify && node.is_closed())
+                            .and_then(|node| node.report.as_ref()?.get("changed_unplanned")).filter(|said| !said.trim().is_empty() && !none(said)) {
+                            out.push_str(&tr!("cmd.opened_analysis_unplanned", said = said.trim()));
+                        }
+                        if let Some(arrival) = project.first_way(&item.id, "on_arrival").filter(|said| !none(said)) {
+                            out.push_str(&tr!("cmd.opened_analysis_arrival", arrival = arrival.trim()));
+                        }
                         if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_analysis_planned", planned = planned.trim())); }
                         out.push_str(text("cmd.opened_analysis_check"));
                     }
@@ -1994,7 +2014,11 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                     fields.insert("asks".into(), "what the problem itself asks of any method, read from its own terms before a method is taken (what makes it stiff, slow, large or ambiguous, what is fixed before the judged part begins)".into());
                     fields.insert("other_ways".into(), "ways of another kind than the one taken, one per line, each with what it would cost and what it would gain | none — why the problem allows one kind only".into());
                     fields.insert("switch_when".into(), "the result that would move this work to which of those ways".into());
+                    if project.explored("only_at_run_time").is_some_and(|said| !said.trim().is_empty() && crate::approved_plan::said_none(&said).is_none()) {
+                        fields.insert("on_arrival".into(), "what the delivered work measures on the input it first meets when it runs, over the whole of what is judged and not only where it begins; what it does when that measure is bad; how much of the time it is allowed it uses | none — why this item meets nothing first at run time".into());
+                    }
                 } else if !project.failures_seen(&item.id).is_empty() {
+                    fields.insert("switch_answer".into(), "came: <the measure beside what switch_when named>, and the way taken now or why the one in hand stays | not come: <the measure that shows it>".into());
                     fields.insert("largest_left".into(), "of what the failed check still shows (time, error, failing cases), the largest part and where it was measured | none: the failure was not a measure".into());
                 }
             }
@@ -2003,11 +2027,15 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                     fields.insert("started_or_replaced".into(), "none | everything this check started for itself (a server, a service, another process) or put a stand-in in place of (a mock, a stub, a fake), each by name".into());
                 }
                 fields.insert("spread".into(), "none: the condition is not a number against a line | the values of the same check run again on the same inputs, lowest to highest; a range that crosses the line is not met".into());
-                fields.insert("check_checked".into(), "none: the check is the request's own (its tests, its reference, its files) | for a check made here: the known-right answer put through it and what the check said of it, seen in <evidence file> | not checked".into());
+                fields.insert("check_checked".into(), "none: <the file the request came with, or the item's command, that is the check> | for a check made here (a test, a harness, an input this work wrote): the known-right answer put through it and what the check said of it, seen in <evidence file> | not checked".into());
             }
         }
         if subject.contains("hypothesis") {
             fields.insert("change".into(), "what you will change, in which files".into());
+        }
+        #[cfg(feature = "world-cycles")]
+        if subject.contains("verify") && project.current_cycle().kind() == CycleKind::Experiment && project.current_plan_item().is_some() {
+            fields.insert("changed_unplanned".into(), "none: this Verify changed only the files the Hypothesis's change named | for each other file it changed: what changed and why, and which check ran after it on an input that holds what the change looks at".into());
         }
         if subject.contains("outcome") && project.current_cycle().kind() == CycleKind::Experiment {
             fields.insert("changed".into(), "on failure: what this Experiment changed in the files".into());

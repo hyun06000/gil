@@ -90,6 +90,18 @@ const ITEM_SHAPE: &str = "{id, part_of, question, observation, command, source}"
 pub(super) fn accept(name: &str, input: &mut Value) -> Result<(), String> {
     if name != "gil_plan_propose" { return Ok(()); }
     let approved = approved_plan(input);
+    // A later proposal keeps the approved scope and items: left out, they are filled in as they
+    // stand. Retyping them cost two refusals over one changed word (2026-12-09).
+    #[cfg(feature = "world-cycles")]
+    if approved.is_some() && input.pointer("/draft/items").is_none() && input.get("draft").is_some_and(Value::is_object) {
+        let kept = (|| { let s = session(input.get("project_root")?.as_str()?).ok()?; let p = s.project();
+            Some(p.approved_plan()?.active(p.current_chain()?)?.draft.clone()) })();
+        if let (Some(kept), Some(draft)) = (kept, input.get_mut("draft").and_then(Value::as_object_mut)) {
+            draft.insert("items".into(), serde_json::to_value(&kept.items).map_err(|e| e.to_string())?);
+            if !draft.contains_key("scope") { draft.insert("scope".into(), serde_json::to_value(&kept.scope).map_err(|e| e.to_string())?); }
+            return Ok(());
+        }
+    }
     let listed = (|| session(input.get("project_root")?.as_str()?).ok()?.project().listed_major_problems())();
     let Some(items) = input.pointer_mut("/draft/items").and_then(Value::as_array_mut) else { return Ok(()); };
     let wrong = |why: &str| format!("gil_plan_propose: every item is exactly {ITEM_SHAPE}, all nonblank strings. {why} observation is the ONE observation that decides the question; if a problem needs more than one, it is more than one item. command is the command that makes that observation here, with what is in this environment — if no command here can make it yet, making the means to observe it is an item of its own that comes first; do not leave out what the work is judged by. source quotes the sentence of the user's request the problem comes from. Nothing was recorded; correct the items and send the call once more.");
@@ -359,6 +371,10 @@ pub(super) fn catalog(mut tools: Vec<Tool>) -> Vec<Tool> {
             "basis_refs":{"type":"string","description":crate::cycle::BASIS_REFS_RULES,"examples":["step:C5/S1\nstep:C5/S2"]},
             "exploration_checklist":{"type":"string","description":"All items IDs in the same order, one per line."},
             "chain_verdict":{"type":"string","description":"For Closing only: success or failure."}},"description":"Complete Synthesis Report fields, including statement, basis_refs and exploration_checklist (item IDs, one per line in order); omit approved, plan_revision, plan_digest."}}});
+    #[cfg(feature = "world-cycles")]
+    let draft = { let mut draft = draft; draft["required"] = json!(["synthesis"]);
+        draft["description"] = json!("In a later proposal of a Chain whose plan is approved, scope and items may be left out: the approved ones are kept as they stand. Send items only to add new ones, with every approved item beside them.");
+        draft };
     for (name, description, schema, app, read) in [
         (
             "gil_plan_propose",
