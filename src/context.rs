@@ -637,7 +637,7 @@ fn write_one_previous_cycle(out: &mut String, cycle: &Cycle) {
     }
     if cycle.kind() == crate::CycleKind::Explore {
         if let Some(read) = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref()) {
-            for field in ["given", "ran", "reference", "only_at_run_time", "input_kinds", "by_answer", "measure", "cannot_be_seen", "told_vs_seen", "unanswered"] {
+            for field in ["given", "ran", "reference", "only_at_run_time", "before_judged", "input_kinds", "by_answer", "measure", "cannot_be_seen", "told_vs_seen", "unanswered"] {
                 if let Some(said) = read.get(field) { projected.push((field, said.to_string())); }
             }
             // What the Explore's closing receipt said once, kept where every later Define and

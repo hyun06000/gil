@@ -931,17 +931,23 @@ impl Project {
             .steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Analysis)
             .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned))
     }
-    /// The answers the Explore's by_answer lists, one per line or `;`: the words before the dash
-    /// (or colon) of each line, as written. Empty when by_answer says none.
+    /// A field of the Chain's plan-drawing reading: the latest Interview Interpretation that
+    /// wrote it. What the plan said of where the work is judged is read again by every later check.
     #[cfg(feature = "world-cycles")]
-    pub fn explored_answers(&self) -> Vec<String> {
-        let Some(said) = self.explored("by_answer") else { return Vec::new() };
-        if said.trim().is_empty() || said_none(&said).is_some() { return Vec::new(); }
-        said.split(['\n', ';']).map(str::trim).filter(|line| !line.is_empty())
-            .map(|line| line.split(['—', '–']).next().unwrap_or(line))
-            .map(|name| name.split(" - ").next().unwrap_or(name))
-            .map(|name| name.trim().trim_end_matches(':').trim().to_owned())
-            .filter(|name| !name.is_empty()).collect()
+    pub fn planned(&self, field: &str) -> Option<String> {
+        self.current_chain()?.cycles().nodes().iter().rev().filter(|cycle| cycle.kind() == crate::CycleKind::Interview)
+            .flat_map(|cycle| cycle.steps().nodes().iter().rev()).filter(|node| node.kind == NodeKind::Interpretation)
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned)).filter(|said| !said.trim().is_empty())
+    }
+    /// A field of the first Hypothesis, among the Experiments linked to an item, that wrote it:
+    /// the ways the work named before it took one, in its own words.
+    #[cfg(feature = "world-cycles")]
+    pub fn first_way(&self, requirement_id: &str, field: &str) -> Option<String> {
+        let (state, chain) = (self.approved_plan()?, self.current_chain()?);
+        state.linked(requirement_id)
+            .filter_map(|execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref))
+            .flat_map(|cycle| cycle.steps().nodes().iter()).filter(|node| node.kind == NodeKind::Hypothesis)
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned)).filter(|said| !said.trim().is_empty())
     }
     /// What each Experiment linked to an item since the last closed Interview said its next
     /// question was for and what it gave up: (Cycle, verdict, next_from, gave_up) of its last

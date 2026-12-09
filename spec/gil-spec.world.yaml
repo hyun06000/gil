@@ -135,6 +135,7 @@ cycle_kinds:
           - ran
           - reference
           - only_at_run_time
+          - before_judged
           - input_kinds
           - by_answer
           - measure
