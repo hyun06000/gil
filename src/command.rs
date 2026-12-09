@@ -1624,6 +1624,11 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
         }
         if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Question && project.plan_approved_in_chain() {
             if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_question_planned", planned = planned.trim())); }
+            // By when the work is needed, in the user's words: a Chain closed with an hour left
+            // and no word of the time in sight since its first minute (2026-12-09).
+            if let Some(deadline) = project.surveyed("deadline").filter(|said| !none(said)) {
+                out.push_str(&tr!("cmd.opened_question_deadline", deadline = deadline.trim()));
+            }
         }
         if cycle.kind() == CycleKind::Experiment {
             if let Some(item) = project.current_plan_item() {
@@ -1645,7 +1650,8 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                         if let Some(at_run_time) = project.explored("only_at_run_time").filter(|said| !said.trim().is_empty() && !none(said)) {
                             match project.first_way(&item.id, "on_arrival") {
                                 None => out.push_str(&tr!("cmd.opened_hypothesis_arrival", at_run_time = at_run_time.trim(),
-                                    checks = project.planned("checks_itself").unwrap_or_default().trim())),
+                                    checks = project.planned("checks_itself").unwrap_or_default().trim(),
+                                    how_much = project.explored("how_much").unwrap_or_default().trim())),
                                 Some(arrival) if !failures.is_empty() => out.push_str(&tr!("cmd.opened_hypothesis_own_arrival", arrival = arrival.trim())),
                                 Some(_) => {}
                             }
@@ -1661,6 +1667,11 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                         }
                         if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_analysis_planned", planned = planned.trim())); }
                         out.push_str(text("cmd.opened_analysis_check"));
+                        // What the Explore read of how the work is met where it is judged, beside
+                        // the request's own sentence: the check is held against these.
+                        let read = |field: &str| project.explored(field).filter(|said| !said.trim().is_empty()).unwrap_or_else(|| "—".into());
+                        out.push_str(&tr!("cmd.opened_analysis_differs", source = if item.source.is_empty() { "—" } else { item.source.trim() },
+                            before = read("before_judged").trim(), at_run_time = read("only_at_run_time").trim(), how_much = read("how_much").trim()));
                     }
                     _ => {}
                 }
@@ -1969,6 +1980,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 fields.insert("reference".into(), "none named | what the request names to compare against or build on, where it was got (outside the project folder) and what running it showed".into());
                 fields.insert("only_at_run_time".into(), "none | what exists only when the delivered work runs, and what the delivered work itself can call or measure of it then; what calls its entry point when it is judged, from where, and what is not running there".into());
                 fields.insert("before_judged".into(), "none: nothing of the delivered work runs before the part that is judged | what happens before the judged or measured part begins in which the delivered work is already called or its inputs are built through it (objects constructed through its classes, set-up, loading), and what it could have ready by then".into());
+                fields.insert("how_much".into(), "not said: the request does not say how much the work is handed when it is judged | what the request says of it (how many, how many different values, how large), in its words".into());
                 fields.insert("input_kinds".into(), "one line per kind of real input the request's words allow (each answer of a yes/no, each form, each size): <kind> — seen in <evidence file> | not seen".into());
                 fields.insert("by_answer".into(), "none: the delivered work returns no fixed set of answers | one line per answer it can return on the real input (True / False, accept / reject, each class): <answer> — an input made to give it, seen in <evidence file>, with the request's measure on it | not seen".into());
                 fields.insert("measure".into(), "none | per kind, what the request's own measure (time, error, pass or fail) came to on the reference or the existing code; kinds that differ in it are different problems".into());
@@ -2015,7 +2027,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                     fields.insert("other_ways".into(), "ways of another kind than the one taken, one per line, each with what it would cost and what it would gain | none — why the problem allows one kind only".into());
                     fields.insert("switch_when".into(), "the result that would move this work to which of those ways".into());
                     if project.explored("only_at_run_time").is_some_and(|said| !said.trim().is_empty() && crate::approved_plan::said_none(&said).is_none()) {
-                        fields.insert("on_arrival".into(), "what the delivered work measures on the input it first meets when it runs, over the whole of what is judged and not only where it begins; what it does when that measure is bad; how much of the time it is allowed it uses | none — why this item meets nothing first at run time".into());
+                        fields.insert("on_arrival".into(), "what the delivered work measures on the input it first meets when it runs, over the whole of what is judged and not only where it begins; what it does when that measure is bad; how much of the time it is allowed it uses, what its time grows with as it is handed more (per point, per different value), and what it does when that would pass the limit | none — why this item meets nothing first at run time".into());
                     }
                 } else if !project.failures_seen(&item.id).is_empty() {
                     fields.insert("switch_answer".into(), "came: <the measure beside what switch_when named>, and the way taken now or why the one in hand stays | not come: <the measure that shows it>".into());
@@ -2027,6 +2039,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                     fields.insert("started_or_replaced".into(), "none | everything this check started for itself (a server, a service, another process) or put a stand-in in place of (a mock, a stub, a fake), each by name".into());
                 }
                 fields.insert("spread".into(), "none: the condition is not a number against a line | the values of the same check run again on the same inputs, lowest to highest; a range that crosses the line is not met".into());
+                fields.insert("check_differs".into(), "none: this check meets the work as the request's sentence and the Explore's lines say it is met | each difference: what its input was built through, how much it was handed, what it measured, against what those lines say".into());
                 fields.insert("check_checked".into(), "none: <the file the request came with, or the item's command, that is the check> | for a check made here (a test, a harness, an input this work wrote): the known-right answer put through it and what the check said of it, seen in <evidence file> | not checked".into());
             }
         }

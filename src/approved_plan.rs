@@ -931,6 +931,13 @@ impl Project {
             .steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Analysis)
             .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned))
     }
+    /// A field of what the Chain's Survey noted (its last Interpretation), as written.
+    #[cfg(feature = "world-cycles")]
+    pub fn surveyed(&self, field: &str) -> Option<String> {
+        self.current_chain()?.cycles().nodes().iter().rev().find(|cycle| cycle.kind() == crate::CycleKind::Survey)?
+            .steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Interpretation)
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned)).filter(|said| !said.trim().is_empty())
+    }
     /// A field of the Chain's plan-drawing reading: the latest Interview Interpretation that
     /// wrote it. What the plan said of where the work is judged is read again by every later check.
     #[cfg(feature = "world-cycles")]

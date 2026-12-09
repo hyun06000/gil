@@ -136,6 +136,7 @@ cycle_kinds:
           - reference
           - only_at_run_time
           - before_judged
+          - how_much
           - input_kinds
           - by_answer
           - measure
