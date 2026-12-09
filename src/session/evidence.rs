@@ -3,6 +3,11 @@
 use super::*;
 use std::collections::BTreeSet;
 
+/// What an Analysis step was last refused for naming as unverified while answering true: the
+/// Verify it stood on and the words. Kept for this server's life; a new Verify clears the hold.
+#[cfg(feature = "world-cycles")]
+static NAMED_UNVERIFIED: std::sync::Mutex<std::collections::BTreeMap<String, (String, String)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
 fn refused(reason: impl Into<String>) -> SessionError {
     SessionError::Evidence(reason.into())
 }
@@ -81,6 +86,33 @@ impl ProjectSession {
             if !changed.is_empty() {
                 changed.truncate(12);
                 return Err(refused(crate::tr!("evidence.explore_changed_world", paths = changed.join(", "))));
+            }
+        }
+        // A Verify changes what its Hypothesis said it would. An Experiment that was to run the
+        // package commands tightened a shape check in its Verify, wrote "no implementation change
+        // was needed", and the one grader check that met the new rule failed (2026-12-09). The
+        // Core sees which files changed; files the Hypothesis's change did not name are listed,
+        // and the Verify says of each what changed and what ran after it.
+        #[cfg(feature = "world-cycles")]
+        if self.project.current_cycle().kind() == CycleKind::Experiment && self.project.current_plan_item().is_some() {
+            let cycle = self.project.current_cycle();
+            let named = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Hypothesis && node.is_closed())
+                .and_then(|node| node.report.as_ref()?.get("change")).unwrap_or("").to_owned();
+            let beside: BTreeSet<&str> = declared_paths.iter().filter_map(|path| path.rsplit_once('/').map(|(dir, _)| dir)).collect();
+            let names = |path: &str| named.contains(path) || path.rsplit('/').next().is_some_and(|file| named.contains(file))
+                || path.match_indices('/').any(|(at, _)| named.contains(&path[..=at]));
+            let mut unplanned: Vec<String> = found.paths().filter(|path| before.get(path) != found.get(path))
+                .chain(before.paths().filter(|path| found.get(path).is_none()))
+                .map(ToString::to_string)
+                .filter(|path| !declared_paths.contains(path) && plan_path.as_ref().map(ToString::to_string).as_ref() != Some(path))
+                .filter(|path| !path.rsplit_once('/').is_some_and(|(dir, _)| beside.contains(dir)) && !names(path))
+                .collect();
+            unplanned.sort();
+            unplanned.dedup();
+            let said = report.get("changed_unplanned").unwrap_or("");
+            if !unplanned.is_empty() && (said.trim().is_empty() || crate::approved_plan::said_none(said).is_some()) {
+                unplanned.truncate(12);
+                return Err(refused(crate::tr!("evidence.changed_unplanned", paths = unplanned.join(", "))));
             }
         }
         Ok(())
@@ -166,6 +198,13 @@ impl ProjectSession {
                 if report.get(field).is_none_or(|value| value.trim().is_empty()) {
                     return Err(SessionError::Evidence(crate::tr!("evidence.world_plan_field", field = field)));
                 }
+            }
+            // The line is read again by every later check: it begins with none, or lists one thing
+            // per line. A sentence that meant none ("No backend or other process is part of…")
+            // let a check that started a server close as the item's own observation (2026-12-09).
+            let running = report.get("needs_running").unwrap_or("");
+            if crate::approved_plan::said_none(running).is_none() && running.lines().any(|line| !line.trim().is_empty() && !line.contains(':')) {
+                return Err(SessionError::Evidence(crate::locale::text("evidence.needs_running_shape").into()));
             }
             let at_run_time = self.project.explored("only_at_run_time").unwrap_or_default();
             let met_then = !at_run_time.trim().is_empty() && crate::approved_plan::said_none(&at_run_time).is_none();
@@ -267,8 +306,22 @@ impl ProjectSession {
                 // benchmark") let a speed check that had dropped the graded pairs close as true
                 // (2026-11-30); what the item asks and this Define left out is said in against_item.
                 let nothing_left = unverified.eq_ignore_ascii_case("none");
+                // What was named unverified goes away by being seen. Seven such refusals were
+                // passed within seconds by writing none over the same Verify (2026-12-09): the
+                // Core remembers what this step was refused for, and none with `same` over the
+                // same Verify is refused again.
+                #[cfg(feature = "world-cycles")]
+                let seen_at = (format!("{}|{}", self.root().map(|root| root.display().to_string()).unwrap_or_default(), cycle.step_ref(here)),
+                    cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Verify && node.is_closed()).map(|node| cycle.step_ref(node.id).to_string()).unwrap_or_default());
                 if !nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("true")) {
+                    #[cfg(feature = "world-cycles")]
+                    if let Ok(mut named) = NAMED_UNVERIFIED.lock() { named.insert(seen_at.0.clone(), (seen_at.1.clone(), unverified.to_owned())); }
                     return Err(refused(crate::locale::text("evidence.unverified_but_true")));
+                }
+                #[cfg(feature = "world-cycles")]
+                if nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("true")) && report.get("against_item").is_some_and(crate::approved_plan::says_same)
+                    && let Some((_, was)) = NAMED_UNVERIFIED.lock().ok().and_then(|named| named.get(&seen_at.0).filter(|(verify, _)| *verify == seen_at.1).cloned()) {
+                    return Err(refused(crate::tr!("evidence.unverified_dropped", was = was)));
                 }
                 // unknown says the deciding observation was not made; then what was not seen is named.
                 if nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("unknown")) {
@@ -310,6 +363,21 @@ impl ProjectSession {
                     if report.get("check_checked").is_some_and(|said| said.trim().to_lowercase().starts_with("not checked")) {
                         return Err(refused(crate::locale::text("evidence.check_unchecked")));
                     }
+                    // none says the check is the request's own: then it names a file the request
+                    // came with (one in the world before any work) or the item's own command. Five
+                    // Analyses wrote none over tests the work itself had written (2026-12-09).
+                    if let Some(why) = report.get("check_checked").and_then(crate::approved_plan::said_none) {
+                        let item = self.project.current_plan_item().expect("checked above");
+                        let by_command = !item.command.trim().is_empty() && why.contains(item.command.trim());
+                        let came_with = self.project.current_chain().and_then(|chain| self.project.world_manifest(chain.entry_snapshot()))
+                            .and_then(|address| self.store().ok()?.read_manifest(address).ok());
+                        if let Some(came_with) = came_with.filter(|_| !by_command) {
+                            let named = why.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '(' | ')' | '`' | '"' | '\''))
+                                .map(|word| word.trim_start_matches("./").trim_end_matches(['.', ':']))
+                                .any(|word| !word.is_empty() && came_with.paths().any(|path| path.to_string() == word));
+                            if !named { return Err(refused(crate::locale::text("evidence.check_not_requests"))); }
+                        }
+                    }
                 }
             }
             // A Hypothesis names the change it will make: an Experiment brings a state about, it does
@@ -331,8 +399,24 @@ impl ProjectSession {
                         if let Some(field) = ["asks", "other_ways", "switch_when"].into_iter().find(|field| empty(field) || (*field == "other_ways" && bare)) {
                             return Err(refused(crate::tr!("evidence.hypothesis_ways", field = field)));
                         }
-                    } else if !self.project.failures_seen(&item.id).is_empty() && empty("largest_left") {
-                        return Err(refused(crate::locale::text("evidence.hypothesis_largest_left")));
+                        // What is first met when the delivered work runs is measured by the work
+                        // itself, over the whole of what is judged. A solver measured its real
+                        // input only where it began, used 14 of 180 seconds, and every input made
+                        // here passed while the real one failed (2026-12-09).
+                        let at_run_time = self.project.explored("only_at_run_time").unwrap_or_default();
+                        if !at_run_time.trim().is_empty() && crate::approved_plan::said_none(&at_run_time).is_none()
+                            && (empty("on_arrival") || crate::approved_plan::said_none(report.get("on_arrival").unwrap_or("")).is_some_and(str::is_empty)) {
+                            return Err(refused(crate::locale::text("evidence.hypothesis_arrival")));
+                        }
+                    } else if !self.project.failures_seen(&item.id).is_empty() {
+                        if empty("largest_left") { return Err(refused(crate::locale::text("evidence.hypothesis_largest_left"))); }
+                        // The result that would move the work came five times and the work stayed,
+                        // by a clause it had left itself (2026-12-09): the answer begins with came
+                        // or not come, beside the measure.
+                        let answer = report.get("switch_answer").unwrap_or("").trim().to_lowercase();
+                        if !(answer.starts_with("came") || answer.starts_with("not come")) {
+                            return Err(refused(crate::locale::text("evidence.hypothesis_switch_answer")));
+                        }
                     }
                 }
             }

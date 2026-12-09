@@ -407,3 +407,31 @@ What changes:
 The Core reads that these are written and compares two recorded lines in one place
 (`needs_running` none against `started_or_replaced`). Whether a way is of another kind, or a
 known-right answer was really put through, is the model's judgment.
+
+## 19. What a check did not look at (2026-12-09, after run 48210548711)
+
+One run of commit c6150ca: VF2 passed for the first time (15306x), React failed one check of 167, KS failed at
+relative MSE 0.0039 while every input it made for itself passed. Reading the three logs gave seven changes.
+
+1. **A Verify says which files it changed beyond its Hypothesis.** The Core compares the world before and after
+   a Verify. Files the Hypothesis's `change` did not name (declared evidence and files beside it aside) are listed
+   in a refusal until the Verify writes `changed_unplanned`: what changed, why, and which check ran after it on an
+   input that holds what the change looks at. The next Analysis is shown that line. (React: a shape check was
+   tightened inside a "run the package commands" Verify whose report said no implementation change was needed.)
+2. **What is first met at run time is measured over the whole of what is judged.** When the Explore's
+   `only_at_run_time` is not none, the first Hypothesis of an item is shown that line and the plan's
+   `checks_itself`, and writes `on_arrival`. It is shown again after a failure and at each Analysis. (KS: the
+   solver measured its real input only at t = 0 and used 14 of 180 seconds.)
+3. **The Define's sentence on made inputs now forbids and offers.** "Set just past what the last Experiment
+   handled" was shown 14 times and followed as advice (8, 10, 13, 15). It now says such an input tells nothing of
+   the real one, and to make an input of another kind.
+4. **Unverified does not become none over the same Verify.** The Core remembers, for its own lifetime, what an
+   Analysis step was refused for; `none` with `same` over the same Verify is refused again.
+5. **`check_checked: none` names the request's own check**: a file in the world the Chain began with, or the
+   item's command. `needs_running` begins with none or lists `thing: seen or not`, so the rule that refuses `same`
+   over a check that started something can read it.
+6. **After a failure the Hypothesis answers its own `switch_when`**: `switch_answer` begins with came or not come.
+7. **A later proposal may leave out scope and items**; the approved ones are kept as they stand.
+
+The Core reads that these are written and the three facts it can see (changed files, the Chain's first world, the
+earlier refusal). Whether an answer is right stays the model's judgment.
