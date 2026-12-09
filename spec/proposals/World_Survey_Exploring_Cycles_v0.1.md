@@ -435,3 +435,20 @@ relative MSE 0.0039 while every input it made for itself passed. Reading the thr
 
 The Core reads that these are written and the three facts it can see (changed files, the Chain's first world, the
 earlier refusal). Whether an answer is right stays the model's judgment.
+
+## 20. A check is held against how the work is met (2026-12-09, after run 48231097463)
+
+One run of commit 7b2316b: React passed (167/167, with no attempt at the change that had failed it), VF2 failed at
+2033x after closing on its own 6549x with an hour left, KS timed out at the grader's 180 seconds. In VF2 and KS the
+work's own check met the work another way than the judge does.
+
+1. **The Analysis says how its check differs.** The receipt shows the request's sentence the item comes from and
+   what the Explore read (`before_judged`, `only_at_run_time`, `how_much`). `check_differs` names each difference
+   (what the input was built through, how much was handed, what was measured) or none; with a difference written,
+   `against_item: same` is refused, so the item stays unsolved and the closing Interview asks what is untried.
+2. **The Explore reads how much the work is handed** (`how_much`, or not said). Where it is not said and a time is
+   allowed, `on_arrival` also says what the work's time grows with and what it does when that would pass the limit.
+3. **The time is in view at closing.** A Question after the plan shows the Survey's `deadline` line. The benchmark's
+   user stand-in ends every message with the minutes left (its persona now gives the command and allows no
+   exception); the Core keeps no clock.
+4. **A folder named in `change` no longer names every file under it** for `changed_unplanned`.

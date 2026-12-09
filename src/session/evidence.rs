@@ -99,8 +99,9 @@ impl ProjectSession {
             let named = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Hypothesis && node.is_closed())
                 .and_then(|node| node.report.as_ref()?.get("change")).unwrap_or("").to_owned();
             let beside: BTreeSet<&str> = declared_paths.iter().filter_map(|path| path.rsplit_once('/').map(|(dir, _)| dir)).collect();
-            let names = |path: &str| named.contains(path) || path.rsplit('/').next().is_some_and(|file| named.contains(file))
-                || path.match_indices('/').any(|(at, _)| named.contains(&path[..=at]));
+            // Named by its path or its file name. A folder named in change does not name every
+            // file under it: one file of src/ covered all of src/ (2026-12-09).
+            let names = |path: &str| named.contains(path) || path.rsplit('/').next().is_some_and(|file| named.contains(file));
             let mut unplanned: Vec<String> = found.paths().filter(|path| before.get(path) != found.get(path))
                 .chain(before.paths().filter(|path| found.get(path).is_none()))
                 .map(ToString::to_string)
@@ -353,6 +354,18 @@ impl ProjectSession {
                         if (field != "started_or_replaced" || planned.is_some()) && empty(field) {
                             return Err(refused(crate::tr!("evidence.analysis_world_field", field = field)));
                         }
+                    }
+                    // A check is the item's own observation only when it meets the work the way
+                    // the work is met where it is judged. A speed check handed the reference's
+                    // objects to a function the judge calls with objects built through the work,
+                    // said same, and the Chain closed with an hour left (2026-12-09). The
+                    // Analysis says how its check differs from what the Explore read; with a
+                    // difference written, it is not same.
+                    if empty("check_differs") {
+                        return Err(refused(crate::tr!("evidence.analysis_world_field", field = "check_differs")));
+                    }
+                    if crate::approved_plan::said_none(report.get("check_differs").unwrap_or("")).is_none() && report.get("against_item").is_some_and(crate::approved_plan::says_same) {
+                        return Err(refused(crate::locale::text("evidence.differs_not_same")));
                     }
                     if let Some(planned) = planned.filter(|said| crate::approved_plan::said_none(said).is_some()) {
                         let started = report.get("started_or_replaced").unwrap_or("");
