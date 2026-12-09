@@ -1606,27 +1606,44 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     } else if opened.kind == NodeKind::Define {
         out.push_str(text("cmd.opened_define_note"));
     }
-    // World-first order: what the Explore's closing receipt said once is said again where it is
-    // used. The first plan is drawn where the work will be judged; a Define names every answer
-    // the Explore recorded; after a failure the next Hypothesis and Analysis answer for it.
+    // World-first order: what the work itself wrote is said again where it is used, in its own
+    // words. The first plan is drawn where the work will be judged; a question after it and every
+    // check of an item are set beside what that plan said must be running; a Hypothesis reads
+    // what the Explore saw happen before the judged part, and after a failure the ways the first
+    // Hypothesis named. A general sentence shown 22 times moved nothing (2026-12-09).
     #[cfg(feature = "world-cycles")]
     {
         let project = session.project();
+        let none = |said: &str| crate::approved_plan::said_none(said).is_some();
+        let planned = project.planned("needs_running");
         if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Interpretation && !project.plan_approved_in_chain() && project.explored("input_kinds").is_some() {
             out.push_str(text("cmd.opened_world_plan_note"));
         }
+        if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Question && project.plan_approved_in_chain() {
+            if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_question_planned", planned = planned.trim())); }
+        }
         if cycle.kind() == CycleKind::Experiment {
-            let failures = project.current_plan_item().map(|item| project.failures_seen(&item.id)).unwrap_or_default();
-            let refs = failures.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
-            match opened.kind {
-                NodeKind::Define if !project.explored_answers().is_empty() => {
-                    let answers: String = project.explored("by_answer").unwrap_or_default().split(['\n', ';']).map(str::trim)
-                        .filter(|line| !line.is_empty()).map(|line| format!("    {line}\n")).collect();
-                    out.push_str(&tr!("cmd.opened_define_answers", answers = answers));
+            if let Some(item) = project.current_plan_item() {
+                let failures = project.failures_seen(&item.id);
+                let refs = failures.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+                match opened.kind {
+                    NodeKind::Hypothesis => {
+                        if let Some(before) = project.explored("before_judged").filter(|said| !none(said)) {
+                            out.push_str(&tr!("cmd.opened_hypothesis_before", before = before.trim()));
+                        }
+                        match project.first_way(&item.id, "other_ways") {
+                            None => out.push_str(text("cmd.opened_hypothesis_ways")),
+                            Some(ways) if !failures.is_empty() => out.push_str(&tr!("cmd.opened_hypothesis_own_ways", refs = refs, ways = ways.trim(),
+                                switch = project.first_way(&item.id, "switch_when").unwrap_or_default().trim())),
+                            Some(_) => {}
+                        }
+                    }
+                    NodeKind::Analysis => {
+                        if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_analysis_planned", planned = planned.trim())); }
+                        out.push_str(text("cmd.opened_analysis_check"));
+                    }
+                    _ => {}
                 }
-                NodeKind::Hypothesis if !failures.is_empty() => out.push_str(&tr!("cmd.opened_hypothesis_after_failure", refs = refs)),
-                NodeKind::Analysis if !failures.is_empty() => out.push_str(&tr!("cmd.opened_analysis_earlier_failures", refs = refs)),
-                _ => {}
             }
         }
     }
@@ -1931,6 +1948,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 fields.insert("ran".into(), "what was run and what it showed, citing the evidence files".into());
                 fields.insert("reference".into(), "none named | what the request names to compare against or build on, where it was got (outside the project folder) and what running it showed".into());
                 fields.insert("only_at_run_time".into(), "none | what exists only when the delivered work runs, and what the delivered work itself can call or measure of it then; what calls its entry point when it is judged, from where, and what is not running there".into());
+                fields.insert("before_judged".into(), "none: nothing of the delivered work runs before the part that is judged | what happens before the judged or measured part begins in which the delivered work is already called or its inputs are built through it (objects constructed through its classes, set-up, loading), and what it could have ready by then".into());
                 fields.insert("input_kinds".into(), "one line per kind of real input the request's words allow (each answer of a yes/no, each form, each size): <kind> — seen in <evidence file> | not seen".into());
                 fields.insert("by_answer".into(), "none: the delivered work returns no fixed set of answers | one line per answer it can return on the real input (True / False, accept / reject, each class): <answer> — an input made to give it, seen in <evidence file>, with the request's measure on it | not seen".into());
                 fields.insert("measure".into(), "none | per kind, what the request's own measure (time, error, pass or fail) came to on the reference or the existing code; kinds that differ in it are different problems".into());
@@ -1970,12 +1988,22 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 fields.insert("needs_running".into(), "none: the delivered work does its work in the process that calls it | everything that must be running or present where it is called (a server, a service, another process, a file made elsewhere), each with whether the Explore's only_at_run_time saw it there".into());
                 fields.insert("checks_itself".into(), "what the delivered work measures on its real input when it runs (a residual, a held-out part, a count against what was expected) and what it does when the measure is bad | none — why nothing of the real input can be measured then".into());
             }
-            if subject.contains("define") && project.current_cycle().kind() == CycleKind::Experiment && !project.explored_answers().is_empty() {
-                fields.insert("by_answer".into(), "one line per answer the Explore recorded, starting with the answer: the input made to give it, made the way the request says the real one comes about, and the condition on it alone | none — why this condition is not a measure the answers differ in".into());
+            let item = project.current_plan_item().filter(|_| project.current_cycle().kind() == CycleKind::Experiment);
+            if let Some(item) = item.filter(|_| subject.contains("hypothesis")) {
+                if project.first_way(&item.id, "other_ways").is_none() {
+                    fields.insert("asks".into(), "what the problem itself asks of any method, read from its own terms before a method is taken (what makes it stiff, slow, large or ambiguous, what is fixed before the judged part begins)".into());
+                    fields.insert("other_ways".into(), "ways of another kind than the one taken, one per line, each with what it would cost and what it would gain | none — why the problem allows one kind only".into());
+                    fields.insert("switch_when".into(), "the result that would move this work to which of those ways".into());
+                } else if !project.failures_seen(&item.id).is_empty() {
+                    fields.insert("largest_left".into(), "of what the failed check still shows (time, error, failing cases), the largest part and where it was measured | none: the failure was not a measure".into());
+                }
             }
-            if subject.contains("analysis") && project.current_cycle().kind() == CycleKind::Experiment
-                && project.current_plan_item().is_some_and(|item| !project.failures_seen(&item.id).is_empty()) {
-                fields.insert("earlier_failures".into(), "one line per earlier failed Outcome of this item, starting with its step reference: passes now, seen in <evidence file> | still fails | let go: <what the request, the user's words or the reference shows>".into());
+            if item.is_some() && subject.contains("analysis") {
+                if project.planned("needs_running").is_some() {
+                    fields.insert("started_or_replaced".into(), "none | everything this check started for itself (a server, a service, another process) or put a stand-in in place of (a mock, a stub, a fake), each by name".into());
+                }
+                fields.insert("spread".into(), "none: the condition is not a number against a line | the values of the same check run again on the same inputs, lowest to highest; a range that crosses the line is not met".into());
+                fields.insert("check_checked".into(), "none: the check is the request's own (its tests, its reference, its files) | for a check made here: the known-right answer put through it and what the check said of it, seen in <evidence file> | not checked".into());
             }
         }
         if subject.contains("hypothesis") {
