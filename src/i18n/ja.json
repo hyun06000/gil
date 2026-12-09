@@ -1451,15 +1451,19 @@
   "evidence.needs_running_shape": "needs_running は none で始める(理由とともに)か、1 行に 1 つずつ `<もの>: そこで見た | 見ていない` と書きます。この行は後のすべての確認の横で読み直されるので、none を意味する文は none と書きます。",
   "cmd.opened_hypothesis_arrival": "  Explore が成果物の実行時にだけ見たもの(only_at_run_time): {at_run_time}\n  計画が成果物がそこで測ると述べたもの(checks_itself): {checks}\n  ここで作ったどの入力も、その入力が何を持つかを示しません。on_arrival を書きます: 成果物がその入力で評価される全体にわたって何を測るか(始まりだけでなく)、その値が悪いとき何をするか、許された時間のうちどれだけ使うか。\n",
   "cmd.opened_hypothesis_own_arrival": "  この項目の最初の Hypothesis が、成果物が実行時に初めて出会う入力で測るものとして書いたもの(on_arrival): {arrival}\n  失敗した確認は、その測定が評価される全体にわたって働くことを示していますか。\n",
-  "cmd.opened_analysis_arrival": "  この項目の最初の Hypothesis が書いた on_arrival: {arrival}\n  ここで作った入力が通ったことは、実行時に初めて出会う入力について何も語りません。その入力の代わりに語るのは、この測定が働くのを見たことです。\n",
+  "cmd.opened_analysis_arrival": "  この項目の最初の Hypothesis が書いた on_arrival: {arrival}\n  ここで作った入力が通ったことは、実行時に初めて出会う入力について何も語りません。その入力の代わりに語るのは、この測定が働くのを見たことです。\n  arrival_built: その測定が成果物のどこで行われ使われるか(ファイルと関数)を書くか、not built と書きます。not built なら same ではありません。\n",
   "cmd.opened_analysis_unplanned": "  Verify は Hypothesis が挙げていないファイルを変更しました(changed_unplanned): {said}\n  変更は、その変更が見るものを含む入力で確認されます。そのような確認を走らせていなければ、それは unverified です。\n",
   "cmd.opened_synthesis_kept": "  後の提案では draft.scope と draft.items を省けます: 承認されたものがそのまま保たれます。draft.synthesis を送り、items は新しい項目を加えるときだけ送ります。\n",
   "cmd.opened_analysis_differs": "  この項目のもとになった要求の文: {source}\n  Explore が読んだもの、評価の前に起こること: {before}\n  check_differs: この確認が上の行の言うとおりにできたのにしなかったことを書きます: 入力を何で作ったか、どの経路を使ったか、何を測ったか。ここで見ることのできないもの(隠された入力、採点側の機械)は違いではないので書きません。ここでこれ以上できることがなければ none です。違いを書いたなら、against_item は same ではありません。\n",
   "evidence.differs_not_same": "against_item は same と言っていますが、check_differs はこの確認が要求の言うとおりにできたのにしなかったことを挙げています。それを行って結果を書くか、against_item にこの確認がどう弱いかを書いてください。そこに書かれたものがここでまったく見られないものなら、それは違いではありません: check_differs から外してください。",
   "cmd.opened_question_deadline": "  ユーザーが時間について述べたこと(deadline): {deadline}\n  この質問が閉じるかどうかを尋ねるなら、その時間がどれだけ残っているかも尋ね、作業が評価される方法についてまだ示されていないことを述べます。\n",
   "cmd.opened_analysis_answers": "  Explore が記録した、成果物が返す答え(by_answer):\n    {answers}\n  measured_by_answer: 答えごとに一行、その答えになる入力で測ったこの項目の値を出力からそのまま写すか、not measured と書きます。一つの答えについての平均は、別の答えについて何も語りません。項目は最も悪く測れた答えで判断されます。この項目の条件が測る値でないときだけ none です。\n",
-  "cmd.opened_analysis_seen": "  この項目の以前の確認は解けたことを示せず、その後に作業が変更されました:\n    {checks}\n  seen_before_change: 今回の確認の入力が最後の変更の後に作られ、上のものと種類が違うなら none、そうでなければその入力で走った以前の確認を書きます。作業をそれに合わせて直した確認は、その変更を判断できません。そのとき against_item は same ではありません。\n",
+  "cmd.opened_analysis_seen": "  この項目の以前の確認は解けたことを示せませんでした:\n    {checks}\n  seen_before_change: それらの確認の後に作業が変更されていないか、今回の確認の入力が最後の変更の後に作られ、上のものと種類が違うなら none です(同じやり方で新しく引いた値は同じ種類です)。そうでなければその入力で走った以前の確認を書きます。作業をそれに合わせて直した確認は、その変更を判断できません。そのとき against_item は same ではありません。\n",
   "evidence.measured_by_answer": "measured_by_answer に次の答えの行がありません: {missing}。Explore が成果物の返す答えとして記録したものです。答えごとに、その答えになる入力で測った値を出力からそのまま写すか、「<答え> — not measured」と書いてください。",
   "evidence.unmeasured_not_same": "against_item は same と言っていますが、measured_by_answer に測っていない答えがあります。項目は最も悪く測れた答えで判断され、抜けている答えがそれかもしれません。その答えになる入力で確認を走らせて値を書くか、against_item にこの確認がどう弱いかを書いてください。",
-  "evidence.seen_before_not_same": "against_item は same と言っていますが、seen_before_change は同じ確認が失敗した後に作業が変更されたと言っています。作業をそれに合わせて直した確認は、変更がその入力に合うことしか示しません。変更の後に作った、種類の違う入力を走らせてその結果を書くか、against_item にこの確認がどう弱いかを書いてください。"
+  "evidence.seen_before_not_same": "against_item は same と言っていますが、seen_before_change は今回の確認の入力が作業の変更前にすでに使われたと言っています。作業をそれに合わせて直した確認は、変更がその入力に合うことしか示しません。変更の後に作った、種類の違う入力を走らせてその結果を書くか、against_item にこの確認がどう弱いかを書いてください。",
+  "cmd.opened_kept_guardrails": "  以前の Experiment が、今回また変更するファイルを変更したときに守ると書いたこと:\n    {kept}\n  このどれかに反する変更は、その Experiment が閉じられた根拠を元に戻します。guardrail_triggered に、今回の変更がどれに触れるか、要求がそれについて何と言っているかを書きます。\n",
+  "cmd.opened_analysis_built": "  built_through: 評価される呼び出しが受け取るものは、評価の前に成果物を通して作られます。成果物がそれを作れるようにしている方法ごと(各コンストラクタ、各追加呼び出し、各変換)に一行、その方法で作った入力で測ったこの項目の値を出力からそのまま写すか、not measured と書きます。一つの作り方で用意した速い経路は、別の作り方で作ったものにはありません。この項目の条件が測る値でないときだけ none です。\n",
+  "evidence.unbuilt_not_same": "against_item は same と言っていますが、built_through に測っていない作り方があります。評価する側は渡すものを自分のやり方で作り、抜けている方法がそれかもしれません。その方法で入力を作って確認を走らせ値を書くか、against_item にこの確認がどう弱いかを書いてください。",
+  "evidence.arrival_not_built": "against_item は same と言っていますが、arrival_built は最初の Hypothesis が実行時に出会う入力について書いた測定が作られていないと言っています。ここで作った入力が通ったことは、その入力について何も語りません。その測定を作って動くのを見るか、against_item にこの確認がどう弱いかを書いてください。"
 }

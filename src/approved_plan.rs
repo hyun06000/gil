@@ -949,14 +949,61 @@ impl Project {
         }
         seen
     }
+    /// What earlier Experiments of this Chain said to keep (guardrail) when they changed a file
+    /// this Experiment's Hypothesis changes again: (Cycle, guardrail). Files are matched by name.
+    /// A reader was written to repair a stale view silently under "do not quarantine a valid but
+    /// inconsistent view", and ten minutes later another Experiment made it quarantine (2026-12-10).
+    #[cfg(feature = "world-cycles")]
+    pub fn earlier_guardrails(&self) -> Vec<(String, String)> {
+        let Some(chain) = self.current_chain() else { return Vec::new() };
+        let current = self.current_cycle();
+        let files = |change: &str| -> BTreeSet<String> {
+            change.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '(' | ')' | '`' | '\'' | '"' | '[' | ']'))
+                .map(|word| word.trim_end_matches(['.', ':']).rsplit('/').next().unwrap_or("").to_owned())
+                .filter(|name| name.rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && (1..=5).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric()) && ext.chars().any(|c| c.is_ascii_alphabetic())))
+                .collect()
+        };
+        let said = |cycle: &crate::Cycle, field: &str| cycle.steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Hypothesis && node.is_closed())
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned)).unwrap_or_default();
+        let mine = files(&said(current, "change"));
+        if mine.is_empty() { return Vec::new(); }
+        let mut kept = Vec::new();
+        for cycle in chain.cycles().nodes().iter().filter(|cycle| cycle.kind() == crate::CycleKind::Experiment && cycle.id() != current.id()) {
+            let guardrail = said(cycle, "guardrail").split_whitespace().collect::<Vec<_>>().join(" ");
+            if guardrail.is_empty() || said_none(&guardrail).is_some() || files(&said(cycle, "change")).is_disjoint(&mine) { continue; }
+            if !kept.iter().any(|(_, was): &(String, String)| *was == guardrail) { kept.push((cycle.id().to_ref().to_string(), guardrail)); }
+        }
+        kept
+    }
+    /// Whether the Explore recorded a measure of the request's own (a time, an error, a count
+    /// against a line): only then is the measure asked for apart, by answer and by building path.
+    #[cfg(feature = "world-cycles")]
+    pub fn explored_measure(&self) -> bool {
+        self.explored("measure").is_some_and(|said| !said.trim().is_empty() && said_none(&said).is_none())
+    }
     /// The answers the Explore recorded the delivered work can return (the head of each by_answer
     /// line), or none.
     #[cfg(feature = "world-cycles")]
     pub fn explored_answers(&self) -> Vec<String> {
         let Some(said) = self.explored("by_answer").filter(|said| said_none(said).is_none()) else { return Vec::new() };
-        said.split(['\n', ';']).filter_map(|line| {
-            let head = line.split(['—', ':']).next()?.split(" - ").next()?.trim().trim_start_matches(['-', '*', ' ']).trim();
-            (!head.is_empty() && head.chars().count() <= 40).then(|| head.to_owned())
+        // One answer per line, or several on a line parted by ';' outside brackets. A line counts
+        // only when its head is parted from what was seen of it: "(a.md; b.md)." once gave a file
+        // name as an answer, and every Analysis was held to it (2026-12-10).
+        let mut lines = vec![String::new()];
+        let mut depth = 0usize;
+        for c in said.chars() {
+            match c {
+                '(' | '[' => { depth += 1; lines.last_mut().unwrap().push(c); }
+                ')' | ']' => { depth = depth.saturating_sub(1); lines.last_mut().unwrap().push(c); }
+                '\n' => { depth = 0; lines.push(String::new()); }
+                ';' if depth == 0 => lines.push(String::new()),
+                _ => lines.last_mut().unwrap().push(c),
+            }
+        }
+        lines.iter().filter_map(|line| {
+            let at = line.find('—').or_else(|| line.find(" - ")).or_else(|| line.find(':'))?;
+            let head = line[..at].trim().trim_start_matches(['-', '*', ' ']).trim();
+            (!head.is_empty() && head.chars().count() <= 40 && !head.contains(['(', ')'])).then(|| head.to_owned())
         }).collect()
     }
     /// A field of what the Chain's Survey noted (its last Interpretation), as written.

@@ -375,7 +375,34 @@ impl ProjectSession {
                     // gate took its mean over the pairs that answer False, the judge timed only
                     // pairs that answer True, and the True ratio stood in the shell output unread
                     // (2026-12-10). An answer not measured is not same.
-                    let answers = self.project.explored_answers();
+                    // Asked only where the request has a measure of its own: on a form's
+                    // accepted / rejected it was answered in prose and cost nine refusals.
+                    let measure = self.project.explored_measure();
+                    let answers = if measure { self.project.explored_answers() } else { Vec::new() };
+                    // The judged call is handed what was built through the delivered work. A
+                    // fast path was prepared at the end of one way of building a graph, every
+                    // check built its graphs that way, and the judge built them another
+                    // (2026-12-10). Each way the work offers is measured or said not to be.
+                    if measure && self.project.explored("before_judged").is_some_and(|said| crate::approved_plan::said_none(&said).is_none()) {
+                        if empty("built_through") {
+                            return Err(refused(crate::tr!("evidence.analysis_world_field", field = "built_through")));
+                        }
+                        let built = report.get("built_through").unwrap_or("").to_lowercase();
+                        if crate::approved_plan::said_none(&built).is_none() && built.contains("not measured") && report.get("against_item").is_some_and(crate::approved_plan::says_same) {
+                            return Err(refused(crate::locale::text("evidence.unbuilt_not_same")));
+                        }
+                    }
+                    // What the first Hypothesis said the work measures at run time is in the
+                    // delivered files or it is not: a promised residual check was never built
+                    // while twenty Cycles closed as successes (2026-12-10).
+                    if self.project.current_plan_item().and_then(|item| self.project.first_way(&item.id, "on_arrival")).is_some_and(|said| crate::approved_plan::said_none(&said).is_none()) {
+                        if empty("arrival_built") {
+                            return Err(refused(crate::tr!("evidence.analysis_world_field", field = "arrival_built")));
+                        }
+                        if report.get("arrival_built").is_some_and(|said| said.trim().to_lowercase().starts_with("not built")) && report.get("against_item").is_some_and(crate::approved_plan::says_same) {
+                            return Err(refused(crate::locale::text("evidence.arrival_not_built")));
+                        }
+                    }
                     if !answers.is_empty() {
                         let measured = report.get("measured_by_answer").unwrap_or("").to_lowercase();
                         if measured.trim().is_empty() {

@@ -474,3 +474,22 @@ oracle") every time; in React it cost eighteen minutes of re-checks that found n
 5. **Less on the receipts.** The Analysis receipt no longer repeats `only_at_run_time` and `how_much`; the
    `on_arrival` note no longer asks what the time grows with; the refusal of a proposal without an open
    Synthesis says which call to make.
+
+## 22. What was said to keep, and how the judged input is built (2026-12-10, after run 48369126994)
+
+One run of commit 89097b0: all three failed (React 166/167, VF2 2436.5x, KS relative MSE 6.29).
+
+1. **An earlier guardrail is shown again.** When an Experiment's Hypothesis changes a file an earlier
+   Experiment's Hypothesis changed, the Verify and the Analysis are shown that Experiment's `guardrail`. React's
+   reader repaired a stale view under "do not quarantine a valid but inconsistent source view"; a later planned
+   change to the same file made it quarantine, with that line nowhere in view.
+2. **Each way of building the judged input is measured.** Where the Explore recorded a measure and
+   `before_judged` is not none, an Analysis writes `built_through`: one line per way the delivered work lets a
+   caller build what the judged call receives. A way not measured is not `same`. VF2's fast path was prepared at
+   the end of one building call only.
+3. **`measured_by_answer` is asked only where the Explore recorded a measure.**
+4. **`arrival_built`**: where the measure `on_arrival` named is in the delivered files, or not built; not built is
+   not `same`.
+
+Also fixed: `by_answer` lines are no longer split at a `;` inside brackets (a file name was read as an answer),
+and the `seen_before_change` receipt no longer says the work was changed when it was not.

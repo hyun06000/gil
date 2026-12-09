@@ -1451,15 +1451,19 @@
   "evidence.needs_running_shape": "needs_running 以 none 開頭(並附原因),或者每行一項,寫成 `<東西>: 在那裡看到了 | 沒有看到`。這一行會在之後每個檢查旁邊被重新讀到,所以意思是 none 的句子就寫成 none。",
   "cmd.opened_hypothesis_arrival": "  Explore 只在成果執行時才看到的東西(only_at_run_time): {at_run_time}\n  計畫說成果在那裡測量的東西(checks_itself): {checks}\n  在這裡造的任何輸入都顯示不了那個輸入裡有什麼。請寫 on_arrival: 成果在那個輸入上、在被評判的整體上測量什麼(不只是開始處),測量值不好時做什麼,用掉允許時間中的多少。\n",
   "cmd.opened_hypothesis_own_arrival": "  該項的第一個 Hypothesis 寫下的、成果在執行時首次遇到的輸入上測量的東西(on_arrival): {arrival}\n  失敗的檢查是否顯示這個測量在被評判的整體上起作用?\n",
-  "cmd.opened_analysis_arrival": "  該項的第一個 Hypothesis 寫下的 on_arrival: {arrival}\n  在這裡造的輸入通過了,對執行時首次遇到的輸入什麼也說明不了;能替那個輸入說話的,是看到這個測量在起作用。\n",
+  "cmd.opened_analysis_arrival": "  該項的第一個 Hypothesis 寫下的 on_arrival: {arrival}\n  在這裡造的輸入通過了,對執行時首次遇到的輸入什麼也說明不了;能替那個輸入說話的,是看到這個測量在起作用。\n  arrival_built: 寫明該測量在交付檔案的何處進行並被使用(檔案和函式),或寫 not built。not built 就不是 same。\n",
   "cmd.opened_analysis_unplanned": "  Verify 改動了 Hypothesis 沒有提到的檔案(changed_unplanned): {said}\n  改動要用含有該改動所看之物的輸入來檢查。沒有執行這樣的檢查,那就是 unverified。\n",
   "cmd.opened_synthesis_kept": "  之後的提案可以省略 draft.scope 和 draft.items: 已批准的會原樣保留。傳送 draft.synthesis;只有在新增項目時才傳送 items。\n",
   "cmd.opened_analysis_differs": "  該項所出自的請求的句子: {source}\n  Explore 讀到的、評判之前發生的事: {before}\n  check_differs: 寫下這個檢查本可以按上面幾行所說去做卻沒有做的事: 輸入是透過什麼造的、用了哪些路徑、測量了什麼。在這裡看不到的東西(隱藏的輸入、評判方的機器)不是不同,不要寫。在這裡再沒有可做的就寫 none;寫了不同之處,against_item 就不是 same。\n",
   "evidence.differs_not_same": "against_item 寫的是 same,而 check_differs 指出了這個檢查本可以按請求所說去做卻沒有做的事。去做並寫下結果,或者在 against_item 裡寫明這個檢查弱在哪裡。如果那裡寫的是在這裡根本看不到的東西,它就不是不同:從 check_differs 裡去掉。",
   "cmd.opened_question_deadline": "  使用者關於時間說的話(deadline): {deadline}\n  如果這個問題問的是是否關閉,同時問那段時間還剩多少,並說明關於工作如何被評判還有什麼沒有被顯示。\n",
   "cmd.opened_analysis_answers": "  Explore 記錄的、交付物會給出的答案(by_answer):\n    {answers}\n  measured_by_answer: 每個答案一行,寫在給出該答案的輸入上測得的該項的值,從輸出照抄,或寫 not measured。對一個答案的平均說明不了另一個答案;該項以測得最差的答案來判斷。只有當該項的條件不是測量值時才寫 none。\n",
-  "cmd.opened_analysis_seen": "  該項此前的檢查沒有顯示它已解決,而在那之後工作被改動了:\n    {checks}\n  seen_before_change: 如果這次檢查的輸入是在最後一次改動之後造的,並且與上面那些種類不同,寫 none;否則寫出曾在該輸入上執行的此前的檢查。工作照著它改過的檢查判斷不了這次改動:這時 against_item 不是 same。\n",
+  "cmd.opened_analysis_seen": "  該項此前的檢查沒有顯示它已解決:\n    {checks}\n  seen_before_change: 如果那些檢查之後工作沒有改動,或者這次檢查的輸入是在最後一次改動之後造的並且與上面那些種類不同,寫 none(以同樣方式新取的值是同一種類);否則寫出曾在該輸入上執行的此前的檢查。工作照著它改過的檢查判斷不了這次改動:這時 against_item 不是 same。\n",
   "evidence.measured_by_answer": "measured_by_answer 缺少以下答案的行: {missing}。它們是 Explore 記錄的交付物會給出的答案。為每個答案寫下在給出它的輸入上測得的值,從輸出照抄,或寫「<答案> — not measured」。",
   "evidence.unmeasured_not_same": "against_item 寫的是 same,而 measured_by_answer 裡有沒有測量的答案。該項以測得最差的答案來判斷,漏掉的可能正是它。在給出該答案的輸入上執行檢查並寫下值,或者在 against_item 裡寫明這個檢查弱在哪裡。",
-  "evidence.seen_before_not_same": "against_item 寫的是 same,而 seen_before_change 說同一個檢查失敗之後工作被改動了。工作照著它改過的檢查只顯示改動適合那個輸入。執行一個在改動之後造的、種類不同的輸入並寫下結果,或者在 against_item 裡寫明這個檢查弱在哪裡。"
+  "evidence.seen_before_not_same": "against_item 寫的是 same,而 seen_before_change 說這次檢查的輸入在工作改動之前已經用過。工作照著它改過的檢查只顯示改動適合那個輸入。執行一個在改動之後造的、種類不同的輸入並寫下結果,或者在 against_item 裡寫明這個檢查弱在哪裡。",
+  "cmd.opened_kept_guardrails": "  此前的 Experiment 改動過這次又要改動的檔案,並寫下要守住的事:\n    {kept}\n  與其中任何一條相違的改動,會撤銷那個 Experiment 得以關閉的依據。在 guardrail_triggered 裡寫明這次改動觸及其中哪一條,以及請求對此怎麼說。\n",
+  "cmd.opened_analysis_built": "  built_through: 被評判的呼叫收到的東西,是在評判之前透過交付物造出來的。交付物讓呼叫者造它的每一種方式(每個建構函式、每個新增呼叫、每種轉換)寫一行,寫在以該方式造的輸入上測得的該項的值,從輸出照抄,或寫 not measured。為一種造法準備的快速路徑,對另一種造法造出的東西並不存在。只有當該項的條件不是測量值時才寫 none。\n",
+  "evidence.unbuilt_not_same": "against_item 寫的是 same,而 built_through 裡有沒有測量的造法。評判方以它自己的方式造出要交給工作的東西,漏掉的可能正是那一種。以那種方式造輸入、執行檢查並寫下值,或者在 against_item 裡寫明這個檢查弱在哪裡。",
+  "evidence.arrival_not_built": "against_item 寫的是 same,而 arrival_built 說第一個 Hypothesis 為執行時遇到的輸入寫下的測量沒有造出來。在這裡造的輸入通過了,說明不了那個輸入。把該測量造出來並看到它起作用,或者在 against_item 裡寫明這個檢查弱在哪裡。"
 }

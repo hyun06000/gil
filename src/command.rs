@@ -1656,7 +1656,19 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                             }
                         }
                     }
+                    NodeKind::Verify => {
+                        // What earlier Experiments said to keep in the files this one changes
+                        // again is read where the change is made.
+                        let kept = project.earlier_guardrails();
+                        if !kept.is_empty() {
+                            out.push_str(&tr!("cmd.opened_kept_guardrails", kept = kept.iter().map(|(at, said)| format!("{at}: {said}")).collect::<Vec<_>>().join("\n    ")));
+                        }
+                    }
                     NodeKind::Analysis => {
+                        let kept = project.earlier_guardrails();
+                        if !kept.is_empty() {
+                            out.push_str(&tr!("cmd.opened_kept_guardrails", kept = kept.iter().map(|(at, said)| format!("{at}: {said}")).collect::<Vec<_>>().join("\n    ")));
+                        }
                         if let Some(said) = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Verify && node.is_closed())
                             .and_then(|node| node.report.as_ref()?.get("changed_unplanned")).filter(|said| !said.trim().is_empty() && !none(said)) {
                             out.push_str(&tr!("cmd.opened_analysis_unplanned", said = said.trim()));
@@ -1671,8 +1683,11 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                         let read = |field: &str| project.explored(field).filter(|said| !said.trim().is_empty()).unwrap_or_else(|| "—".into());
                         out.push_str(&tr!("cmd.opened_analysis_differs", source = if item.source.is_empty() { "—" } else { item.source.trim() },
                             before = read("before_judged").trim()));
-                        if !project.explored_answers().is_empty() {
+                        if project.explored_measure() && !project.explored_answers().is_empty() {
                             out.push_str(&tr!("cmd.opened_analysis_answers", answers = read("by_answer").trim()));
+                        }
+                        if project.explored_measure() && project.explored("before_judged").is_some_and(|said| !none(&said)) {
+                            out.push_str(text("cmd.opened_analysis_built"));
                         }
                         let earlier = project.unsolved_checks(&item.id);
                         if !earlier.is_empty() {
@@ -2046,7 +2061,13 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 }
                 fields.insert("spread".into(), "none: the condition is not a number against a line | the values of the same check run again on the same inputs, lowest to highest; a range that crosses the line is not met".into());
                 fields.insert("check_differs".into(), "none: this check did everything the request's sentence and the Explore's line say that can be done here | each thing it could have done as they say and did not (what its input was built through, which paths, what it measured); what cannot be seen here is not written".into());
-                if !project.explored_answers().is_empty() {
+                if project.explored_measure() && project.explored("before_judged").is_some_and(|said| crate::approved_plan::said_none(&said).is_none()) {
+                    fields.insert("built_through".into(), "one line per way the delivered work lets a caller build what the judged call receives (each constructor, each adding call, each conversion): <way> — the item's measure on an input built that way, copied from the output | <way> — not measured | none: this item's condition is not a measure".into());
+                }
+                if item.is_some_and(|item| project.first_way(&item.id, "on_arrival").is_some_and(|said| crate::approved_plan::said_none(&said).is_none())) {
+                    fields.insert("arrival_built".into(), "where in the delivered files the measure on_arrival named is taken and acted on (file and function) | not built: what is missing".into());
+                }
+                if project.explored_measure() && !project.explored_answers().is_empty() {
                     fields.insert("measured_by_answer".into(), "one line per answer the Explore recorded: <answer> — the item's measure on an input that gives it, copied from the output | <answer> — not measured | none: this item's condition is not a measure".into());
                 }
                 if item.is_some_and(|item| !project.unsolved_checks(&item.id).is_empty()) {
