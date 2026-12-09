@@ -1650,8 +1650,7 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                         if let Some(at_run_time) = project.explored("only_at_run_time").filter(|said| !said.trim().is_empty() && !none(said)) {
                             match project.first_way(&item.id, "on_arrival") {
                                 None => out.push_str(&tr!("cmd.opened_hypothesis_arrival", at_run_time = at_run_time.trim(),
-                                    checks = project.planned("checks_itself").unwrap_or_default().trim(),
-                                    how_much = project.explored("how_much").unwrap_or_default().trim())),
+                                    checks = project.planned("checks_itself").unwrap_or_default().trim())),
                                 Some(arrival) if !failures.is_empty() => out.push_str(&tr!("cmd.opened_hypothesis_own_arrival", arrival = arrival.trim())),
                                 Some(_) => {}
                             }
@@ -1671,7 +1670,14 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                         // the request's own sentence: the check is held against these.
                         let read = |field: &str| project.explored(field).filter(|said| !said.trim().is_empty()).unwrap_or_else(|| "—".into());
                         out.push_str(&tr!("cmd.opened_analysis_differs", source = if item.source.is_empty() { "—" } else { item.source.trim() },
-                            before = read("before_judged").trim(), at_run_time = read("only_at_run_time").trim(), how_much = read("how_much").trim()));
+                            before = read("before_judged").trim()));
+                        if !project.explored_answers().is_empty() {
+                            out.push_str(&tr!("cmd.opened_analysis_answers", answers = read("by_answer").trim()));
+                        }
+                        let earlier = project.unsolved_checks(&item.id);
+                        if !earlier.is_empty() {
+                            out.push_str(&tr!("cmd.opened_analysis_seen", checks = earlier.join("\n    ")));
+                        }
                     }
                     _ => {}
                 }
@@ -2027,7 +2033,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                     fields.insert("other_ways".into(), "ways of another kind than the one taken, one per line, each with what it would cost and what it would gain | none — why the problem allows one kind only".into());
                     fields.insert("switch_when".into(), "the result that would move this work to which of those ways".into());
                     if project.explored("only_at_run_time").is_some_and(|said| !said.trim().is_empty() && crate::approved_plan::said_none(&said).is_none()) {
-                        fields.insert("on_arrival".into(), "what the delivered work measures on the input it first meets when it runs, over the whole of what is judged and not only where it begins; what it does when that measure is bad; how much of the time it is allowed it uses, what its time grows with as it is handed more (per point, per different value), and what it does when that would pass the limit | none — why this item meets nothing first at run time".into());
+                        fields.insert("on_arrival".into(), "what the delivered work measures on the input it first meets when it runs, over the whole of what is judged and not only where it begins; what it does when that measure is bad; how much of the time it is allowed it uses | none — why this item meets nothing first at run time".into());
                     }
                 } else if !project.failures_seen(&item.id).is_empty() {
                     fields.insert("switch_answer".into(), "came: <the measure beside what switch_when named>, and the way taken now or why the one in hand stays | not come: <the measure that shows it>".into());
@@ -2039,7 +2045,13 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                     fields.insert("started_or_replaced".into(), "none | everything this check started for itself (a server, a service, another process) or put a stand-in in place of (a mock, a stub, a fake), each by name".into());
                 }
                 fields.insert("spread".into(), "none: the condition is not a number against a line | the values of the same check run again on the same inputs, lowest to highest; a range that crosses the line is not met".into());
-                fields.insert("check_differs".into(), "none: this check meets the work as the request's sentence and the Explore's lines say it is met | each difference: what its input was built through, how much it was handed, what it measured, against what those lines say".into());
+                fields.insert("check_differs".into(), "none: this check did everything the request's sentence and the Explore's line say that can be done here | each thing it could have done as they say and did not (what its input was built through, which paths, what it measured); what cannot be seen here is not written".into());
+                if !project.explored_answers().is_empty() {
+                    fields.insert("measured_by_answer".into(), "one line per answer the Explore recorded: <answer> — the item's measure on an input that gives it, copied from the output | <answer> — not measured | none: this item's condition is not a measure".into());
+                }
+                if item.is_some_and(|item| !project.unsolved_checks(&item.id).is_empty()) {
+                    fields.insert("seen_before_change".into(), "none: this check's input was made after the last change to the work and is of another kind than the earlier checks' | which earlier check ran on it before the work was changed".into());
+                }
                 fields.insert("check_checked".into(), "none: <the file the request came with, or the item's command, that is the check> | for a check made here (a test, a harness, an input this work wrote): the known-right answer put through it and what the check said of it, seen in <evidence file> | not checked".into());
             }
         }

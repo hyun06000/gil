@@ -931,6 +931,34 @@ impl Project {
             .steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Analysis)
             .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned))
     }
+    /// The commands of the earlier checks on this item whose Analysis did not say the problem was
+    /// solved: the inputs the work has already been changed against.
+    #[cfg(feature = "world-cycles")]
+    pub fn unsolved_checks(&self, requirement_id: &str) -> Vec<String> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        let mut seen = Vec::new();
+        for cycle in state.linked(requirement_id).filter_map(|execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref)) {
+            let nodes = cycle.steps().nodes();
+            for (at, node) in nodes.iter().enumerate().filter(|(_, node)| node.kind == NodeKind::Analysis && node.is_closed()) {
+                if node.report.as_ref().and_then(|report| report.get("problem_solved")).is_some_and(|said| said.trim().to_lowercase().starts_with("true")) { continue; }
+                if let Some(command) = nodes[..at].iter().rev().find(|node| node.kind == NodeKind::Verify).and_then(|node| node.report.as_ref()?.get("command")) {
+                    let command = command.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !command.is_empty() && !seen.contains(&command) { seen.push(command); }
+                }
+            }
+        }
+        seen
+    }
+    /// The answers the Explore recorded the delivered work can return (the head of each by_answer
+    /// line), or none.
+    #[cfg(feature = "world-cycles")]
+    pub fn explored_answers(&self) -> Vec<String> {
+        let Some(said) = self.explored("by_answer").filter(|said| said_none(said).is_none()) else { return Vec::new() };
+        said.split(['\n', ';']).filter_map(|line| {
+            let head = line.split(['—', ':']).next()?.split(" - ").next()?.trim().trim_start_matches(['-', '*', ' ']).trim();
+            (!head.is_empty() && head.chars().count() <= 40).then(|| head.to_owned())
+        }).collect()
+    }
     /// A field of what the Chain's Survey noted (its last Interpretation), as written.
     #[cfg(feature = "world-cycles")]
     pub fn surveyed(&self, field: &str) -> Option<String> {

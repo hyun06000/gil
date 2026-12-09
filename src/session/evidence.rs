@@ -102,11 +102,15 @@ impl ProjectSession {
             // Named by its path or its file name. A folder named in change does not name every
             // file under it: one file of src/ covered all of src/ (2026-12-09).
             let names = |path: &str| named.contains(path) || path.rsplit('/').next().is_some_and(|file| named.contains(file));
+            let was_there: BTreeSet<String> = before.paths().map(ToString::to_string).collect();
             let mut unplanned: Vec<String> = found.paths().filter(|path| before.get(path) != found.get(path))
                 .chain(before.paths().filter(|path| found.get(path).is_none()))
                 .map(ToString::to_string)
                 .filter(|path| !declared_paths.contains(path) && plan_path.as_ref().map(ToString::to_string).as_ref() != Some(path))
-                .filter(|path| !path.rsplit_once('/').is_some_and(|(dir, _)| beside.contains(dir)) && !names(path))
+                // A new file beside declared evidence is the check's own output. A file that was
+                // already there is not: sources listed as evidence let every other source in
+                // their folder change unnamed (2026-12-10).
+                .filter(|path| !(!was_there.contains(path) && path.rsplit_once('/').is_some_and(|(dir, _)| beside.contains(dir))) && !names(path))
                 .collect();
             unplanned.sort();
             unplanned.dedup();
@@ -366,6 +370,37 @@ impl ProjectSession {
                     }
                     if crate::approved_plan::said_none(report.get("check_differs").unwrap_or("")).is_none() && report.get("against_item").is_some_and(crate::approved_plan::says_same) {
                         return Err(refused(crate::locale::text("evidence.differs_not_same")));
+                    }
+                    // The measure is written apart for each answer the Explore recorded. A speed
+                    // gate took its mean over the pairs that answer False, the judge timed only
+                    // pairs that answer True, and the True ratio stood in the shell output unread
+                    // (2026-12-10). An answer not measured is not same.
+                    let answers = self.project.explored_answers();
+                    if !answers.is_empty() {
+                        let measured = report.get("measured_by_answer").unwrap_or("").to_lowercase();
+                        if measured.trim().is_empty() {
+                            return Err(refused(crate::tr!("evidence.analysis_world_field", field = "measured_by_answer")));
+                        }
+                        if crate::approved_plan::said_none(&measured).is_none() {
+                            let missing: Vec<&str> = answers.iter().map(String::as_str).filter(|answer| !measured.contains(&answer.to_lowercase())).collect();
+                            if !missing.is_empty() {
+                                return Err(refused(crate::tr!("evidence.measured_by_answer", missing = missing.join(", "))));
+                            }
+                            if measured.contains("not measured") && report.get("against_item").is_some_and(crate::approved_plan::says_same) {
+                                return Err(refused(crate::locale::text("evidence.unmeasured_not_same")));
+                            }
+                        }
+                    }
+                    // A check the work was already changed against does not judge the change. A
+                    // solver failed on a field it had written, took that field's own form into
+                    // itself, and passed the same field at rounding error (2026-12-10).
+                    if self.project.current_plan_item().is_some_and(|item| !self.project.unsolved_checks(&item.id).is_empty()) {
+                        if empty("seen_before_change") {
+                            return Err(refused(crate::tr!("evidence.analysis_world_field", field = "seen_before_change")));
+                        }
+                        if crate::approved_plan::said_none(report.get("seen_before_change").unwrap_or("")).is_none() && report.get("against_item").is_some_and(crate::approved_plan::says_same) {
+                            return Err(refused(crate::locale::text("evidence.seen_before_not_same")));
+                        }
                     }
                     if let Some(planned) = planned.filter(|said| crate::approved_plan::said_none(said).is_some()) {
                         let started = report.get("started_or_replaced").unwrap_or("");

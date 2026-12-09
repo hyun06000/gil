@@ -215,7 +215,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let none = refused(r.model("gil_close", json!({"report":format!("{method}asks: 형식이 섞여 있어 행마다 판정해야 한다\nother_ways: none\nswitch_when: 없음\n")})), "a bare none for other ways");
     assert!(everything(&none).contains("other_ways"), "{none}");
     // Something is met only at run time: the first Hypothesis says what the work measures on it then.
-    assert!(everything(&h).contains("how_much") && everything(&h).contains("무엇에 따라 늘어나는지"), "{h}");
+    assert!(!everything(&h).contains("how_much"), "{h}");
     assert!(everything(&h).contains("on_arrival") && everything(&h).contains("그 밖에 떠 있는 것은 없다") && everything(&h).contains("0 이 아니면 그 행을 알린다"), "{h}");
     let unmet = refused(r.model("gil_close", json!({"report":format!("{method}asks: 형식이 섞여 있어 행마다 판정해야 한다\nother_ways: 날짜 해석기로 해석한다\nswitch_when: 놓치는 형식이 나오면\n")})), "a first Hypothesis without on_arrival");
     assert!(everything(&unmet).contains("on_arrival") && everything(&unmet).contains("평가받는 전체"), "{unmet}");
@@ -255,12 +255,19 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let bare = refused(r.model("gil_close", json!({"report":analysis_report(true)})), "an Analysis that says nothing of its check");
     assert!(everything(&bare).contains("started_or_replaced"), "{bare}");
     // none says the check is the request's own: it names a file the request came with.
-    let claimed = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: none: 요청 자신의 확인이다\ncheck_differs: none\n", analysis_report(true))})), "none over a check that names nothing of the request");
+    let claimed = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: none: 요청 자신의 확인이다\ncheck_differs: none\nmeasured_by_answer: 변환됨 — 2건 변환됐다; 변환 안 됨 — 1건 남았다\n", analysis_report(true))})), "none over a check that names nothing of the request");
     assert!(everything(&claimed).contains("요청과 함께 온"), "{claimed}");
-    let own = "spread: none\ncheck_checked: none: data/dates.csv 요청의 자료 그대로다\ncheck_differs: none\n";
+    let own = "spread: none\ncheck_checked: none: data/dates.csv 요청의 자료 그대로다\ncheck_differs: none\nmeasured_by_answer: 변환됨 — 2건 변환됐다; 변환 안 됨 — 1건 남았다\n";
     // The check is held against what the Explore read: the receipt shows those lines, and a check
     // that says how it differs is not the item's own observation.
-    assert!(everything(&opened).contains("check_differs") && everything(&opened).contains("변환기 객체를 먼저 만든다") && everything(&opened).contains("not said"), "{opened}");
+    assert!(everything(&opened).contains("check_differs") && everything(&opened).contains("변환기 객체를 먼저 만든다") && !everything(&opened).contains("how_much"), "{opened}");
+    // The measure is written apart for each answer the Explore recorded; an answer left unmeasured is not same.
+    assert!(everything(&opened).contains("measured_by_answer") && everything(&opened).contains("변환 안 됨"), "{opened}");
+    let base = "started_or_replaced: none\nspread: none\ncheck_checked: none: data/dates.csv 요청의 자료 그대로다\ncheck_differs: none\n";
+    let one = refused(r.model("gil_close", json!({"report":format!("{}{base}measured_by_answer: 변환됨 — 2건 변환됐다\n", analysis_report(true))})), "a measure that leaves out an answer");
+    assert!(everything(&one).contains("변환 안 됨") && everything(&one).contains("not measured"), "{one}");
+    let unmeasured = refused(r.model("gil_close", json!({"report":format!("{}{base}measured_by_answer: 변환됨 — 2건 변환됐다; 변환 안 됨 — not measured\n", analysis_report(true))})), "same over an answer not measured");
+    assert!(everything(&unmeasured).contains("재지 않은 답"), "{unmeasured}");
     let unsaid = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: none: data/dates.csv 요청의 자료 그대로다\n", analysis_report(true))})), "an Analysis that does not say how its check differs");
     assert!(everything(&unsaid).contains("check_differs"), "{unsaid}");
     let other = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: none: data/dates.csv 요청의 자료 그대로다\ncheck_differs: 변환기 객체를 만들지 않고 함수만 불렀다\n", analysis_report(true))})), "same over a check that differs");
@@ -269,7 +276,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let served = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: 시험용 서버를 띄웠다\n{own}", analysis_report(true))})), "same over a check that started a server");
     assert!(everything(&served).contains("띄운 것이 떠 있지 않고"), "{served}");
     // A check made here that was not put to a known-right answer judges nothing.
-    let blind = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: not checked\ncheck_differs: none\n", analysis_report(true))})), "a check that was not checked");
+    let blind = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: not checked\ncheck_differs: none\nmeasured_by_answer: 변환됨 — 2건 변환됐다; 변환 안 됨 — 1건 남았다\n", analysis_report(true))})), "a check that was not checked");
     assert!(everything(&blind).contains("답을 아는 것"), "{blind}");
     let weaker = analysis_report(true).replace("against_item: same", "against_item: 서버를 띄운 확인이라 더 약하다");
     ok(r.model("gil_close", json!({"report":format!("{weaker}started_or_replaced: 시험용 서버를 띄웠다\n{own}")})), "close analysis as weaker");
@@ -290,14 +297,19 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     assert!(everything(&stays).contains("switch_answer") && everything(&stays).contains("came"), "{stays}");
     ok(r.model("gil_close", json!({"report":format!("{method}largest_left: none: 실패는 측정이 아니었다\nswitch_answer: not come: 정규식이 놓친 형식은 0건이다\n")})), "close hypothesis");
     verify(&mut r, c5);
-    ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    let again = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    // An earlier check on this item did not show it solved: the Analysis says whether its input was seen before the change.
+    assert!(everything(&again).contains("seen_before_change") && everything(&again).contains("맞춰 고친 확인"), "{again}");
     // What was named unverified does not become none over the same Verify.
     let good = format!("{}started_or_replaced: none\n{own}", analysis_report(false));
     let named = refused(r.model("gil_close", json!({"report":format!("{good}unverified: 빈 값 행은 보지 못했다\n")})), "true over something unverified");
     assert!(everything(&named).contains("unverified"), "{named}");
     let dropped = refused(r.model("gil_close", json!({"report":good})), "none over the same Verify after naming something unverified");
     assert!(everything(&dropped).contains("새로 본 것이 없습니다") && everything(&dropped).contains("빈 값 행은 보지 못했다"), "{dropped}");
-    ok(r.model("gil_close", json!({"report":good.replace("against_item: same", "against_item: 빈 값 행은 이 Define 이 묻지 않았다")})), "close analysis");
+    let weaker = good.replace("against_item: same", "against_item: 빈 값 행은 이 Define 이 묻지 않았다");
+    let unseen = refused(r.model("gil_close", json!({"report":weaker})), "an Analysis after an unsolved check that says nothing of its input");
+    assert!(everything(&unseen).contains("seen_before_change"), "{unseen}");
+    ok(r.model("gil_close", json!({"report":format!("{weaker}seen_before_change: 앞선 확인과 같은 data/dates.csv 로 돌렸다\n")})), "close analysis");
     finish(&mut r, c5, false, None);
     assert_eq!(r.experiments("R1"), vec![("cycle:C4".to_owned(), "failure".to_owned()), ("cycle:C5".to_owned(), "success".to_owned())]);
     // A later proposal may leave out scope and items: the approved ones are kept, so the call is
