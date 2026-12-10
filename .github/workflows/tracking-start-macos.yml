@@ -207,7 +207,7 @@ jobs:
 
       - name: "[tracking-policy] start preparation 43 + MCP start 4 unit tests, exact by name prefix"
         run: |
-          node tools/ci/tracking-start/expect-test-groups.mjs 'start_prep::tests::=43' 'mcp::start::tests::=4' -- cargo test --locked -p gil --features tracking-policy --lib -- start_prep::tests:: mcp::start::tests::
+          node tools/ci/tracking-start/expect-test-groups.mjs 'start_prep::tests::=44' 'mcp::start::tests::=4' -- cargo test --locked -p gil --features tracking-policy --lib -- start_prep::tests:: mcp::start::tests::
       - name: "[tracking-policy] first start over the real Unix stdio process, exactly 4 (synthetic projects and records)"
         run: |
           node tools/ci/tracking-start/expect-test-groups.mjs '*=4' -- cargo test --locked -p gil --features tracking-policy --test tracking_start
@@ -247,7 +247,7 @@ jobs:
 
       - name: "[tracking-policy,approved-plan,visual-authoring,product-safety] start preparation 43 + MCP start 4 unit tests, exact by name prefix"
         run: |
-          node tools/ci/tracking-start/expect-test-groups.mjs 'start_prep::tests::=43' 'mcp::start::tests::=4' -- cargo test --locked -p gil --features tracking-policy,approved-plan,visual-authoring,product-safety --lib -- start_prep::tests:: mcp::start::tests::
+          node tools/ci/tracking-start/expect-test-groups.mjs 'start_prep::tests::=44' 'mcp::start::tests::=4' -- cargo test --locked -p gil --features tracking-policy,approved-plan,visual-authoring,product-safety --lib -- start_prep::tests:: mcp::start::tests::
       - name: "[tracking-policy,approved-plan,visual-authoring,product-safety] first start over the real Unix stdio process, exactly 4 (synthetic projects and records)"
         run: |
           node tools/ci/tracking-start/expect-test-groups.mjs '*=4' -- cargo test --locked -p gil --features tracking-policy,approved-plan,visual-authoring,product-safety --test tracking_start

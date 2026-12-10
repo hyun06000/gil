@@ -80,10 +80,10 @@ fn interview_proposal_and_define_receipts_carry_the_deep_interview_and_smallest_
         let digest = review["structuredContent"]["proposal"]["digest"].clone();
         ok(mcp.call_raw("gil_plan_decide", json!({"scope_id": scope, "revision": 1, "digest": digest, "token": token, "decision": "approve"})), "approve");
         let read = ok(mcp.call("gil_plan_read", &root, json!({})), "read");
-        read["structuredContent"]["close_report"].as_str().expect("close_report").to_owned()
+        read["structuredContent"]["close_report"].clone()
     } else {
-        report_text(&full_report(&rules, CycleKind::Interview, NodeKind::Synthesis)
-            .with(common::APPROVED, common::APPROVAL).with(common::BASIS_REFS, basis.join("\n")))
+        serde_json::json!(report_text(&full_report(&rules, CycleKind::Interview, NodeKind::Synthesis)
+            .with(common::APPROVED, common::APPROVAL).with(common::BASIS_REFS, basis.join("\n"))))
     };
     ok(mcp.call("gil_close", &root, json!({"report": synthesis_report})), "close synthesis");
     let outcome = support::step_ref(&ok(mcp.call("gil_open", &root, contract("outcome")), "outcome"), "outcome");

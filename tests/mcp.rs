@@ -336,9 +336,10 @@ fn authoring_stdio_close_reuse_confirmation_and_rejections() {
     }
     let mut bad_report = args.clone();
     bad_report["report"] = json!("execution: observed\nresult: documented\nevidence_files:\n합성.png");
-    let syntax = monitor_call(&mut mcp, "gil_close", bad_report);
-    assert_eq!(syntax["structuredContent"]["code"], "invalid_report");
-    assert!(syntax["structuredContent"]["said"].as_str().unwrap().contains("evidence_files: |"));
+    // A Report sent as one text is refused at the wire: the Report is an object of string fields.
+    let syntax = mcp.request("tools/call", json!({"name":"gil_close","arguments":bad_report}));
+    assert_eq!(syntax["error"]["code"], -32602, "{syntax}");
+    assert!(syntax["error"]["message"].as_str().unwrap().contains("object of string fields"), "{syntax}");
     assert_eq!(std::fs::read(product_state_path(&root)).unwrap(),before);
     let mut malformed=args.clone(); malformed["visuals"]["surprise"]=json!(true);
     assert!(mcp.request("tools/call",json!({"name":"gil_close","arguments":malformed}))["error"].is_object());
@@ -634,8 +635,9 @@ fn half_typed_close_is_rejected_with_the_missing_field_and_recovery_is_an_ordina
     let err = mcp.request("tools/call", json!({"name": "gil_close", "arguments": wrong}));
     assert_eq!(err["error"]["code"], -32602, "{err}");
     let message = err["error"]["message"].as_str().unwrap();
-    assert!(message.contains("visuals") && message.contains("expected_owner"), "{message}");
-    assert!(message.contains("Nothing was closed"), "{message}");
+    // A project that keeps no images hears that it takes no expected_owner, in its own language.
+    assert!(message.contains("expected_owner") && !message.contains("visuals 를 고쳐"), "{message}");
+    assert!(message.contains("Nothing was closed") || message.contains("닫힌 것은 없다"), "{message}");
     assert!(!message.contains(at.to_str().unwrap()), "input values must not be echoed");
     assert_eq!(std::fs::read(at.join(gil::STATE_PATH)).unwrap(), before, "a rejected close must not touch the project");
     // Recovery path: read-only status/context show C1/S1 still open, then one corrected ordinary close.

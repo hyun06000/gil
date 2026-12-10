@@ -55,7 +55,7 @@ export async function checkNativeOutputContract(binary, expectedVersion, start =
     assert.equal(started.structuredContent.ok, true);
     const guides = await Promise.all(['AGENTS.md','CLAUDE.md'].map(name => readFile(join(root,name),'utf8')));
     assert.ok(guides[1].startsWith(custom), 'existing Claude guidance was overwritten');
-    for (const guide of guides) assert.ok(guide.includes('GIL PROJECT RESUME v1') && guide.includes('`gil_context`'));
+    for (const guide of guides) assert.ok(guide.includes('GIL PROJECT RESUME v2') && guide.includes('`gil_context`'));
 
     hook({hook_event_name:'PostToolUse',tool_name:'mcp__gil__gil_start',tool_input:{project_root:root},tool_response:started});
     assert.deepEqual(hook({hook_event_name:'Stop',last_assistant_message:'report complete'}),{});

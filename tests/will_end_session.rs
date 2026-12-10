@@ -192,21 +192,29 @@ fn a_failed_unachieved_experiment_goes_through_revisit_and_restore_to_the_next_e
     assert_eq!(verify.report.as_ref().unwrap().get("evidence_files"), Some("attempt.md"), "미수행 이유는 원본 보고서에 남는다");
 }
 
-/// 제품 보호 구성: 실패 판정은 복구 승인이 아니다. 승인 없는 되돌아가기와 일반 복원은 거절된다.
+/// 제품 보호 구성: 실패한 실험이 선언한 되돌아가기는 사람의 승인 없이 gil revisit 이 수행한다.
+/// 바뀐 파일은 보존본으로 남기고 기록은 지우지 않는다. 일반 복원(restore)은 되돌아가기가 아니어서 거절된다.
 #[cfg(feature = "product-safety")]
 #[test]
-fn a_failure_after_an_unachieved_end_does_not_approve_the_recovery() {
+fn a_failure_after_an_unachieved_end_goes_back_without_approval_and_keeps_the_attempt() {
     let (root, session) = failed_after_unachieved("end-session-product");
     drop(session);
     let before = state(&root);
-    for command in ["revisit", "restore"] {
-        let refused = gil(&root, &[command], "");
-        assert!(!refused.status.success(), "{command} 이 승인 없이 실행됐다: {}", said(&refused));
-    }
-    assert_eq!(state(&root), before, "거절된 복구가 기록을 바꿨다");
-    assert!(root.join("attempt.md").exists(), "승인 없이 파일이 치워졌다");
+    let restore = gil(&root, &["restore"], "");
+    assert!(!restore.status.success(), "restore 가 실행됐다: {}", said(&restore));
+    assert_eq!(state(&root), before, "거절된 복원이 기록을 바꿨다");
+    assert!(root.join("attempt.md").exists(), "거절된 복원이 파일을 치웠다");
+
+    let revisit = gil(&root, &["revisit"], "");
+    let text = said(&revisit);
+    assert!(revisit.status.success(), "선언된 되돌아가기가 승인을 기다렸다: {text}");
+    assert!(text.contains("agent_revisit"), "출처는 에이전트의 되돌아가기다: {text}");
+    assert!(!root.join("attempt.md").exists(), "시도의 파일이 현재 세계에 남았다");
+    assert_eq!(std::fs::read_to_string(root.join("old.txt")).unwrap(), "existing source");
+    let preserved = std::fs::read_dir(root.join(".gil/revisit-preserved")).expect("보존본 자리").count();
+    assert!(preserved > 0, "바뀐 파일의 보존본이 없다");
     let session = ProjectSession::open_read_only(common::spec(), root.join(gil::STATE_PATH)).unwrap();
-    assert!(session.project().cycles().pending_revisit().is_none(), "승인 없이 되돌아갔다");
+    assert!(session.project().cycles().pending_revisit().is_some(), "되돌아간 자리가 기록되지 않았다");
 }
 
 // ── CLI ────────────────────────────────────────────────────────────────────

@@ -753,9 +753,15 @@ fn a_clean_verify_gets_the_verify_topic_and_current() {
     fs::write(dir.join("work.txt"), "처음").unwrap();
     prepare_verify(&dir);
 
-    // 세계는 그대로다 — clean 인데도 Verify Topic 은 나온다.
+    // 승인 계획이 있으면 Verify 가 열릴 때 plan/approved-plan.md 를 저장하므로 세계는 이미 바뀌어 있다:
+    // 확정이 먼저, 복원 안내는 그 뒤다. 계획이 없는 구성에서는 세계가 그대로여도 Verify Topic 이 나온다.
     let said = ok(&dir, &["help"]);
-    assert_eq!(suggested(&said), vec!["step/verify/close", "current"], "{said}");
+    if cfg!(feature = "approved-plan") {
+        assert!(dir.join("plan/approved-plan.md").is_file(), "Verify 를 열 때 계획 문서를 저장한다");
+        assert_eq!(suggested(&said), vec!["step/verify/close", "artifact/restore", "current"], "{said}");
+    } else {
+        assert_eq!(suggested(&said), vec!["step/verify/close", "current"], "{said}");
+    }
 }
 
 #[test]

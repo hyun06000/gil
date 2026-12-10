@@ -147,7 +147,8 @@ fn a_failed_experiment_is_told_revisit_once_then_open_and_never_restore_silently
     session.commit().expect("눕힌다");
     assert!(session.project().cycles().can_revisit(), "이 시험은 되돌아갈 수 있는 자리를 전제한다");
     if cfg!(feature = "product-safety") {
-        says(session.project(), &["Monitor", "버튼 승인을 기다린다"], &["gil_revisit(인수 없음)", "gil_restore"]);
+        // 제품 보호 구성도 승인을 기다리지 않는다: gil_revisit 이 바뀐 파일을 보존한 뒤 되돌린다.
+        says(session.project(), &["gil_revisit", "한 번", "승인을 기다리지 않는다", "보존"], &["Monitor", "gil_restore"]);
     } else {
         says(session.project(), &["gil_revisit(인수 없음)", "한 번", "사용자에게 먼저 알린다"], &["gil_restore", "gil_open(kind: experiment)을 바로"]);
     }
@@ -258,11 +259,11 @@ fn receipts_name_one_next_call_through_interview_and_into_an_experiment() {
         // The prepended hint and the saved-state next call now share one projection.
         assert_eq!(read["content"][0]["text"].as_str().unwrap(),
             read["structuredContent"]["next"].as_str().unwrap().lines().next().unwrap());
-        read["structuredContent"]["close_report"].as_str().expect("close_report after approval").to_owned()
+        read["structuredContent"]["close_report"].clone()
     } else {
         // legacy / Chain-without-plan: 사람의 답이 Report 에 적힌다.
-        report_text(&full_report(&rules, CycleKind::Interview, NodeKind::Synthesis)
-            .with(common::APPROVED, common::APPROVAL).with(common::BASIS_REFS, basis.join("\n")))
+        serde_json::json!(report_text(&full_report(&rules, CycleKind::Interview, NodeKind::Synthesis)
+            .with(common::APPROVED, common::APPROVAL).with(common::BASIS_REFS, basis.join("\n"))))
     };
     let closed = mcp.call("gil_close", &root, serde_json::json!({"report": synthesis_report}));
     assert_eq!(closed["structuredContent"]["ok"], true, "{closed}");
