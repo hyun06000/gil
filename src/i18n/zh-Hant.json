@@ -1309,6 +1309,7 @@
   "authoring.verify_evidence_required": "步驟沒有關閉。Verify 要在 evidence_files 中以相對路徑寫明實際儲存的非空檔案，且至少一個比上一個 Snapshot 新或不同。只讀的工作也要把觀測結果留在檔案裡。Analysis 的 interpretation 和 Outcome 的 lesson 不能為空，並引用實際譜系中的依據。改正理由指出的欄位，再送出一次同樣的 close。",
   "authoring.invalid_report": "Report 輸入有誤，沒有執行，也沒有關閉任何步驟。report 是由字串欄位組成的物件。一個檔案寫成 {\"evidence_files\": \"evidence/result.md\"}，多個檔案在一個字串裡換行，如 {\"evidence_files\": \"evidence/one.md\\nevidence/two.md\"}。只寫實際儲存的路徑。若目標仍開啟，改正欄位後把同樣的 gil_close 提交一次。typed 輸入的 expected_owner 和 visuals 也照原樣保留。",
   "authoring.visual_upgrade_required": "這個專案的報告不保存圖片。沒有關閉任何東西，改了 visuals 再送也會被同樣拒絕。拿掉 visuals 和 expected_owner，只用 {project_root, report} 把同樣的 Report 再送給 gil_close 一次。做了圖片的話，可以把檔案路徑寫進 Verify 的 evidence_files，作為檔案證據留下。這個專案沒有附件和引用。不要更改專案類型或修改紀錄。",
+  "authoring.owner_without_images": "這個專案的 gil_close 不接受 expected_owner 參數：專案不保存圖片，GIL 會自己關閉現在打開的 Step。沒有關閉任何東西。拿掉 expected_owner，只用 {project_root, report} 把同樣的 Report 再送一次。",
   "authoring.visual_refused": "視覺資料契約拒絕了。沒有關閉任何東西。按下面的理由改正 visuals(宣告、附件、引用)，再送一次同樣的 gil_close。規則在 gil_help topic report/visuals。",
   "authoring.visual_incomplete": "視覺報告請求沒有完成。用 gil_report_visuals 確認預期的報告是否已確定。不要自動重複 close。",
   "cycles.target.unknown": "{field} 指向的 {target} 不在這個 Cycle Graph 中",

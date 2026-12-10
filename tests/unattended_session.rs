@@ -817,6 +817,12 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
         // Refused at the wire or by the Core, whichever comes first, and nothing is closed.
         let said = r.c.request("tools/call", json!({"name":"gil_close","arguments":arguments})).to_string();
         assert!((said.contains("이미지를 보관하지 않는") || said.contains("keeps no images")) && !said.contains("New PNG"), "{extra}: {said}");
+        // expected_owner alone is not about images: the refusal said "fixing visuals gets the same
+        // refusal" to a close that sent no visuals, and the same close came back three times (2026-12-10, B24).
+        if extra.get("visuals").is_none() {
+            assert!(said.contains("expected_owner 는 이 프로젝트의 gil_close 가 받지 않는") && !said.contains("visuals 를 고쳐"), "{said}");
+            assert!(said.contains("지금 열린 Step"), "the refusal says GIL finds the open step itself: {said}");
+        }
     }
     // A markdown list of paths names the paths, not "- path" (2026-12-01, KS B3).
     ok(r.model("gil_close", json!({"report":{"execution":"봤다","result":"있다","command":"cat data/in.txt","observed":"input","plan_document":PLAN_DOCUMENT,"evidence_files":"- evidence/C.md"}})), "close verify");

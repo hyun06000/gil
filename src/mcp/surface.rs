@@ -231,6 +231,12 @@ pub fn rejection(tool: &Tool, input: &Value) -> String {
             return format!("gil_close: unknown argument '{name}'. gil_close takes {{project_root, report}}; a Report field such as '{name}' goes inside report with the others. Nothing was closed. Send the same call with it moved inside report.");
         }
     }
+    // expected_owner without visuals is not an image request: told that fixing visuals gets the same
+    // refusal, an agent that had sent none resent the same close three times (2026-12-10, B24).
+    #[cfg(feature = "visual-authoring")]
+    if tool.name == "gil_close" && input.get("expected_owner").is_some() && input.get("visuals").is_none() && super::authoring::keeps_no_images(input) {
+        return crate::locale::text("authoring.owner_without_images").to_owned();
+    }
     #[cfg(feature = "visual-authoring")]
     if tool.name == "gil_close" && (input.get("expected_owner").is_some() || input.get("visuals").is_some()) && super::authoring::keeps_no_images(input) {
         return crate::locale::text("authoring.visual_upgrade_required").to_owned();

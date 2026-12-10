@@ -1309,6 +1309,7 @@
   "authoring.verify_evidence_required": "ステップは閉じられなかった。Verify は実際に保存した空でないファイルを evidence_files に相対パスで示し、少なくとも一つは前の Snapshot より新しいか違っていなければならない。読むだけの作業でも観測結果をファイルに残す。Analysis の interpretation と Outcome の lesson は空にできず、実際の系譜の根拠を参照する。理由が示す欄を直して同じ close をもう一度送る。",
   "authoring.invalid_report": "Report の入力が不正なため実行せず、どのステップも閉じなかった。report は文字列の欄からなるオブジェクトである。ファイル一つは {\"evidence_files\": \"evidence/result.md\"} のように書き、複数は {\"evidence_files\": \"evidence/one.md\\nevidence/two.md\"} のように一つの文字列の中で改行する。実際に保存したパスだけを書く。対象がまだ開いていれば欄を直して同じ gil_close を一度送る。typed 入力の expected_owner と visuals もそのまま保つ。",
   "authoring.visual_upgrade_required": "このプロジェクトは報告に画像を保管しない種類である。何も閉じていない。visuals を直して送っても同じ拒否になる。visuals と expected_owner を外し、同じ Report を {project_root, report} だけで gil_close に一度送り直す。画像を作ったなら Verify の evidence_files にそのパスを書いてファイル証拠として残せる。このプロジェクトに添付・引用はない。プロジェクトの種類を変えたり記録を直したりしない。",
+  "authoring.owner_without_images": "expected_owner はこのプロジェクトの gil_close が受け取らない引数である。このプロジェクトは画像を保管せず、GIL がいま開いている Step を自分で閉じる。何も閉じていない。expected_owner を外し、同じ Report を {project_root, report} だけで一度送り直す。",
   "authoring.visual_refused": "視覚資料の契約が拒否した。何も閉じていない。下の理由どおり visuals(宣言・添付・引用)を直し、同じ gil_close をもう一度送る。規則は gil_help topic report/visuals にある。",
   "authoring.visual_incomplete": "視覚報告の要求を完了できなかった。gil_report_visuals で予定の報告が確定したかを確かめる。close を自動で繰り返さない。",
   "cycles.target.unknown": "{field} が指す {target} はこの Cycle Graph にない",
