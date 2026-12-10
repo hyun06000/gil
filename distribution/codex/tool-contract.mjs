@@ -8,20 +8,21 @@ expected.push(JSON.parse(readFileSync(new URL('../../src/mcp/handoff-tool.json',
 const authoring = JSON.parse(readFileSync(new URL('../../src/mcp/authoring-schema.json', import.meta.url)));
 const migration = JSON.parse(readFileSync(new URL('../../src/mcp/migration-tools.json', import.meta.url)));
 
-// Explicit product-safety surface: verify the private consent boundary before normalizing.
+// Explicit product-safety surface: the one App-only recovery read. Going back after a failure is the
+// model's own gil_revisit and waits for no person (2026-12-11), so no apply tool or capability exists.
 export function withoutRecoveryTools(tools) {
-  const names = ['gil_revisit_review', 'gil_revisit_apply'];
+  const names = ['gil_revisit_review'];
+  assert.equal(tools.filter(t => t.name === 'gil_revisit_apply').length, 0, 'a recovery approval tool is offered');
   for (const name of names) {
     const found = tools.filter(t => t.name === name);
     assert.equal(found.length, 1, `missing/duplicate ${name}`);
-    const tool = found[0], apply = name.endsWith('_apply');
+    const tool = found[0];
     assert.deepEqual(tool._meta?.ui?.visibility, ['app']);
-    assert.deepEqual(tool.annotations, {readOnlyHint: !apply, destructiveHint: apply, openWorldHint: false});
+    assert.deepEqual(tool.annotations, {readOnlyHint: true, destructiveHint: false, openWorldHint: false});
     assert.equal(tool.inputSchema.additionalProperties, false);
-    const keys = apply ? ['scope_id', 'digest', 'token'] : ['scope_id'];
-    assert.deepEqual([...tool.inputSchema.required].sort(), [...keys].sort());
-    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), [...keys].sort());
-    for (const key of keys) assert.deepEqual(tool.inputSchema.properties[key], {type:'string'});
+    assert.deepEqual([...tool.inputSchema.required].sort(), ['scope_id']);
+    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['scope_id']);
+    assert.deepEqual(tool.inputSchema.properties.scope_id, {type:'string'});
   }
   return tools.filter(t => !names.includes(t.name));
 }

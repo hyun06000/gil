@@ -1,5 +1,6 @@
 // Maintainer-only SDK acceptance. Never runs in, or modifies, a user's project.
 import assert from 'node:assert/strict';
+import {wireArguments} from '../../tools/ci/mcp-body.mjs';
 import {spawnSync} from 'node:child_process';
 import {mkdtemp, mkdir, realpath, rm, readFile, writeFile, readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -42,7 +43,7 @@ export async function checkNativeOutputContract(binary, expectedVersion, start =
     // listTools installs the SDK's real output-schema validators. Raw JSON-RPC misses this boundary.
     await client.listTools();
   };
-  const call = (name, args) => client.callTool({name, arguments:args}, undefined, {timeout:30000});
+  const call = (name, args) => client.callTool({name, arguments:wireArguments(name, args)}, undefined, {timeout:30000});
   try {
     await connect();
     const ordinary = join(scratch, 'ordinary'); await mkdir(ordinary);

@@ -3,6 +3,7 @@
 // 30-second deadline and is never retried, so a slow or lost answer is reported, not hidden.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {wireArguments} from '../../tools/ci/mcp-body.mjs';
 
 export const DEADLINE_MS = 30000;
 
@@ -62,12 +63,13 @@ export class Mcp {
     return result;
   }
   // A tool result (never a protocol error). `ok` is the Core's own verdict when it states one.
+  // Report text in a contract or report is sent as the object the wire takes (tools/ci/mcp-body.mjs).
   async call(name, args) {
-    return this.request('tools/call', {name, arguments: args});
+    return this.request('tools/call', {name, arguments: wireArguments(name, args)});
   }
   // The call's raw response, for inputs the wire schema itself must refuse.
   raw(name, args) {
-    return this.frame('tools/call', {name, arguments: args});
+    return this.frame('tools/call', {name, arguments: wireArguments(name, args)});
   }
   async close() {
     const child = this.child;
