@@ -94,10 +94,11 @@ export const CASES = [
         ['extra field in an item', mutate((v) => { v.draft.items[0].note = 'x'; }), []],
         ['missing scope field', mutate((v) => { delete v.draft.scope.constraints; }), []],
         ['non-string synthesis value', mutate((v) => { v.draft.synthesis.statement = ['x']; }), []],
+        // A plan is a tree under the Interpretation's major problems: no items is refused at the wire.
+        ['zero items', mutate((v) => { v.draft.items = []; v.draft.synthesis.exploration_checklist = ''; }), ['part_of']],
       ];
       const core = [
         ['empty scope field', mutate((v) => { v.draft.scope.constraints = ''; }), [PLAN_STATE, '범위의 모든 칸']],
-        ['zero items', mutate((v) => { v.draft.items = []; v.draft.synthesis.exploration_checklist = ''; }), [PLAN_STATE, '1~64']],
         ['65 items', mutate((v) => { v.draft.items = Array.from({ length: 65 }, (_, i) => ({ id: `I${i + 1}`, question: '…', done_when: '…' })); v.draft.synthesis.exploration_checklist = v.draft.items.map((i) => i.id).join('\n'); }), [PLAN_STATE, '1~64']],
         ['checklist out of item order', mutate((v) => { v.draft.items.push({ id: 'B', question: '…', done_when: '…' }); v.draft.synthesis.exploration_checklist = 'B\nA'; }), [PLAN_STATE]],
         ['basis: comma list', mutate((v) => { v.draft.synthesis.basis_refs = iv.basis.replace('\n', ', '); }), ['$.draft.synthesis.basis_refs', 'line 1']],
@@ -151,9 +152,12 @@ export const CASES = [
       ctx.observations.receiptSource = receipt.source;
       rig.pass('synthetic approval recorded', `receipt.source=${receipt.source}: synthetic harness input through the App-only path; no person pressed a Monitor button, so this is protocol evidence, not human approval`);
       const report = (await rig.plan()).close_report;
-      rig.need(typeof report === 'string' && report.includes('plan_revision') && report.includes('plan_digest'), 'close_report bound', 'close_report lacks revision/digest');
+      // close_report is the object the wire takes (src/mcp/body.rs).
+      rig.need(report && typeof report === 'object' && 'plan_revision' in report && 'plan_digest' in report, 'close_report bound', 'close_report lacks revision/digest');
+      const tampered = Object.fromEntries(Object.entries(report).map(([k, v]) => [k, typeof v === 'string' ? v.replace(s.statement, `${s.statement} (수정)`) : v]));
+      rig.need(JSON.stringify(tampered) !== JSON.stringify(report), 'close_report bound', 'close_report does not carry the statement');
       await rig.unchanged('tampered close_report refused', async () => {
-        rig.expectRefused(await rig.model('gil_close', { report: report.replace(s.statement, `${s.statement} (수정)`) }), 'tampered close_report');
+        rig.expectRefused(await rig.model('gil_close', { report: tampered }), 'tampered close_report');
       });
       rig.pass('tampered close_report refused', 'record and position unchanged');
       rig.expectOk(await rig.model('gil_close', { report }), 'exact close_report');

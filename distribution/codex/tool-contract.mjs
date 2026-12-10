@@ -8,6 +8,20 @@ expected.push(JSON.parse(readFileSync(new URL('../../src/mcp/handoff-tool.json',
 const authoring = JSON.parse(readFileSync(new URL('../../src/mcp/authoring-schema.json', import.meta.url)));
 const migration = JSON.parse(readFileSync(new URL('../../src/mcp/migration-tools.json', import.meta.url)));
 
+// The wire takes gil_open's contract and gil_close's report as objects of string fields (src/mcp/body.rs);
+// the committed catalogs keep the text form the Core reads. Check the object form, then compare the rest.
+const BODY = {gil_open: 'contract', gil_close: 'report'};
+function fromWire(tool, committed) {
+  const field = BODY[tool?.name];
+  const wire = tool?.inputSchema?.properties?.[field];
+  // A schema already put back in the committed form (a caller's normalization) is compared as it is.
+  if (!field || !wire || !committed?.properties?.[field] || wire.type !== 'object') return tool?.inputSchema;
+  assert.ok(wire.additionalProperties && /Never one text/.test(wire.description), `${tool.name}: '${field}' names its object form`);
+  const schema = structuredClone(tool.inputSchema);
+  schema.properties[field] = structuredClone(committed.properties[field]);
+  return schema;
+}
+
 // Explicit product-safety surface: the one App-only recovery read. Going back after a failure is the
 // model's own gil_revisit and waits for no person (2026-12-11), so no apply tool or capability exists.
 export function withoutRecoveryTools(tools) {
@@ -51,7 +65,7 @@ export function checkAuthoringTools(tools, platform = process.platform) {
   assert.deepEqual(read._meta?.ui?.visibility, ['model']);
   assert.deepEqual(read.annotations, {readOnlyHint:true, destructiveHint:false, openWorldHint:false});
   const close = tools.find(t => t.name === 'gil_close');
-  assert.deepEqual(close.inputSchema, authoring.close);
+  assert.deepEqual(fromWire(close, authoring.close), authoring.close);
   assert.equal(close.outputSchema, undefined);
   const normalized = structuredClone(tools.filter(t => t.name !== 'gil_report_visuals' && t.name !== 'gil_prepare_workspace' && !migration.some(m=>m.name===t.name)));
   normalized.find(t => t.name === 'gil_close').inputSchema = expected.find(t => t.name === 'gil_close').inputSchema;
@@ -65,7 +79,7 @@ export function checkDefaultTools(tools) {
     'missing, duplicate or unexpected tool');
   for (const contract of expected) {
     const actual = tools.find(t => t.name === contract.name);
-    assert.deepEqual(actual.inputSchema, contract.inputSchema, `${contract.name}: input contract`);
+    assert.deepEqual(fromWire(actual, contract.inputSchema), contract.inputSchema, `${contract.name}: input contract`);
     assert.deepEqual(actual._meta?.ui?.visibility, contract._meta.ui.visibility,
       `${contract.name}: Host visibility boundary`);
     assert.deepEqual(actual.annotations, contract.annotations, `${contract.name}: annotations`);
