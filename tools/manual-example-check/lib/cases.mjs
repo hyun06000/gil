@@ -99,8 +99,8 @@ export const CASES = [
       ];
       const core = [
         ['empty scope field', mutate((v) => { v.draft.scope.constraints = ''; }), [PLAN_STATE, '범위의 모든 칸']],
-        ['65 items', mutate((v) => { v.draft.items = Array.from({ length: 65 }, (_, i) => ({ id: `I${i + 1}`, question: '…', done_when: '…' })); v.draft.synthesis.exploration_checklist = v.draft.items.map((i) => i.id).join('\n'); }), [PLAN_STATE, '1~64']],
-        ['checklist out of item order', mutate((v) => { v.draft.items.push({ id: 'B', question: '…', done_when: '…' }); v.draft.synthesis.exploration_checklist = 'B\nA'; }), [PLAN_STATE]],
+        ['65 items', mutate((v) => { v.draft.items = Array.from({ length: 65 }, (_, i) => ({ id: `I${i + 1}`, part_of: 'M1', question: '…', observation: '…', command: '…', source: '…' })); v.draft.synthesis.exploration_checklist = v.draft.items.map((i) => i.id).join('\n'); }), [PLAN_STATE, '1~64']],
+        ['checklist out of item order', mutate((v) => { v.draft.items.push({ id: 'B', part_of: 'M1', question: '…', observation: '…', command: '…', source: '…' }); v.draft.synthesis.exploration_checklist = 'B\nA'; }), [PLAN_STATE]],
         ['basis: comma list', mutate((v) => { v.draft.synthesis.basis_refs = iv.basis.replace('\n', ', '); }), ['$.draft.synthesis.basis_refs', 'line 1']],
         ['basis: prose line', mutate((v) => { v.draft.synthesis.basis_refs = `${iv.question}\nQuestion에서 확인함`; }), ['$.draft.synthesis.basis_refs', 'line 2']],
         ['basis: Cycle ref', mutate((v) => { v.draft.synthesis.basis_refs = `${iv.question}\ncycle:C1`; }), ['$.draft.synthesis.basis_refs', 'line 2']],
@@ -195,8 +195,8 @@ export const CASES = [
       rig.need(typeof bound.document === 'string', 'document after binding', 'no document after the Experiment opened');
       rig.pass('Experiment binds item A', 'current_item.question is the Manual text verbatim; document available');
       const quoted = ctx.ex['MAN-DEFINE-GOOD'].payload.item;
-      rig.need(bound.current_item.id === quoted.id && bound.current_item.question === quoted.question && bound.current_item.done_when === quoted.done_when, 'Define example quotes the bound item', `Define example quotes ${JSON.stringify(quoted)}, Core bound ${JSON.stringify(bound.current_item)}`);
-      rig.pass('Define example quotes the bound item', 'id, question and done_when equal the approved item Core bound; no narrowed or reworded item');
+      rig.need(bound.current_item.id === quoted.id && bound.current_item.question === quoted.question && bound.current_item.observation === quoted.observation && bound.current_item.command === quoted.command && bound.current_item.source === quoted.source, 'Define example quotes the bound item', `Define example quotes ${JSON.stringify(quoted)}, Core bound ${JSON.stringify(bound.current_item)}`);
+      rig.pass('Define example quotes the bound item', 'id, question, observation, command and source equal the approved item Core bound; no narrowed or reworded item');
       const contract = ctx.ex['MAN-OPEN-GOOD'].payload.text;
       await rig.openStep('define', contract);
       rig.pass('Manual contract opens Define', 'objective/next_action/done_when verbatim as gil_open.contract');
@@ -276,7 +276,7 @@ export const CASES = [
         rig.expectRefused(await rig.model('gil_plan_propose', proposal(['D'])), 'only new items', [PLAN_STATE, '누락']);
         rig.still('only new items');
         rig.pass('sending only new items refused');
-        for (const [field, value] of [['question', ctx.inputs.changed_question], ['done_when', ctx.inputs.changed_done_when]]) {
+        for (const [field, value] of [['question', ctx.inputs.changed_question], ['observation', ctx.inputs.changed_done_when]]) {
           const changed = proposal(spec.second_approved, (items) => { items.find((i) => i.id === 'B')[field] = value; return items; });
           rig.expectRefused(await rig.model('gil_plan_propose', changed), `redefine ${field}`, [`draft.items[id="B"].${field}`]);
           rig.still(`redefine ${field}`);
@@ -353,7 +353,7 @@ export const CASES = [
       await rig.closeStep(ctx.inputs.interpretation, 'close interpretation');
       await rig.openStep('synthesis', ctx.inputs.contract);
       const label = ctx.ex['MAN-CLARIFY-FAIL'].payload.label;
-      const draft = { scope: { ...ctx.inputs.scope }, items: [{ id: 'A', question: label, done_when: ctx.inputs.bundled_item_done_when }], synthesis: { statement: ctx.inputs.statement, basis_refs: `${question}\n${interpretation}`, exploration_checklist: 'A' } };
+      const draft = { scope: { ...ctx.inputs.scope }, items: [{ id: 'A', part_of: 'M1', question: label, observation: ctx.inputs.bundled_item_done_when, command: 'cat out/result.md', source: ctx.inputs.bundled_item_source ?? '…' }], synthesis: { statement: ctx.inputs.statement, basis_refs: `${question}\n${interpretation}`, exploration_checklist: 'A' } };
       const r = await rig.model('gil_plan_propose', { draft });
       ctx.observations.bundledItemAccepted = r.ok;
       rig.pass('observed: bundled item', r.ok ? 'Core accepted the bundled item; structural validity is not proposal quality' : `Core refused: ${said(r).slice(0, 120)}`);

@@ -867,7 +867,7 @@
   "plan_tool.grants_limit": "审批连接上限",
   "plan_tool.grants_lock": "无法打开审批连接",
   "plan_tool.grants_random": "无法创建安全的审批连接",
-  "plan_tool.next": "{next}\n新的 Interview 提案把 active_plan.items 全部（含已执行项目）原样复制并添加新 ID。顺序和 scope 可以通过新批准更改，但现有项目的 question/done_when 不能更改。active_plan 是可执行的已批准版本，尚无时为 null。document 是打开 Experiment 时绑定的已批准版本的 UTF-8 原文。绑定前为 null，查询和失败的 close 不会创建它。如果当前 Experiment 有绑定却为 null，不要编写摘要代替，而是确认当前连接和状态。文件保存只在实际打开的 Verify 中进行。一个 Experiment 只绑定一个 current_item。executed_cycles 是打开时的绑定，成功的证明是该 Cycle Report。",
+  "plan_tool.next": "{next}\n新的 Interview 提案把 active_plan.items 全部（含已执行项目）原样复制并添加新 ID。顺序和 scope 可以通过新批准更改，但现有项目的 question/observation 不能更改。active_plan 是可执行的已批准版本，尚无时为 null。document 是打开 Experiment 时绑定的已批准版本的 UTF-8 原文。绑定前为 null，查询和失败的 close 不会创建它。如果当前 Experiment 有绑定却为 null，不要编写摘要代替，而是确认当前连接和状态。文件保存只在实际打开的 Verify 中进行。一个 Experiment 只绑定一个 current_item。executed_cycles 是打开时的绑定，成功的证明是该 Cycle Report。",
   "plan_tool.next_exploration": "{next}\n此 Chain 是探索执行契约（contract: exploration）。active_plan.items 不是执行顺序，而是已批准的需求。Experiment 需把 experiment_link 的六个字段写入 gil_open(kind: experiment) 的 contract 后打开，不会自动绑定。requirements 按记录显示每个需求所关联的实验及其 Cycle Report 的 verdict。实验的 success 不等于需求完成，pending 只是尚未关联任何实验的需求。需求是否满足由用户在 Closing Interview 中批准（requirement_resolution）。不要仅因细分、方法或顺序的变化而创建新提案。只有需求、范围或权限本身变化时，才在 Interview 中原样复制 active_plan.items 全部并重新获得批准。document 是打开 Experiment 时关联的已批准版本的 UTF-8 原文，只在实际打开的 Verify 中保存为文件。Core 不验证 relevance · readiness · uncertainty 的含义。",
   "plan_tool.originals": "requirements[].experiments[].cycle_ref 的原文用 gil_report_read(owner: {kind: cycle, ref}) 打开；只读需要的 Report。Verify 写明的证据文件由 gil_evidence_read 从该 Verify 的 Snapshot 读取。这个回应和那两个工具都不综合或判定需求的答案。",
   "plan_tool.path_encoding": "Project 路径编码",

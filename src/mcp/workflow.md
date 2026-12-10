@@ -236,7 +236,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    `draft.scope`/`draft.items`/`draft.synthesis`) leads with the goal, this scope, the key
    constraints and the decisions to confirm, as short statements the user can accept or correct at
    a glance; the ordered items follow. Each `question` is one problem that can be performed and
-   checked, and each `done_when` is that problem's observable completion; say the needed inputs, the
+   checked, and each `observation` is the one observation that decides it; say the needed inputs, the
    prerequisite, the first action and the check beside it, briefly. The first item must be
    startable now with the material, permissions and scope at hand; when a prerequisite is
    unconfirmed, a small item that checks it comes first, and later items that need an earlier
@@ -246,7 +246,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    Question/Interpretation refs in `basis_refs`. Brevity drops no constraint, risk, uncertainty or
    approval scope, and the existing scope/items/synthesis shape is unchanged. Under the exploration
    contract (rule 3) the items are the requirements themselves: each `question` is a question to
-   answer and each `done_when` the criteria the user will judge it by. Agree on the data scope,
+   answer and each `observation` the criteria the user will judge it by. Agree on the data scope,
    the quality of evidence and how limits will be reported; do not fix the answer or enumerate the
    experiments and their order in advance. Choose the next call
    from the **current recorded state**, not from the beginning of the sequence:
@@ -539,16 +539,24 @@ This does not require author tracking, write hooks or a new Snapshot for every n
      {"project_root": "<absolute path>",
       "draft": {
         "scope": {"goal": "…", "in_scope": "…", "out_of_scope": "…", "constraints": "…", "success_criteria": "…"},
-        "items": [{"id": "A", "question": "…", "done_when": "…"}],
+        "items": [{"id": "A", "part_of": "M1", "question": "…", "observation": "…", "command": "…", "source": "…"}],
         "synthesis": {"statement": "…", "basis_refs": "step:C1/S1\nstep:C1/S2", "exploration_checklist": "A"}}}
      ```
 
      `scope` has those five string fields (write `none`, or its equivalent in the user's language, rather than leaving one empty); `items`
-     is the ordered checklist (1–64) of `id`, `question`, `done_when`; `synthesis` holds the
+     is the ordered checklist (1–64) of `id`, `question`, `observation`, `command`, `source` and,
+     where the Interpretation wrote `major_problems`, `part_of`; `synthesis` holds the
      Synthesis Report fields as strings, where `exploration_checklist` lists the item IDs in the same
-     order, one per line. Replace the example's basis refs with the actual closed Question and
+     order, one per line. `question` is one yes/no question; `observation` is the ONE observation
+     that decides it (two observations are two items); `command` is the command that makes that
+     observation here, and when none can yet, making the means to observe it is an item of its own
+     that comes first; `source` quotes the sentence of the user's request the item comes from. In
+     the first plan of a Chain whose Interpretation listed `major_problems` (`M1: …` lines), every
+     item names its major problem in `part_of`, optionally followed by a branch (`M2 > timestamps`),
+     and every major problem has at least one item; a later plan may leave `part_of` out. There is
+     no `done_when` in an item. Replace the example's basis refs with the actual closed Question and
      Interpretation refs in the current Synthesis lineage. From the first proposal, each item is one
-     performable, checkable problem with an observable `done_when` (rule 2); Core does not judge
+     performable, checkable problem with an observable `observation` (rule 2); Core does not judge
      problem size, so write it right rather than expecting a refusal. `basis_refs` is a nonempty newline-separated
      string of unique canonical `step:Cn/Sm` references, one per line, in this same Interview only.
      Do not add commas, prose, Cycle references, other-Cycle steps, open steps or abandoned branches.
@@ -563,7 +571,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
      in an Interview where `document` is null. Copy every existing item verbatim, then insert
      new IDs and update `exploration_checklist` in that order. Never reconstruct item text
      from memory or send only new items. Scope and order may change with a new approval;
-     existing `question`/`done_when` may not. `active_plan: null` means no executable approved
+     existing `question`/`observation` may not. `active_plan: null` means no executable approved
      revision yet; a pending proposal is separate. `document` keeps its Experiment binding meaning.
      Never write `approved`, `plan_revision` or `plan_digest`: Core adds them.
    - **End the turn and wait for the Monitor button.** Chat agreement is not approval. While

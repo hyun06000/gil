@@ -11,7 +11,7 @@
     "success_criteria": "(합성) 항목마다 관측 가능한 결과 파일이 남는다"
   },
   "statement": "(합성) 월별 집계 가능성 → 꺾인 구간 → 개선안 초안 순서로 확인한다",
-  "item_D": { "id": "D", "question": "(합성) A 결과를 받아 결측 구간을 보정할지 결정한다", "done_when": "(합성) 보정 여부와 근거가 기록된다" },
+  "item_D": { "id": "D", "part_of": "M1", "question": "(합성) A 결과를 받아 결측 구간을 보정할지 결정한다", "observation": "(합성) 보정 여부와 근거가 기록된다", "command": "cat out/fill.md", "source": "(합성) 요청 원문" },
   "changed_question": "(합성) 바뀐 질문",
   "changed_done_when": "(합성) 바뀐 완료 조건",
   "bundled_item_done_when": "(합성) 모든 결과가 나온다",

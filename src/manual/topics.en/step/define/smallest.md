@@ -44,7 +44,7 @@ related:
 
 [Correct example]
   Chain goal "make an improvement plan from the sales data". The current item is exactly as approved in the cycle/interview/clarify example.
-      Item A  Can the date and amount columns of the provided table be used for monthly totals? — done_when: the needed date and amount columns exist and every target row meets the agreed format and missing-value tolerance
+      Item A  Can the date and amount columns of the provided table be used for monthly totals? — observation: the needed date and amount columns exist and every target row meets the agreed format and missing-value tolerance — part_of: M1 > data check — command: python3 check_sales.py sales.csv — source: Make an improvement plan from the sales data
   Define neither narrows nor widens this item's problem and completion scope, and only names the secured input (sales.csv) concretely.
       problem: Can the date and amount columns of the provided table sales.csv be used for monthly totals?
       success_condition: the needed date and amount columns exist and every target row of sales.csv meets the agreed format and missing-value tolerance

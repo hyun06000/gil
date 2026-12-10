@@ -867,7 +867,7 @@
   "plan_tool.grants_limit": "核准連線上限",
   "plan_tool.grants_lock": "無法開啟核准連線",
   "plan_tool.grants_random": "無法建立安全的核准連線",
-  "plan_tool.next": "{next}\n新的 Interview 提案把 active_plan.items 全部（含已執行項目）原樣複製並加入新 ID。順序與 scope 可以透過新核准變更，但現有項目的 question/done_when 不能變更。active_plan 是可執行的已核准版本，尚無時為 null。document 是開啟 Experiment 時綁定的已核准版本的 UTF-8 原文。綁定前為 null，查詢與失敗的 close 不會建立它。如果目前 Experiment 有綁定卻為 null，不要撰寫摘要取代，而是確認目前連線與狀態。檔案儲存只在實際開啟的 Verify 中進行。一個 Experiment 只綁定一個 current_item。executed_cycles 是開啟時的綁定，成功的證明是該 Cycle Report。",
+  "plan_tool.next": "{next}\n新的 Interview 提案把 active_plan.items 全部（含已執行項目）原樣複製並加入新 ID。順序與 scope 可以透過新核准變更，但現有項目的 question/observation 不能變更。active_plan 是可執行的已核准版本，尚無時為 null。document 是開啟 Experiment 時綁定的已核准版本的 UTF-8 原文。綁定前為 null，查詢與失敗的 close 不會建立它。如果目前 Experiment 有綁定卻為 null，不要撰寫摘要取代，而是確認目前連線與狀態。檔案儲存只在實際開啟的 Verify 中進行。一個 Experiment 只綁定一個 current_item。executed_cycles 是開啟時的綁定，成功的證明是該 Cycle Report。",
   "plan_tool.next_exploration": "{next}\n此 Chain 是探索執行契約（contract: exploration）。active_plan.items 不是執行順序，而是已核准的需求。Experiment 需把 experiment_link 的六個欄位寫入 gil_open(kind: experiment) 的 contract 後開啟，不會自動綁定。requirements 依記錄顯示每個需求所關聯的實驗及其 Cycle Report 的 verdict。實驗的 success 不等於需求完成，pending 只是尚未關聯任何實驗的需求。需求是否滿足由使用者在 Closing Interview 中核准（requirement_resolution）。不要僅因細分、方法或順序的變化而建立新提案。只有需求、範圍或權限本身變化時，才在 Interview 中原樣複製 active_plan.items 全部並重新取得核准。document 是開啟 Experiment 時關聯的已核准版本的 UTF-8 原文，只在實際開啟的 Verify 中儲存為檔案。Core 不驗證 relevance · readiness · uncertainty 的含義。",
   "plan_tool.originals": "requirements[].experiments[].cycle_ref 的原文用 gil_report_read(owner: {kind: cycle, ref}) 開啟；只讀需要的 Report。Verify 寫明的證據檔案由 gil_evidence_read 從該 Verify 的 Snapshot 讀取。這個回應和那兩個工具都不綜合或判定需求的答案。",
   "plan_tool.path_encoding": "Project 路徑編碼",

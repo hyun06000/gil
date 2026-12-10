@@ -29,7 +29,7 @@ related:
   Interpretation — write apart the facts confirmed by the user's answers · the agent's interpretation and recommendation · what is still unknown.
   If an ambiguity that matters for approval remains, open a Question again before the Synthesis.
   Synthesis — propose the goal to agree on · scope this time · important constraints · decisions to confirm as short statements.
-  In the approved-plan profile, put them into draft.scope · draft.items(question/done_when) · draft.synthesis. The input shape is the same.
+  In the approved-plan profile, put them into draft.scope · draft.items(id · question · observation · command · source, and part_of in a first plan) · draft.synthesis. The input shape is the same.
   Exploration contract — one requirement: the question this Chain answers → the criterion by which the user judges that answer.
       Agree on the data scope, the quality of evidence, and the criteria for reporting uncertainty and limits.
       Do not settle in advance the right answer of the exploration, the patterns or causes to be found, or the experiment procedure and order.
@@ -52,11 +52,11 @@ related:
   Request "Make an improvement plan from the sales data"
       Question: which table (columns, period) to use, where the improvement plan will be used and examples of unwanted results, what scope to leave out this time
   Requirements of the exploration contract
-      R1  Can the monthly trend be read with trust from the given sales table — done_when: the format and missing-value state of the date and amount columns and their limits are reported with evidence
-      R2  What are the spans where sales turned down and their candidate causes — done_when: the spans, supporting figures and unconfirmed hypotheses are reported apart
+      R1  Can the monthly trend be read with trust from the given sales table — observation: the format and missing-value state of the date and amount columns and their limits are reported with evidence
+      R2  What are the spans where sales turned down and their candidate causes — observation: the spans, supporting figures and unconfirmed hypotheses are reported apart
   Items of the item queue contract
-      A  Can the date and amount columns of the given table be used for monthly totals — done_when: every target row meets the agreed format and missing-value tolerance
-      B  (taking the result of A) The spans where sales turned down in the monthly trend and candidate causes — done_when: the spans and the supporting figures are saved
+      A  Can the date and amount columns of the given table be used for monthly totals — observation: every target row meets the agreed format and missing-value tolerance
+      B  (taking the result of A) The spans where sales turned down in the monthly trend and candidate causes — observation: the spans and the supporting figures are saved
 
 [Common failures]
   Moving "make it convenient" as it is into success_criteria — the user cannot judge it.
