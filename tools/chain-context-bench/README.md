@@ -82,21 +82,17 @@ Outcome·Cycle close → Experiment(Verify는 승인 문서 bytes와 별도 증�
 
 | Core의 도구 목록 | 경로 (`generation.recovery.path`) | 밟는 호출 | 실패 하나당 호출 |
 |---|---|---|---|
-| `gil_revisit_review`·`gil_revisit_apply` 있음 (`product-safety` 구성) | `app_approval` | `gil_revisit_review` → `gil_revisit_apply` | 13 + 2 |
-| `gil_revisit`만 있음 (보호 없는 개발 구성) | `model_revisit` | `gil_revisit` | 13 + 1 |
+| `gil_revisit_review`·`gil_revisit_apply` 있음 (2026-12-11 이전 제품 Core) | `app_approval` | `gil_revisit_review` → `gil_revisit_apply` | 13 + 2 |
+| `gil_revisit` 있음 (지금의 모든 구성) | `model_revisit` | `gil_revisit` | 13 + 1 |
 | 둘 다 없음 | `none` | — (`unsupported`) | — |
 
-제품 구성은 모델의 `gil_revisit`을 거절하고 Monitor의 승인을 요구한다([M4-R](../../spec/GIL_Revisit_Recovery_v0.1.md)).
-이 도구는 보호 기능을 끄거나 거절 조건을 완화하지 않고, [상태별 재개 기준선 시험](../chain-resume-benchmark/README.md)과 같은
-기존 App 전용 계약을 그대로 쓴다. `gil_revisit_review`가 돌려준 계획의 `digest`와 비공개 승인 정보(`_meta`)를
-`gil_revisit_apply`에 그대로 넣는다. 계획이 `awaiting_approval`이 아니거나 실패·대상 Cycle이 방금 닫은 것과 다르면 승인을 보내지 않는다.
-
-- 이 승인은 **시험 harness의 합성 입력**이다. 사람이 Monitor 버튼을 누른 것이 아니며 결과는 `synthetic_approvals`와
-  `human_approvals: 0`으로 적는다. 화면 표시·사람의 판독·실제 Host 버튼의 증거가 아니다.
-- Core는 App 전용 도구로 들어온 승인을 `source.json`에 `monitor_button`으로 적는다. 이 벤치에서 그 입력은 harness에서 왔으므로
-  결과는 그 값을 `core_source_records`(Core가 적은 것)로만 옮기고 사람 클릭으로 세지 않는다. `--keep`으로 남긴 임시 프로젝트도 인수 증거가 아니다.
-- 승인 정보(토큰)는 요청에만 쓰고 결과·기록 파일·오류 문구에 남기지 않는다. 읽기 응답이나 결과에 들어 있으면 쓰지 않고 실패한다.
-  저장 레코드에 들어 있는지도 읽기 전용으로 확인한다(`capability_in_storage`).
+2026-12-11 부터 제품 구성을 포함한 모든 빌드는 모델의 `gil_revisit` 으로 사람의 승인 없이 되돌아간다
+([M4-R 머리말](../../spec/GIL_Revisit_Recovery_v0.1.md)). 그래서 지금의 Core에서는 `model_revisit` 경로만 쓰이고
+`synthetic_approvals`는 0이다. `app_approval` 경로는 `gil_revisit_apply`를 내놓는 이전 Core를 재기 위해 남아 있다.
+그 경로에서는 `gil_revisit_review`가 돌려준 `digest`와 비공개 승인 정보(`_meta`)를 `gil_revisit_apply`에 그대로 넣으며,
+그 승인은 **시험 harness의 합성 입력**이지 사람이 Monitor 버튼을 누른 것이 아니다(`human_approvals: 0`).
+Core가 그 입력을 `source.json`에 `monitor_button`으로 적어도 결과는 `core_source_records`로만 옮기고 사람 클릭으로 세지 않는다.
+승인 정보(토큰)는 요청에만 쓰고 결과·기록 파일·오류 문구에 남기지 않는다(`capability_in_storage`로 확인).
 - 새 복구 정책·자동 승인 기능을 만들지 않는다. `recovery-auto-approval` 구성의 자동 승인 진입은 이 도구가 쓰지 않는다.
 
 ## 측정

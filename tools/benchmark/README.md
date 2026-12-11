@@ -94,9 +94,9 @@ GIL_MCP_DISPLAY=headless GIL_MCP_APPROVAL=unattended gil mcp --serve
 ```
 
 - The tool list has no display tool, no App tool and no Monitor resource. Two tools are marked `_meta.ui.visibility: ["runner"]`: `gil_unattended_review(project_root)` and `gil_unattended_decide(project_root, subject, digest, decision)`. The runner must keep them out of the tool list it gives the model; the server cannot tell the two callers apart.
-- When a model-facing receipt carries `awaiting_user` (`start`, `plan` or `revisit`), the runner reads the pending item, decides as the user's stand-in for that exact digest, and continues the model.
+- When a model-facing receipt carries `awaiting_user` (`start` or `plan`), the runner reads the pending item, decides as the user's stand-in for that exact digest, and continues the model.
 - Every approval recorded this way is marked `unattended_runner`, never `monitor_button`.
-- A recovery can be approved only after the model asked for it with `gil_revisit`.
+- Going back after a failure is the model's own `gil_revisit`, and restoring a tracked scope is its own `gil_restore`; neither waits for an answer.
 - `start_kind: tracked_scope` fits a real project folder: an approved `.gilignore` keeps dependency folders (and the links inside them) out of the tracked world, and the approved recovery returns only tracked files. `image_reports` observes the whole folder and refuses to start where a link exists.
 - `gil_start` adds `AGENTS.md` and `CLAUDE.md` to the project root and the record lives under `.gil` (or the private store the start names). None of these belong in a graded submission.
 
