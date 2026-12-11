@@ -303,7 +303,7 @@ app.ontoolresult = async (result) => {
     window.GIL_HOST = makeHost(app, data, { presence });
     window.GIL_HOST.listen('gil://update', renderUpdate);
     if (data.revisit_review_supported) {
-      recoveryReview = makeRecoveryReview({app, scope:data.scope_id, panel:el('revisit-review'), document, changed:() => { refreshOnReturn = true; planPolling?.request(); }});
+      recoveryReview = makeRecoveryReview({app, scope:data.scope_id, panel:el('revisit-review'), document});
       window.GIL_HOST.listen('gil://refresh', () => { recoveryReadAt = 0; });
     }
     if (planReview) window.GIL_HOST.listen('gil://refresh', () => { planPolling?.request(); });

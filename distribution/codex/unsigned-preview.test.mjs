@@ -258,6 +258,10 @@ test('exploration candidate is explicit, preserves bytes and warns against recor
   const notice = await readFile(join(f.output,'PREVIEW.md'),'utf8');
   assert.match(notice, /NEW EMPTY TEST PROJECT/);
   assert.match(notice, /REFUSE exploration-marked records/);
+  // Going back after a closed failure waits for no person since 2026-12-11; the notice must not promise a button.
+  assert.match(notice, /gil_revisit/);
+  assert.match(notice, /waits for no approval/);
+  assert.doesNotMatch(notice, /preservation-and-recovery button/);
   await verifyUnsignedTree(f.output);
   await rewriteReceipt(f.output,r=>r.runtime_profile='approved-plan');
   await assert.rejects(verifyUnsignedTree(f.output));

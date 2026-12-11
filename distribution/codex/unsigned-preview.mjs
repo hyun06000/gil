@@ -41,7 +41,8 @@ Use a NEW EMPTY TEST PROJECT. Existing Chains are NOT automatically converted.
 Older approved-plan runtimes REFUSE exploration-marked records, even within format 7.
 Downgrading the Plugin does not downgrade records; keep the exploration runtime for these test projects.
 No automatic requirement completion or provisional-answer store. Human closing approval remains required.
-Closed failure revisit requires the Monitor preservation-and-recovery button; general restore and Step revisit remain blocked.
+Going back after a closed failure is declared by the model with gil_revisit and waits for no approval; the files it
+replaces are kept under .gil/revisit-preserved. General restore and Step revisit remain blocked.
 ` : profile === 'product' ? `
 PRODUCT build: one executable with every currently approved feature; action surface 2, readable storage formats 4..11.
 A NEW project is one of two kinds, chosen by the user and never converted later:
@@ -54,13 +55,13 @@ No start writes format 11. Existing projects keep the kind and storage they were
 automatically converted; format transitions stay explicit and per project. Older runtimes REFUSE these records,
 and downgrading the Plugin does not downgrade them: keep this runtime for projects it started.
 Approved plans, requirement-linked Experiments and original record reads are included. Human approval in the
-Monitor remains required where the contract says so; chat is never approval. Closed failure revisit requires the
-Monitor preservation-and-recovery button in an image-report project; general restore and Step revisit remain blocked.
+Monitor remains required where the contract says so; chat is never approval. Going back after a closed failure is
+declared by the model with gil_revisit and waits for no approval; the files it replaces are kept under .gil/revisit-preserved.
 ` : profile === 'approved-plan' ? `
 EXPERIMENTAL approved-plan + visual-authoring; action surface 2, readable storage formats 4..7.
 New projects use a Chain and Monitor-approved plan (format 7). Existing records are NOT automatically converted.
 Use a new empty test folder for the approval workflow. Closing Verify requires the bound plan document
-and separate file evidence. Closed failure revisit requires the Monitor preservation-and-recovery button;
+and separate file evidence. Going back after a closed failure (gil_revisit) waits for no approval;
 general restore and Step revisit remain blocked. Older runtimes may refuse these
 records; installing an older Plugin never downgrades project records.
 ` : '');
