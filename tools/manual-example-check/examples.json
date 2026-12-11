@@ -186,7 +186,7 @@
     {
       "id": "SPEC-EXTEND-REFUSALS",
       "source": { "path": "spec/GIL_Approved_Plan_v0.1.md", "locator": { "from": "항목 추가 시 `active_plan.items` 전체를 복사해 새 ID를 넣는다.", "to": "각각 id·필드 경로로 거절한다." } },
-      "sha256": "a8c72ced413d660c965a573f735e2f6b478d7dafa1aa5bf107da9eba9985f98b",
+      "sha256": "e2b12f1d2f5e4f9c275b1ba40f52fe231700d9974da5ac9937697b7a985343ef",
       "kind": "rule_statement",
       "cases": ["CX-05"],
       "claim": "Omission and question/observation changes are refused by id and field path."

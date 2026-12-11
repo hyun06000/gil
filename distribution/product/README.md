@@ -34,7 +34,7 @@
 | 같은 Chain 범위 변경 · 보관 대기 · 명시 재시도 | `gil_scope_propose`·`gil_scope_status`, App 전용 `gil_scope_review`·`gil_scope_decide`·`gil_scope_retry` (`src/scope_change`, #323) | 형식 10 | 기존(개발 구성) | 공통(Unix) |
 | O-2 즉시 보관 중단 · 명시 해제 | App 전용 `gil_scope_halt`·`gil_scope_release` | 형식 10 | 기존 | 공통(Unix) |
 | O-3 일반 Interview 보존 · 최종 종료 보호 | 종료 Synthesis 승인의 거절(`src/scope_change`) | 형식 10 | 기존 | 공통(Unix) |
-| 닫힌 실패의 보존·복구 승인(제품 보호) | App 전용 `gil_revisit_review`·`gil_revisit_apply` (`src/mcp/recovery.rs`, `src/session/revisit_recovery.rs`) | 형식 9 | 기존. **형식 10/11은 restore·revisit을 실행 전에 거절**(현재 제한 그대로) | **이식**: 같은 검토·같은 App 전용 승인·같은 보존 자리. Linux 전제로 작업 폴더와 기록 폴더가 목록의 로컬 파일시스템(ext4·XFS·Btrfs·tmpfs·overlayfs)이어야 하며, 그 밖에서는 `supported: false`로 답하고 capability를 주지 않는다. 형식 10/11 거절은 같다 |
+| 닫힌 실패의 보존·되돌아가기(제품 보호) | 모델의 `gil_revisit`(2026-12-11 부터 승인 없음, 출처 `agent_revisit`)과 App 전용 읽기 `gil_revisit_review` (`src/mcp/recovery.rs`, `src/session/revisit_recovery.rs`) | 형식 9 | 기존. **형식 10/11은 restore·revisit을 실행 전에 거절**(현재 제한 그대로) | **이식**: 같은 검토·같은 보존 자리(`.gil/revisit-preserved`). Linux 전제로 작업 폴더와 기록 폴더가 목록의 로컬 파일시스템(ext4·XFS·Btrfs·tmpfs·overlayfs)이어야 하며, 그 밖에서는 `supported: false`로 답한다. 형식 10/11 거절은 같다 |
 | 일반 restore · Step revisit | `gil_restore`·`gil_revisit` | — | 제품 보호로 차단(기존) | 같음 |
 | 업데이트 안내 | Monitor의 update 상태(`src/mcp/update.rs`) | — | 기존 | **없음(기존)**: feed에 Linux 항목이 없어 `unavailable`로 답하고 아무것도 받아 오지 않는다 |
 | 런타임 저장소 계층(런처의 버전 선택) | `src/runtime_*` | — | 기존(개발) | **없음(기존)**: 확장 ACL 검사가 없어 모든 루트를 막는다(fail closed). 제품 `gil`의 기능은 이 계층에 기대지 않는다 |

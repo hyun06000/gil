@@ -19,7 +19,7 @@ examples:
 [Do now]
   Before closing, compare the changes with what was done and the evidence. For a change you cannot explain, hold the close and ask about its source and intent.
   Do not assume it is the user's edit, and do not silently fix or restore it. Report the changes and their impact and get Monitor approval.
-  Monitor acceptance and restore for ordinary changes are not connected yet. Do not substitute a button that does not exist, or a conversation or failure-recovery approval; hold instead.
+  Monitor acceptance and restore for ordinary changes are not connected yet. Do not substitute a button that does not exist, a conversation, or going back after a failure; hold instead.
   Once the changes are resolved and the closing requirements are met, write the Report and close.
 
 {{close_requires:experiment/verify}}
