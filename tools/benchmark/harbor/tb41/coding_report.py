@@ -11,6 +11,10 @@ if transcript.is_file():
 interruption = folder / "agent/gil-interrupted.tgz"
 if interruption.is_file():
     shutil.copyfile(interruption, root / interruption.name)
+# The mcp arm's project record, taken out of the task folder before grading.
+kept = folder / "agent/gil-record.tgz"
+if kept.is_file():
+    shutil.copyfile(kept, root / kept.name)
 
 def load(path):
     f=folder/path
@@ -30,7 +34,7 @@ import os
 r["conditions"] = {
     "internal_measurement": True,
     "task_commit": os.environ.get("TB_UPSTREAM"),
-    "agent_timeout_multiplier": 0.125,
+    "agent_timeout_multiplier": float(os.environ.get("TB_TIMEOUT_MULTIPLIER") or "0.125"),
     "task_toml_edited": 'network_mode = "no-network" added under [environment]',
     "dockerfile_edited": "python3 installed in the task image" if task == "react-lead-form" else None,
     "trials_per_condition_in_this_job": 1,

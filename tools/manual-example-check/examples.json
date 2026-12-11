@@ -12,7 +12,7 @@
     {
       "id": "WF-PROPOSE-WRAPPER",
       "source": { "path": "src/mcp/workflow.md", "locator": { "after": "7. **Approved plans (only where recorded).**", "before": "8. **Recover and keep the user informed.**", "fence": "json" } },
-      "sha256": "b529f446f17c6d97aac0fa6444b9d3f821596bc599619cfaef90986ac6725a9b",
+      "sha256": "b42db69a373ccd7d7e33ceeee145a7ea63071f79ef56a0bf807fb8307ef29661",
       "kind": "executable_template",
       "payload": {
         "parse": "json",
@@ -38,7 +38,7 @@
     {
       "id": "WF-PROPOSE-FIELDS",
       "source": { "path": "src/mcp/workflow.md", "locator": { "from": "`scope` has those five string fields", "to": "order, one per line." } },
-      "sha256": "9b87f9b4ce1e5384a9c157966243c63d99d13c914804afd74dbe369a829641b4",
+      "sha256": "333161b21f106ee68ac49db2a829485a07fcbc0dad5875e67389303f9bfa6f80",
       "kind": "rule_statement",
       "served": true,
       "cases": ["CX-02"],
@@ -139,12 +139,12 @@
     },
     {
       "id": "WF-EXTEND",
-      "source": { "path": "src/mcp/workflow.md", "locator": { "from": "To extend an existing plan, first read `gil_plan_read.active_plan`.", "to": "existing `question`/`done_when` may not." } },
-      "sha256": "864ac8f47d7edd9283794c1b8bcbf2e0920effe2e418120706ba96fd1ae308b8",
+      "source": { "path": "src/mcp/workflow.md", "locator": { "from": "To extend an existing plan, first read `gil_plan_read.active_plan`.", "to": "existing `question`/`observation` may not." } },
+      "sha256": "6dd9211cb1a39ed965fa8e31667e0e3b7d4ed717babb29d2e50b4b7bc91abe73",
       "kind": "rule_statement",
       "served": true,
       "cases": ["CX-05"],
-      "claim": "Copying active_plan.items verbatim and inserting a new ID is accepted; sending only new items, dropping an item, or changing question/done_when is refused."
+      "claim": "Copying active_plan.items verbatim and inserting a new ID is accepted; sending only new items, dropping an item, or changing question/observation is refused."
     },
     {
       "id": "WF-REINTERVIEW",
@@ -189,7 +189,7 @@
       "sha256": "a8c72ced413d660c965a573f735e2f6b478d7dafa1aa5bf107da9eba9985f98b",
       "kind": "rule_statement",
       "cases": ["CX-05"],
-      "claim": "Omission and question/done_when changes are refused by id and field path."
+      "claim": "Omission and question/observation changes are refused by id and field path."
     },
     {
       "id": "SPEC-BASIS-JSON",
@@ -238,22 +238,22 @@
     },
     {
       "id": "MAN-CLARIFY-SHAPE",
-      "source": { "path": "src/manual/topics/cycle/interview/clarify.md", "locator": { "from": "승인 계획 프로필이면 같은 내용이", "to": "새 필드를 만들지 않는다." } },
-      "sha256": "2c1191988247fe9bbe61b1e0f2cb80949db4f32835d0c7ade24d92601c1d86e3",
+      "source": { "path": "src/manual/topics/cycle/interview/clarify.md", "locator": { "from": "승인 계획 프로필이면 같은 내용이", "to": "(done_when 은 항목 필드가 아니다)." } },
+      "sha256": "663ed716cc14e8df4c8d07825525679ae7385e0968b961804e656f3c000eb053",
       "kind": "rule_statement",
       "served": true,
       "cases": ["CX-04"],
-      "claim": "The short proposal fills draft.scope, draft.items(question/done_when) and draft.synthesis with no new field."
+      "claim": "The short proposal fills draft.scope, draft.items (id, question, observation, command, source, part_of) and draft.synthesis with no new field."
     },
     {
       "id": "MAN-CLARIFY-GOOD",
       "source": { "path": "src/manual/topics/cycle/interview/clarify.md", "locator": { "section": "[올바른 예]" } },
-      "sha256": "1d45b6ae32f75d328fd17594743488d0d5c533d6b915d0272bb6e608f5f1090c",
+      "sha256": "8b33763f0deecb7b54687bd5d0dfa3298aa24c2d3cd0a4c6af777e3feb65409e",
       "kind": "illustrative_partial",
       "payload": { "parse": "item_lines", "count": 3 },
       "served": true,
       "cases": ["CX-04", "CX-05", "CX-06"],
-      "claim": "Items A/B/C (question and done_when verbatim) are valid draft.items; scope, statement and the Question/Interpretation answers are harness-supplied and labelled."
+      "claim": "Items A/B/C (question, observation, part_of, command and source verbatim) are valid draft.items; scope, statement and the Question/Interpretation answers are harness-supplied and labelled."
     },
     {
       "id": "MAN-CLARIFY-FAIL",
@@ -269,12 +269,12 @@
     {
       "id": "MAN-DEFINE-GOOD",
       "source": { "path": "src/manual/topics/step/define/smallest.md", "locator": { "section": "[올바른 예]" } },
-      "sha256": "195772a2f394382e9ffc14d0e1afb8ec35a96dc09b5544f526c4eb080afa87cf",
+      "sha256": "8b6f5ec4cd8347d097e6672395b1fb40fc34bde3502d9820aa5610487b06db6e",
       "kind": "executable_fragment",
       "payload": { "parse": "field_lines", "fields": ["problem", "success_condition"], "quoted_item": { "id": "A" } },
       "served": true,
       "cases": ["CX-04", "CX-06"],
-      "claim": "The Define problem/success_condition lines close Define verbatim while the Experiment is bound to item A, and the item line the example quotes is the approved item Core bound (id, question, done_when). Whether the Define text means the same problem as the item is not judged."
+      "claim": "The Define problem/success_condition lines close Define verbatim while the Experiment is bound to item A, and the item line the example quotes is the approved item Core bound (id, question, observation, command, source). Whether the Define text means the same problem as the item is not judged."
     },
     {
       "id": "MAN-DEFINE-FAIL",
@@ -326,10 +326,10 @@
       "note": "smallest.md quotes approved item A of clarify.md's sales example. Approved item text is immutable, so the question must be the same text in both topics; a difference fails and cannot be acknowledged."
     },
     {
-      "id": "DOC-ITEM-A-DONE-WHEN",
-      "left": { "example": "MAN-DEFINE-GOOD", "path": ["item", "done_when"] },
-      "right": { "example": "MAN-CLARIFY-GOOD", "path": ["items", 0, "done_when"] },
-      "note": "Same item, completion condition: the Define example must quote the done_when that was approved, not a narrower or wider one."
+      "id": "DOC-ITEM-A-OBSERVATION",
+      "left": { "example": "MAN-DEFINE-GOOD", "path": ["item", "observation"] },
+      "right": { "example": "MAN-CLARIFY-GOOD", "path": ["items", 0, "observation"] },
+      "note": "Same item, completion condition: the Define example must quote the observation that was approved, not a narrower or wider one."
     }
   ]
 }

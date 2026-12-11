@@ -9,7 +9,7 @@ const scope = `project:${'a'.repeat(64)}`;
 let step = 0, revision = 0, open = null;
 const proposals = [];
 let token = null;
-const view = () => { const p = proposals.at(-1) ?? null; return { supported: true, proposal: p, active_revision: null, current_item: null, pending: [], reinterview_requests: [], executed_cycles: [], close_report: p?.receipt ? `statement: x\nbasis_refs: y\nexploration_checklist: |\n  ${p.draft.items.map((i) => i.id).join('\n  ')}\napproved: ${p.receipt.decision === 'approve' ? 'yes' : 'no'}\nplan_revision: ${p.revision}\nplan_digest: ${p.digest}\n` : null, document: null }; };
+const view = () => { const p = proposals.at(-1) ?? null; return { supported: true, proposal: p, active_revision: null, current_item: null, pending: [], reinterview_requests: [], executed_cycles: [], close_report: p?.receipt ? { statement: 'x', basis_refs: 'y', exploration_checklist: p.draft.items.map((i) => i.id).join('\n'), approved: p.receipt.decision === 'approve' ? 'yes' : 'no', plan_revision: String(p.revision), plan_digest: p.digest } : null, document: null }; };
 const okText = (said, extra = {}) => ({ content: [{ type: 'text', text: said }], structuredContent: { ok: true, exit_code: 0, said, problem: '', ...extra }, isError: false });
 const refusal = (why) => ({ content: [{ type: 'text', text: why }], structuredContent: { ok: false, exit_code: 1, said: '', problem: why }, isError: true });
 const tools = [
@@ -39,7 +39,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     case 'gil_open': { if (open) return reply(refusal('지금은 열 자리가 아니다.')); step += 1; open = { ref: `step:C1/S${step}`, kind: a.kind }; return reply(okText(`열었다: ${open.ref} · ${a.kind}\n`)); }
     case 'gil_close': {
       if (!open) return reply(refusal('닫을 것이 없다.'));
-      if (open.kind === 'synthesis') { const p = proposals.at(-1); if (!p?.receipt) return reply(refusal('승인 계획: gil_plan_propose로 제안한 뒤 Monitor 버튼 응답을 기다린다')); if (!(a.report || '').includes(`plan_revision: ${p.revision}`)) return reply(refusal('승인 계획: 승인한 내용 그대로 닫는다')); }
+      if (open.kind === 'synthesis') { const p = proposals.at(-1); if (!p?.receipt) return reply(refusal('승인 계획: gil_plan_propose로 제안한 뒤 Monitor 버튼 응답을 기다린다')); if (a.report?.plan_revision !== String(p.revision)) return reply(refusal('승인 계획: 승인한 내용 그대로 닫는다')); }
       const said = `닫았다: ${open.ref} · ${open.kind}\n기록됨: fake\n`; open = null; return reply(okText(said));
     }
     case 'gil_plan_propose': {

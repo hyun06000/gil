@@ -762,7 +762,7 @@ fn suggest(raw: &str, cycle: CycleRef) -> String {
     let digits: String = raw.chars().filter(char::is_ascii_digit).collect();
     match digits.parse::<u32>().ok().and_then(|n| StepRef::new(cycle, n)) {
         Some(step) => step.to_string(),
-        None => format!("step:{}/S<번호>", cycle.id()),
+        None => format!("step:{}/S{}", cycle.id(), crate::locale::text("walk.shape_number")),
     }
 }
 

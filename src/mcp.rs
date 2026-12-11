@@ -14,6 +14,10 @@ mod bindings;
 mod actions;
 // Which new-start contract a `gil_start` call takes (one binary may hold two).
 mod start_kind;
+// gil_open / gil_close bodies are objects on the wire; the Core keeps its Report text.
+pub(crate) mod body;
+// No Monitor and no person: the runner answers for the user (explicit environment choice only).
+mod unattended;
 mod hangul;
 mod native;
 mod surface;
@@ -45,8 +49,6 @@ use monitor::Monitor;
 
 #[derive(Debug, Clone)]
 pub struct GilServer {
-    #[cfg(feature = "product-safety")]
-    recovery_grants: Arc<recovery::Grants>,
     monitor: Arc<Monitor>,
     #[cfg(feature = "approved-plan")]
     plan_grants: Arc<plans::Grants>,
@@ -54,6 +56,8 @@ pub struct GilServer {
     start_grants: Arc<start::Grants>,
     #[cfg(all(feature = "tracking-policy", unix))]
     scope_grants: Arc<scope::Grants>,
+    /// The language named on a tracked-scope `gil_start`, by project root, until the started Project can remember it.
+    start_locales: Arc<Mutex<std::collections::BTreeMap<String, Locale>>>,
     native_gate: Arc<Mutex<()>>,
     companion_session: Arc<Mutex<crate::companion_ipc::McpSession>>,
 }
@@ -65,15 +69,17 @@ impl GilServer {
     /// Deployment/test adapter, not an MCP tool parameter. None discovers an installed cohort;
     /// existing Plugin installs with no cohort receipt remain opted out.
     pub fn with_companion_endpoint(endpoint: Option<std::path::PathBuf>) -> Self {
-        Self::with_display(endpoint, false)
+        Self::with_display(endpoint, false, false)
     }
-    fn with_display(endpoint: Option<std::path::PathBuf>, headless: bool) -> Self {
+    /// `unattended` is honored only together with `headless`: a session with a screen has a person.
+    fn with_display(endpoint: Option<std::path::PathBuf>, headless: bool, unattended: bool) -> Self {
         let mut monitor = Monitor::default();
         monitor.headless = headless;
-        Self { #[cfg(feature = "product-safety")] recovery_grants: Arc::new(recovery::Grants::default()),
-            #[cfg(feature = "approved-plan")] plan_grants: Arc::new(plans::Grants::default()),
+        monitor.unattended = headless && unattended;
+        Self { #[cfg(feature = "approved-plan")] plan_grants: Arc::new(plans::Grants::default()),
             #[cfg(all(feature = "tracking-policy", unix))] start_grants: Arc::new(start::Grants::default()),
             #[cfg(all(feature = "tracking-policy", unix))] scope_grants: Arc::new(scope::Grants::default()),
+            start_locales: Arc::default(),
             monitor: Arc::new(monitor), native_gate: Arc::new(Mutex::new(())),
             companion_session: Arc::new(Mutex::new(crate::companion_ipc::McpSession::new(endpoint))) }
     }
@@ -102,9 +108,24 @@ impl GilServer {
         // Project remembers (gil_start > latest App presence), else the Core default. Reading the
         // memory touches the record folder, so it runs on a worker like every other Core read.
         let explicit = if name == "gil_start" { input.get("locale").and_then(Value::as_str).map(Locale::normalize) } else { None };
-        let locale = match explicit {
-            Some(chosen) => chosen,
-            None => {
+        let root_named = input.get("project_root").and_then(Value::as_str).map(str::to_owned);
+        // A tracked-scope start is only a preparation: there is no Project yet to remember the
+        // language beside. Until one exists the choice is kept here, and written beside the
+        // record at the first call after the start was confirmed — so the preparation, the
+        // approval wait and the started project all speak the language the Agent named.
+        let waiting_choice = root_named.as_ref().and_then(|root| self.start_locales.lock().ok().and_then(|kept| kept.get(root).copied()));
+        let locale = match (explicit, waiting_choice) {
+            (Some(chosen), _) => chosen,
+            (None, Some(chosen)) => {
+                let (at, kept) = (root_named.clone().expect("a root has a waiting choice"), self.start_locales.clone());
+                let _ = tokio::task::spawn_blocking(move || {
+                    if locale::remember_start(std::path::Path::new(&at), chosen).is_ok() {
+                        if let Ok(mut kept) = kept.lock() { kept.remove(&at); }
+                    }
+                }).await;
+                chosen
+            }
+            (None, None) => {
                 let monitor = self.monitor.clone();
                 let (for_name, for_input) = (name.clone(), input.clone());
                 tokio::task::spawn_blocking(move || locale_for_call(&monitor, &for_name, &for_input)).await.unwrap_or(DEFAULT_LOCALE)
@@ -117,6 +138,9 @@ impl GilServer {
             let probe = input.clone();
             Some(tokio::task::spawn_blocking(move || start_kind::route(&probe)).await.unwrap_or(start_kind::UNDECIDED))
         } else { None };
+        if let (Some(chosen), Some(start_kind::Route::Preparation), Some(root)) = (explicit, start_route, root_named.as_ref()) {
+            if let Ok(mut kept) = self.start_locales.lock() { kept.insert(root.clone(), chosen); }
+        }
         let mut result = self.dispatch(name.clone(), input.clone(), locale, start_route).await;
         let succeeded = result.is_error != Some(true)
             && result.structured_content.as_ref().is_none_or(|v| v["ok"] != false);
@@ -230,6 +254,42 @@ impl GilServer {
         if succeeded {
             if let Some((_, Some(note))) = normalized_note { guidance::prepend(&mut result, note); }
         }
+        // Unattended: the answer says each thing once, and at a Cycle boundary names the link the next
+        // Experiment opens with, so that the whole plan is not read again for a revision and a digest.
+        if self.monitor.unattended && !unattended::NAMES.contains(&name.as_str()) {
+            #[cfg(feature = "approved-plan")]
+            let copying = match input.get("project_root").and_then(Value::as_str).map(str::to_owned) {
+                Some(root) if name.starts_with("gil_plan_") => tokio::task::spawn_blocking(move || plans::copying_items(&root)).await.unwrap_or(true),
+                _ => true,
+            };
+            #[cfg(not(feature = "approved-plan"))]
+            let copying = true;
+            // In the project's language, as every other text of the answer.
+            locale::with(locale, || unattended::concise(&name, &mut result, copying, input.get("project_root").and_then(Value::as_str)));
+            #[cfg(feature = "approved-plan")]
+            if succeeded && matches!(name.as_str(), "gil_close" | "gil_revisit") {
+                if let Some(root) = input.get("project_root").and_then(Value::as_str).map(str::to_owned) {
+                    if let Ok(Some(link)) = tokio::task::spawn_blocking(move || plans::next_link(&root)).await {
+                        result.content.push(rmcp::model::ContentBlock::text(link));
+                    }
+                }
+            }
+        }
+        // Unattended: say what now waits for the user, read from the stored records after this call.
+        if self.monitor.unattended && !unattended::NAMES.contains(&name.as_str()) {
+            if let Some(root) = input.get("project_root").and_then(Value::as_str).map(std::path::PathBuf::from).filter(|root| root.is_absolute()) {
+                let waits = tokio::task::spawn_blocking(move || {
+                    let Ok(root) = root.canonicalize() else { return Vec::new() };
+                    unattended::pending(&root)
+                }).await.unwrap_or_default();
+                if let Some((said, subjects)) = unattended::note(&waits) {
+                    if let Some(fields) = result.structured_content.as_mut().and_then(Value::as_object_mut) {
+                        fields.insert("awaiting_user".into(), subjects);
+                    }
+                    guidance::prepend(&mut result, said);
+                }
+            }
+        }
         result
     }
     pub fn status_said(root: &str) -> Result<String, String> {
@@ -247,6 +307,10 @@ impl GilServer {
                 start_kind::Route::Preparation => {}
             }
         }
+        if unattended::NAMES.contains(&name.as_str()) {
+            return tokio::task::spawn_blocking(move || locale::with(locale, || unattended::call(&name, input))).await
+                .unwrap_or_else(|_| actions::refusal("The unattended answer did not finish. Read gil_unattended_review before deciding again."));
+        }
         if name == "gil_await_user" {
             return tokio::task::spawn_blocking(move || locale::with(locale, || match crate::write_guard::automatic::await_user(
                 input["project_root"].as_str().unwrap_or_default(), input["question"].as_str().unwrap_or_default()) {
@@ -259,8 +323,8 @@ impl GilServer {
         }
         #[cfg(feature = "product-safety")]
         if name.starts_with("gil_revisit_") {
-            let monitor = self.monitor.clone(); let grants = self.recovery_grants.clone();
-            return tokio::task::spawn_blocking(move || locale::with(locale, || recovery::call(&monitor, &grants, &name, input))).await
+            let monitor = self.monitor.clone();
+            return tokio::task::spawn_blocking(move || locale::with(locale, || recovery::call(&monitor, &name, input))).await
                 .unwrap_or_else(|_| actions::refusal(locale::text_in(locale, "mcp.revisit_uncertain")));
         }
         #[cfg(all(feature = "tracking-policy", unix))]
@@ -371,31 +435,58 @@ fn locale_for_call(monitor: &Monitor, name: &str, input: &Value) -> Locale {
     };
     root.as_deref().map(locale::for_project).unwrap_or(DEFAULT_LOCALE)
 }
+impl GilServer {
+    fn tools(&self) -> &'static [Tool] {
+        if !self.monitor.unattended { return surface::connection_tools(self.monitor.headless); }
+        static UNATTENDED: std::sync::OnceLock<Vec<Tool>> = std::sync::OnceLock::new();
+        UNATTENDED.get_or_init(|| unattended::catalog(surface::connection_tools(true)))
+    }
+}
 impl ServerHandler for GilServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("gil", crate::CORE_VERSION))
-            .with_instructions(if self.monitor.headless {
+            .with_instructions(if self.monitor.unattended {
+                unattended::INSTRUCTIONS.to_owned()
+            } else if self.monitor.headless {
                 format!("This runner selected headless display. Automatic display instructions apply only to desktop sessions. Follow the receipt's next_action, including any wait for an answer or approval.\n\n{}", guidance::INSTRUCTIONS)
             } else { guidance::INSTRUCTIONS.to_owned() })
     }
     fn get_tool(&self, name: &str) -> Option<Tool> {
-        surface::connection_tools(self.monitor.headless).iter().find(|t| t.name == name).cloned()
+        self.tools().iter().find(|t| t.name == name).cloned()
     }
     async fn list_tools(&self, _: Option<PaginatedRequestParams>, _: RequestContext<RoleServer>) -> Result<ListToolsResult, ErrorData> {
         let mut result = ListToolsResult::default();
-        result.tools = surface::connection_tools(self.monitor.headless).to_vec();
+        result.tools = body::present(self.tools());
         Ok(result)
     }
     async fn call_tool(&self, request: CallToolRequestParams, _: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
         let tool = self.get_tool(&request.name).ok_or_else(|| ErrorData::invalid_params("Unknown GIL tool", None))?;
-        let input = Value::Object(request.arguments.unwrap_or_default());
-        if !surface::valid_input(&tool, &input) { return Err(ErrorData::invalid_params(surface::rejection(&tool, &input), None)); }
+        let mut input = Value::Object(request.arguments.unwrap_or_default());
+        body::accept(&request.name, &mut input).map_err(|said| ErrorData::invalid_params(said, None))?;
+        #[cfg(feature = "approved-plan")]
+        plans::accept(&request.name, &mut input).map_err(|said| ErrorData::invalid_params(said, None))?;
+        if !surface::valid_input(&tool, &input) {
+            // Spoken in the project's language like every other answer: a refusal made here, before
+            // dispatch chose the language, came in the Core's default to an English session (2026-12-01).
+            // A language named on gil_start and not yet written beside the record counts first.
+            let waiting = input.get("project_root").and_then(Value::as_str)
+                .and_then(|root| self.start_locales.lock().ok().and_then(|kept| kept.get(root).copied()));
+            let explicit = (request.name == "gil_start").then(|| input.get("locale").and_then(Value::as_str).map(Locale::normalize)).flatten();
+            let (monitor, name) = (self.monitor.clone(), request.name.to_string());
+            let said = tokio::task::spawn_blocking(move || {
+                let locale = explicit.or(waiting).unwrap_or_else(|| locale_for_call(&monitor, &name, &input));
+                locale::with(locale, || surface::rejection(&tool, &input))
+            }).await
+                .unwrap_or_else(|_| "Invalid GIL tool arguments".to_owned());
+            return Err(ErrorData::invalid_params(said, None));
+        }
         Ok(self.dispatch_with_session(request.name.into_owned(), input).await.into())
     }
     async fn list_resources(&self, _: Option<PaginatedRequestParams>, _: RequestContext<RoleServer>) -> Result<ListResourcesResult, ErrorData> {
         let mut result = ListResourcesResult::default();
-        result.resources = vec![surface::resource()];
+        // The only resource is the Monitor App; an unattended session has none.
+        if !self.monitor.unattended { result.resources = vec![surface::resource()]; }
         Ok(result)
     }
     async fn read_resource(&self, request: ReadResourceRequestParams, _: RequestContext<RoleServer>) -> Result<ReadResourceResponse, ErrorData> {
@@ -419,7 +510,14 @@ pub fn serve_stdio() -> Result<(), String> {
 
     runtime.block_on(async {
         let headless = std::env::var("GIL_MCP_DISPLAY").as_deref() == Ok("headless");
-        let server = GilServer::with_display(std::env::var_os(crate::companion_ipc::ENV_ENDPOINT).map(Into::into), headless);
+        // Unattended approval is an explicit choice of whoever starts the process. Any other value,
+        // or the choice without a headless display, starts nothing instead of guessing.
+        let unattended = match std::env::var(unattended::ENV) {
+            Err(_) => false,
+            Ok(mode) if mode == unattended::MODE && headless => true,
+            Ok(_) => return Err(format!("{}={} requires GIL_MCP_DISPLAY=headless and is the only supported value. Nothing was served.", unattended::ENV, unattended::MODE)),
+        };
+        let server = GilServer::with_display(std::env::var_os(crate::companion_ipc::ENV_ENDPOINT).map(Into::into), headless, unattended);
         let companion_session = server.companion_session.clone();
         if !headless { server.monitor.reap(); }
         let service = match server.serve(rmcp::transport::stdio()).await {
@@ -493,7 +591,7 @@ mod tests {
         if cfg!(feature = "will-end-history") {
             expected.extend(TRANSITION_SURFACE.iter().map(|s| s.to_string()));
         }
-        if cfg!(feature = "product-safety") { expected.extend(["gil_revisit_apply".into(), "gil_revisit_review".into()]); }
+        if cfg!(feature = "product-safety") { expected.push("gil_revisit_review".into()); }
         if cfg!(all(feature = "tracking-policy", unix)) {
             // `gil_start` 는 기본 표에 이미 있다 — 이 구성은 그 설명만 바꾸고 일곱 도구를 더한다.
             expected.extend(["gil_start_prepare", "gil_start_status", "gil_start_apply", "gil_start_cancel", "gil_start_review", "gil_start_decide", "gil_start_list"]

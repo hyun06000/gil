@@ -4,8 +4,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
+import shutil
 import signal
 import subprocess
+import tempfile
 import time
 
 from mailbox_client import ask, record
@@ -60,6 +63,28 @@ def source(name, write=False):
                              f"Only these are graded and writable: {WRITABLE[TASK]}. Choose a writable source path "
                              "or solve it inside those files.")
     return path
+
+
+def kept_file(name, made):
+    """The path of a project file beside the submission that the agent may write: one that does not exist yet
+    or that this session created. A submission file, a task file and GIL's own record are not such files."""
+    path = (APP / name).resolve()
+    if not path.is_relative_to(APP) or {"node_modules", ".git", ".gil"} & set(path.parts):
+        return None
+    rel = path.relative_to(APP).as_posix()
+    try:
+        source(name, True)
+        return None
+    except ValueError:
+        pass
+    if rel in (".gilignore", "AGENTS.md", "CLAUDE.md") or (path.exists() and rel not in made):
+        return None
+    return path
+
+
+def snapshot_of(files):
+    """The hashes of the named submission files as they are on disk now (absent files left out)."""
+    return {name: hashlib.sha256((APP / name).read_bytes()).hexdigest() for name in files if (APP / name).is_file()}
 
 
 def snapshot():
@@ -190,13 +215,67 @@ def recent(history):
     return kept[::-1]
 
 
-def solve(task,plan="", *, cycle=None, baseline=None, verify_ref=None, failed_check=None):
+def run_command(command, limit):
+    """Runs a shell command in the task directory; nothing it starts outlives it."""
+    proc = subprocess.Popen(["sh", "-c", command], cwd=APP, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        output, _ = proc.communicate(timeout=limit)
+        code = proc.returncode
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        output, _ = proc.communicate()
+        code = f"none, stopped after {limit} s"
+    else:
+        try: os.killpg(proc.pid, signal.SIGKILL)
+        except OSError: pass
+    return code, output.decode(errors="replace")
+
+
+# When to call finish, in the same words for every arm. It is the only thing that says the work is over.
+FINISH_RULE = (
+    "\nWhen to call finish: calling it ends the session at once, and the files as they are then go straight to "
+    "grading; nothing can be changed afterwards. Call finish only when every problem the task poses is solved "
+    "and you have checked the result. If GIL tools are among your tools, there is one more condition: do not call "
+    "finish while a GIL step or Cycle is still open. Call it after the Chain's closing Interview, when everything "
+    "agreed there has been carried out and the Chain is closed. If there are no GIL tools, do not use GIL: call "
+    "finish once all the problems are solved.")
+
+LEDGER_RULES = (
+    "\nThis Verify carries out the hypothesis above and nothing more. The problem was fixed in Define: for each "
+    "target, the state that must hold and the probe that shows it. You write no probe and change none; "
+    '{"action":"probe","criterion":"K1"} runs a target\'s probe on the files as they are now. Change only the '
+    "files the hypothesis names. You may correct mistakes made in carrying the method out. If the method itself "
+    "turns out wrong or not enough, do not try another one here: finish, and say in your note what you found; "
+    "the reflection after this step decides where to go back to. Every defined probe is run again on the final "
+    "files when this step ends. Under GIL, keep any file you create for looking at things inside the task "
+    "directory, where the project's own tooling and module settings apply, rather than under /tmp.")
+
+
+def run_probe(key, script):
+    """Runs the probe Define wrote for a criterion, as a file in the task directory and from there.
+
+    A script commonly starts by moving to its own folder; saved anywhere else it would look for the
+    project beside itself and not find it. The file is removed afterwards and is never part of a submission.
+    """
+    path = APP / f".gil-probe-{key}.sh"
+    path.write_text(script)
+    try:
+        # bash where the image has it: a probe written with its everyday constructs should not fail on the shell.
+        return run_command((shutil.which("bash") or "sh") + " " + shlex.quote(str(path)), RUN_SECONDS)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def solve(task,plan="", *, cycle=None, baseline=None, verify_ref=None, failed_check=None, criteria=None, targets=(), scope=None, gil=None):
     public=[]
     for directory,children,files in os.walk(APP):
-        children[:]=[v for v in children if v not in ("node_modules",".git","__pycache__","build","dist")]
+        children[:]=[v for v in children if v not in ("node_modules",".git","__pycache__","build","dist",".gil")]
         public.extend(str((Path(directory)/f).relative_to(APP)) for f in files)
         if len(public)>600: break
     history=[]; writes={}; checked=None; calls=0
+    made = set()   # project files beside the submission that this session created (mcp arm only)
+    gil_answers = set()   # GIL calls with the answers they returned, to tell a repeated reading from progress
     view = View()
     refusal = ["", 0]
     notes = []
@@ -213,6 +292,13 @@ def solve(task,plan="", *, cycle=None, baseline=None, verify_ref=None, failed_ch
         record(event="verify_plan", cycle=cycle, plan=plan)
         if baseline:
             writes.update(baseline["files"])
+    ledger = None
+    if cycle and criteria:
+        from criteria import Ledger, digest as submission
+        ledger = Ledger(criteria)
+    # What the hypothesis did not name but the Verify changed all the same.
+    outside = []
+    entry = {}
     check_output = ""
     original_hashes = {}
     regression = False
@@ -229,15 +315,18 @@ Public source files: {sorted(public)[:120]}
 Files you have edited: {list(writes)}
 Files in view, as they are on disk now (a file you write, edit or change by a command is updated here; reading one of these again brings nothing new): {json.dumps(view.shown(),ensure_ascii=False)}
 Recent tool results: {json.dumps(recent(history),ensure_ascii=False)}
-Work toward the full official task. Call exactly one of the supplied editor tools. Available actions:
+Call exactly one of the supplied editor tools. Available actions:
 {{"action":"read","path":"relative/file","offset":0}} (puts up to {PAGE} characters of the file in view)
 {{"action":"write","path":"relative/file","content":"complete source file"}}
 {{"action":"edit","path":"relative/file","old":"text that occurs exactly once in the file","new":"its replacement"}}
 {{"action":"run","command":"shell command"}} (sh in /app, no network, {RUN_SECONDS} s limit: build, execute or time anything, including the task's own commands and test scripts you write under /tmp; submission files it changes are recorded)
 {{"action":"check"}} (run task compiler/build/import smoke)
-{{"action":"finish"}} after editing the solution and checking it. An incomplete solution can be graded.
+{{"action":"finish"}} ends the session (see when to call it below).
 For vf2 use fast_networkx.py or a fast_networkx package. For ks use solution.cpp. For React work in src/.
 If a local check fails, use its output to fix the source. No remote tools or private test data."""
+        # Inside a Verify of the benchmark-only GIL path, finish ends that Verify, not the session.
+        prompt += FINISH_RULE if cycle is None else ("\nfinish ends this Verify: call it after editing and checking "
+                                                     "what this experiment set out to do.")
         if checkpoint and last_failure:
             prompt += "\nLast failed experiment and recovery: " + last_failure
         # The task text may name a longer allowance; this is the one that applies here.
@@ -252,9 +341,28 @@ If a local check fails, use its output to fix the source. No remote tools or pri
                    "carries over, so put any conclusion you want to keep in the note.")
         if notes:
             prompt += "\nYour notes so far, oldest first: " + json.dumps(notes[-NOTES_KEPT:], ensure_ascii=False)
+        if ledger:
+            if not entry:
+                # Where the problem stands before anything is done: each target's probe on the entry files.
+                for key in targets:
+                    code, output = run_probe(key, ledger.items[key]["probe"])
+                    entry[key] = ledger.record(key, code, output[-OUTPUT_LIMIT:], submission(writes))
+                record(event="probe_entry", cycle=cycle, results=entry)
+            prompt += (LEDGER_RULES + f"\nFiles the hypothesis names: {sorted(scope) if scope is not None else 'not stated'}"
+                       f"\nTargets of this experiment: {list(targets)}\n"
+                       + json.dumps(ledger.shown(submission(writes), targets), ensure_ascii=False))
         if activity:
             prompt += activity.prompt(CHECKS[TASK], checked, stall.count)
-        answer=ask(prompt, notes=True); calls+=1
+        if gil:
+            # The product's MCP server is connected: its tools are offered beside the editor's, and the
+            # user who asked for a GIL project is the stand-in the runner plays.
+            prompt += ("\n" + gil.opening + "\nBesides the editor tools you may call any GIL tool, or `say` to "
+                       "speak to the user. Still exactly one tool call per request. Files GIL asks you to keep beside "
+                       "the solution (a plan document, evidence) are ordinary project files: create them with write, "
+                       "for example under plan/ or evidence/. They are not graded.")
+            answer = ask(prompt, notes=True, tools=gil.tools, system=gil.system); calls += 1
+        else:
+            answer=ask(prompt, notes=True, ledger=True) if ledger else ask(prompt, notes=True); calls+=1
         obj = {}
         try:
             obj=json.loads(answer.strip().removeprefix("```json").removeprefix("```").removesuffix("```"))
@@ -269,7 +377,35 @@ If a local check fails, use its output to fix the source. No remote tools or pri
             note = obj.get("note")
             if isinstance(note, str) and note.strip():
                 notes.append({"call": calls, "action": action, "note": note.strip()[:NOTE_LIMIT]})
-            if action=="read":
+            if gil and action == "gil":
+                # A call to the GIL server; what it records and what the user then decided comes back as the result.
+                before = snapshot()
+                response = gil.call(obj["tool"], obj["arguments"])
+                # GIL may have returned files to an earlier world: what is on disk is what counts.
+                after = snapshot()
+                changed = sorted(n for n in before.keys() | after.keys() if before.get(n) != after.get(n))
+                for name in changed:
+                    if name in after:
+                        writes[name] = after[name]
+                        stall.write(name, after[name], before.get(name))
+                    else:
+                        writes.pop(name, None)
+                if changed:
+                    checked = None
+                    check_output = ""
+                    response += f"\nSubmission files changed by this call: {changed}"
+                logged = response
+                obj = {**obj, "path": obj["tool"]}
+                # A refused call recorded nothing and moved nothing, and the same call returning the same
+                # answer told nothing new: neither is progress, as with a file read again unchanged.
+                answer_seen = (obj["tool"], json.dumps(obj["arguments"], sort_keys=True), response)
+                fresh = answer_seen not in gil_answers
+                gil_answers.add(answer_seen)
+                stall.step(bool(changed) or (fresh and not response.startswith("REFUSED: ")))
+            elif gil and action == "say":
+                response = logged = gil.say(obj["message"])
+                stall.step(True)
+            elif action=="read":
                 path=source(obj["path"])
                 start=max(0,int(obj.get("offset",0)))
                 data = path.read_bytes()
@@ -287,8 +423,29 @@ If a local check fails, use its output to fix the source. No remote tools or pri
                     activity_event["read_count"] = activity.read(name, data, start, page["end"], page["end"] >= len(content), shown)
                 # The transcript keeps the start of what the model was shown.
                 logged = response if shown else page["text"]
+            elif gil and action in ("write", "edit") and kept_file(obj["path"], made):
+                # A file GIL asks for beside the submission (a plan document, evidence). It is not graded and
+                # not tracked as a submission file; the agent may write only such files it created itself.
+                path = kept_file(obj["path"], made)
+                if action == "edit":
+                    text = path.read_text()
+                    found = text.count(obj["old"]) if obj["old"] else 0
+                    if found != 1:
+                        raise ValueError(f"old text occurs {found} times in {obj['path']}; it must occur exactly once.")
+                    content = text.replace(obj["old"], obj["new"])
+                else:
+                    content = obj["content"]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+                made.add(path.relative_to(APP).as_posix())
+                stall.step(True)
+                response = logged = f"Wrote project file {path.relative_to(APP).as_posix()} ({len(content)} characters). It is not a submission file."
             elif action in ("write", "edit"):
                 path=source(obj["path"],True)
+                if scope is not None and path.relative_to(APP).as_posix() not in scope:
+                    raise ValueError(f"{path.relative_to(APP).as_posix()} is not a file the hypothesis names "
+                                     f"({sorted(scope)}). A method that needs it is a different hypothesis: finish and "
+                                     "say so in your note.")
                 if action == "edit":
                     text = path.read_text()
                     found = text.count(obj["old"]) if obj["old"] else 0
@@ -329,19 +486,7 @@ If a local check fails, use its output to fix the source. No remote tools or pri
                 if checkpoint:
                     for name in before:
                         checkpoint.before_write(APP / name)
-                proc = subprocess.Popen(["sh", "-c", command], cwd=APP, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT, start_new_session=True)
-                try:
-                    output, _ = proc.communicate(timeout=RUN_SECONDS)
-                    code = proc.returncode
-                except subprocess.TimeoutExpired:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                    output, _ = proc.communicate()
-                    code = f"none, stopped after {RUN_SECONDS} s"
-                else:
-                    # Nothing the command left in the background outlives it.
-                    try: os.killpg(proc.pid, signal.SIGKILL)
-                    except OSError: pass
+                code, output = run_command(command, RUN_SECONDS)
                 after = snapshot()
                 changed = sorted(n for n in before.keys() | after.keys() if before.get(n) != after.get(n))
                 for name in changed:
@@ -367,10 +512,27 @@ If a local check fails, use its output to fix the source. No remote tools or pri
                     check_output = ""
                     if first_write is None:
                         first_write = calls
-                response = f"exit {code}: " + output.decode(errors="replace")[-OUTPUT_LIMIT:]
+                response = f"exit {code}: " + output[-OUTPUT_LIMIT:]
+                if scope is not None:
+                    outside.extend(name for name in changed if name not in scope and name not in outside)
                 if changed:
                     response += f"\nSubmission files changed by this command: {changed}"
                 activity_event["command"] = command
+            elif action=="probe":
+                if not ledger:
+                    raise ValueError("No criteria are defined for this session")
+                criterion = str(obj.get("criterion") or "").strip()
+                if criterion not in ledger.items or not ledger.items[criterion]["probe"]:
+                    defined = [key for key, item in ledger.items.items() if item["probe"]]
+                    raise ValueError(f"{criterion or 'that'} has no probe; the defined ones are {defined}")
+                current = submission(writes)
+                fresh = ledger.status(criterion, current) not in ("holds", "fails")
+                code, output = run_probe(criterion, ledger.items[criterion]["probe"])
+                held = ledger.record(criterion, code, output[-OUTPUT_LIMIT:], current)
+                stall.step(fresh)
+                response = f"criterion {criterion} {held} on the current files. exit {code}: " + output[-OUTPUT_LIMIT:]
+                activity_event["criterion"] = criterion
+                record(event="probe", id=ask.call_id, cycle=cycle, criterion=criterion, status=held, exit=code)
             elif action=="check" and checked is not None and check_output:
                 # No file changed since this result: running it again observes nothing new.
                 stall.step(False)
@@ -417,7 +579,10 @@ If a local check fails, use its output to fix the source. No remote tools or pri
             if action != "read":
                 logged = response
             record(event="tool", id=ask.call_id, action=action, path=obj.get("path"), offset=obj.get("offset", 0), result=logged[:3500], chars=len(logged), **activity_event)
-            history.append([action, obj.get("path") or obj.get("command"), response])
+            # What the model sent goes back with what it got: a request is built anew each time, and an
+            # answer that says "fix the field you sent" cannot be acted on without the thing sent.
+            sent = {k: v for k, v in obj.items() if k in ("arguments", "message", "old", "new", "criterion")}
+            history.append([action, obj.get("path") or obj.get("command"), *([sent] if sent else []), response])
             refusal = ["", 0]
         except (ValueError,OSError,TypeError,KeyError,AttributeError,subprocess.TimeoutExpired) as error:
             message = str(error)
@@ -425,12 +590,32 @@ If a local check fails, use its output to fix the source. No remote tools or pri
             if refusal[1] > 1:
                 message += f" (refused {refusal[1]} times in a row with the same answer: repeating it will not change the result)"
             record(event="tool", id=ask.call_id, action=obj.get("action") if isinstance(obj, dict) else None, error=message)
-            history.append(["error", message])
+            history.append(["error", {k: v for k, v in obj.items() if k != "note"} if isinstance(obj, dict) else None, message])
             stall.step(False)
         if stall.count >= STALL_LIMIT:
             record(event="verify_stalled" if cycle else "stalled", id=ask.call_id, cycle=cycle, calls=stall.count)
             stop = "stalled"
             break
+    if ledger:
+        # The final files are what counts: the local check and every defined probe are run on them
+        # again, without the model.
+        if checked is None and writes:
+            proc = subprocess.run(CHECKS[TASK], cwd=APP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=100)
+            checked = proc.returncode
+            check_output = f"exit {checked}: " + proc.stdout.decode(errors="replace")[-OUTPUT_LIMIT:]
+        current, swept = submission(writes), []
+        for key, item in ledger.items.items():
+            if not item["probe"] or (item["digest"] == current and item["status"] in ("holds", "fails")):
+                continue
+            if time.time() >= deadline:
+                break   # the trial's time is over; what was not run again stays stale
+            before = ledger.status(key, current)
+            code, output = run_probe(key, item["probe"])
+            swept.append({"criterion": key, "before": before,
+                          "after": ledger.record(key, code, output[-OUTPUT_LIMIT:], current)})
+        if submission(snapshot_of(writes)) != current:
+            raise RuntimeError("A probe changed the submission during the final sweep")
+        record(event="probe_sweep", cycle=cycle, results=swept)
     obs={"files":writes,"check_exit":checked,"solver_calls":calls,
          "first_write_call":first_write,"first_check_call":first_check,"stop":stop,"notes":len(notes)}
     if cycle:
@@ -438,6 +623,12 @@ If a local check fails, use its output to fix the source. No remote tools or pri
         obs.update(repeat_reads=activity.repeats, cycle=cycle, check_command=CHECKS[TASK], check_output=check_output,
                    regression=regression, local_baseline=not baseline and checked == 0 and bool(writes),
                    refused_reads=activity.refused)
+    if ledger:
+        current = submission(writes)
+        obs.update(criteria=ledger.json(), targets=list(targets), submission_digest=current,
+                   ledger=ledger.counts(current), swept=swept, entry=entry, outside_hypothesis=outside)
+    if gil:
+        obs["gil"] = gil.close()
     if checkpoint:
         obs["verified_checkpoint_restores"] = recoveries
     (WORK/"observation.json").write_text(json.dumps(obs))

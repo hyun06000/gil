@@ -41,14 +41,24 @@ EDITOR_TOOLS = [
 NOTE = {"note": {"type": "string", "description":
                  "What the material in this request settled and what you do next (one or two sentences)."}}
 NOTED_TOOLS = [editor_tool(t["name"], t["description"], {**t["parameters"]["properties"], **NOTE}) for t in EDITOR_TOOLS]
+# A GIL Verify with a criteria ledger can run the probe its Define fixed for a criterion.
+LEDGER_TOOLS = NOTED_TOOLS + [editor_tool(
+    "probe", "Run the probe that the problem definition fixed for a criterion, on the files as they are now.",
+    {"criterion": {"type": "string", "description": "Id of the criterion, such as K3."}, **NOTE})]
 
 
-def editor_answer(output, tools=EDITOR_TOOLS):
+def editor_answer(output, tools=EDITOR_TOOLS, connected=()):
     calls = [item for item in output if item["type"] == "function_call"]
     if len(calls) != 1:
         raise ValueError("Expected exactly one editor call")
     call = calls[0]
     args = json.loads(call["arguments"])
+    for tool in connected:
+        if tool["name"] == call["name"]:
+            # A tool of a connected server: its own schema is the server's to enforce.
+            if tool.get("strict"):
+                return json.dumps({"action": call["name"], **args}, ensure_ascii=False)
+            return json.dumps({"action": "gil", "tool": call["name"], "arguments": args}, ensure_ascii=False)
     for tool in tools:
         if tool["name"] == call["name"]:
             properties = tool["parameters"]["properties"]
@@ -67,9 +77,8 @@ class BudgetReached(RuntimeError):
 
 
 class Luna:
-    def __init__(self, *, max_calls=MAX_CALLS, budget=BUDGET, max_output=MAX_OUTPUT, reasoning="none", timeout=60, overrun=0.0, stage_timeout=None):
+    def __init__(self, *, max_calls=MAX_CALLS, budget=BUDGET, max_output=MAX_OUTPUT, reasoning="none", timeout=60, overrun=0.0):
         self.overrun = overrun
-        self.stage_timeout = stage_timeout
         self.reasoning = reasoning
         self.timeout = timeout
         self.max_calls = max_calls
@@ -81,12 +90,17 @@ class Luna:
         self.outputs = 0
         self.reserved = 0
 
-    def ask(self, messages, choices, *, editor=False, notes=False):
+    def ask(self, messages, choices, *, editor=False, notes=False, ledger=False, schema=None, connected=None):
         # Reasoning applies to editor requests only: the other stages share the Core's 120 s turn limit.
-        body = {"model": MODEL, "input": messages, "reasoning": {"effort": self.reasoning if editor else "none"},
+        body = {"model": MODEL, "input": messages, "reasoning": {"effort": self.reasoning},
                 "max_output_tokens": self.max_output, "store": False, "service_tier": "default"}
         if editor:
-            body.update(tools=NOTED_TOOLS if notes else EDITOR_TOOLS, tool_choice="required", parallel_tool_calls=False)
+            tools = LEDGER_TOOLS if ledger else NOTED_TOOLS if notes else EDITOR_TOOLS
+            # Tools of a server connected for this trial are offered beside the editor's.
+            body.update(tools=tools + list(connected or ()), tool_choice="required", parallel_tool_calls=False)
+        elif schema:
+            # The shape of the answer is the API's to guarantee, so nothing has to be asked twice.
+            body["text"] = {"format": {"type": "json_schema", "name": "answer", "strict": True, "schema": schema}}
         elif choices:
             body["text"] = {"format": {"type":"json_schema", "name":"selection", "strict":True,
                 "schema":{"type":"object", "properties":{"answer":{"type":"string", "enum":choices}},
@@ -105,11 +119,9 @@ class Luna:
         request = urllib.request.Request("https://api.openai.com/v1/responses", data=data, headers={
             "Authorization": "Bearer " + self.key, "Content-Type": "application/json"})
         result = None
-        # The stages without the editor share the Core's 120 s turn: one short second try, not a long wait.
-        timeout = self.timeout if editor or self.stage_timeout is None else self.stage_timeout
-        for wait in (*(RETRY_WAITS if editor else (3,)), None):
+        for wait in (*RETRY_WAITS, None):
             try:
-                with urllib.request.urlopen(request, timeout=timeout) as resp:
+                with urllib.request.urlopen(request, timeout=self.timeout) as resp:
                     result = json.load(resp)
                 break
             except urllib.error.HTTPError as error:
@@ -138,7 +150,7 @@ class Luna:
         if result["status"] != "completed":
             raise RuntimeError(f"Luna response status {result['status']}")
         if editor:
-            return editor_answer(result["output"], NOTED_TOOLS if notes else EDITOR_TOOLS)
+            return editor_answer(result["output"], tools, connected or ())
         answer = "".join(part["text"] for item in result["output"] if item["type"] == "message"
                          for part in item["content"] if part["type"] == "output_text").strip()
         if choices:

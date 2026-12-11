@@ -4,9 +4,25 @@
 실제 Monitor 클릭·Luna 인수는 별도다. [게시 장부](../distribution/codex/PREVIEW-9-PUBLICATION-20261102.md)를 따른다.
 현재 제품은 Monitor에서 변경 목록을 확인하고 **보존 후 되돌아가기** 버튼으로 승인한다.
 
+**2026-12-11 사용자 결정 — 제품 동작 변경(이 문서의 승인 절차보다 우선):** 실패로 닫힌 실험이 선언한 되돌아가기는
+사람의 승인 없이 `gil_revisit` 한 번으로 수행한다. 바뀐 파일은 `.gil/revisit-preserved/` 보존본으로 남긴 뒤 대상 세계로
+복원하고, 실패 기록·Snapshot·배움은 지우지 않으며, 출처는 `approval_source: agent_revisit` 로 적는다. Monitor 의 복구
+승인 도구(apply·capability)는 없어졌고 App 은 계획을 읽기만 한다. 일반 `gil restore` 는 되돌아가기가 아니므로 계속
+거절한다. 아래의 Monitor 버튼·저장된 승인·자동 승인 모드 서술은 이 결정 이전의 기록이다. 사람이 참여하는 자리는
+Interview 이지 세계를 되돌리는 일이 아니다(벤치마크 `claude/tb41-coarse-plan` ded16ea 에서 나온 변경을 제품 동작으로 채택).
+
 **2026-11-15 명세 결정, 구현 대기:** 닫힌 실패 실험의 복구에 수동 승인과 자동 승인 모드를 제공한다.
 자동 모드는 사용자가 해당 프로젝트에 미리 허용하면 복구마다 클릭을 요구하지 않는다.
 아래 자동 승인 계약은 아직 제품 코드·설치본·도구 계약에 반영되지 않았다.
+
+**2026-11-27 형식 10 의 승인 복구(구현 순서 6번의 일부).** 승인된 추적 정책을 쓰는 프로젝트(`tracked_scope`, unix)에서 닫힌 실패
+실험의 승인 복구가 동작한다. 범위는 공유 계약 §6.4 의 「보통의 경우」뿐이다: 지금 자리와 돌아갈 자리의 마지막 확정 세계가 모두
+적용 정책으로 확정된 것이어야 한다. 관측·계획·보존·복원·검증은 적용 정책의 범위 안에서만 움직이므로 제외한 경로와 루트
+`.gilignore` 는 만들지도 바꾸지도 지우지도 보존본에 넣지도 않는다. `.gitignore`·기본 보호 목록으로 다시 거르지 않는다(계획의
+`policy` 는 `approved-tracking-policy-scope-v1`). 그 사이에 추적 범위가 바뀌었거나, 기준점 보관을 기다리는 중이거나, 다른 Chain 의
+세계로 돌아가는 경우는 `restore_result` 기록이 필요한데 그 기록이 아직 없으므로 실행 전에 거절한다. 일반 `gil restore`·`gil revisit` 의
+직접 복원은 형식 10/11 에서 여전히 거절한다. 중단된 복원의 되돌리기 검사는 폴더 전체를 관측할 수 없을 때(제외한 자리의 링크 등)
+계획이 건드린 자리만 직접 잰다 — 견주는 내용은 전과 같다. 범위가 바뀐 경우의 거절은 시험으로 확인하지 않았다.
 
 **2026-11-16 Core 기반(opt-in, 제품 프로필 미포함):** 승인 출처 기록(`source.json`: `monitor_button` /
 `automatic_setting`+설정 판), 프로젝트별 설정 읽기(없음·손상·링크는 수동), Monitor 조회의 현재 모드 표시,
@@ -103,7 +119,8 @@ Artifact Model §3.6a의 일반 제품 복원 게이트를 완료했다고 주�
 `file-N`으로 저장하고 `files.json`에 경로·보관 이름·SHA-256을 적는다. `approval.json`은 승인한
 계획을 남기며 토큰은 담지 않는다. 자동 모드도 같은 원본 보존 보장을 지켜야 한다. 승인을 만든 호출은
 같은 폴더에 `source.json`을 함께 남긴다(`approval_source`: `monitor_button` 또는 `automatic_setting`과 설정의
-`revision`·SHA-256, `human_click`, `pending_state_sha256`·`digest`). 재개는 이 기록을 다시 쓰지 않으며,
+`revision`·SHA-256, `human_click`, `pending_state_sha256`·`digest`). 무인 MCP 세션(Cycle Model §20.2)의 실행자가
+답한 승인은 `unattended_runner`와 `human_click: false`로 남는다. 재개는 이 기록을 다시 쓰지 않으며,
 기록이 없는 과거 승인은 `unrecorded`로 보고한다. 파일은 private mode, no-follow 디렉터리 핸들로 원자적으로
 게시하고 fsync한다. 보존본은 transient rollback backup과 달리 자동 삭제하지 않는다.
 미완의 임시 보존 파일은 실행 권한이나 완료 증거가 아니다.

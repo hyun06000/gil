@@ -258,10 +258,9 @@ impl Project {
         id.number().checked_add(1).ok_or(ChainError::IdExhausted)?;
         let first = parent.cycles().next_name();
         first.checked_add(1).ok_or(ChainError::IdExhausted)?;
-        let cycles = Cycles::start_at(parent.cycles().rules().clone(), self.current_existence_ref(),
-            parent.exit_snapshot().unwrap(), first);
-        let mut chain = crate::Chain::restore(id, self.current_existence_ref(), parent.exit_snapshot().unwrap(),
-            Some(parent.id()), cycles);
+        let entry = parent.successor_entry().unwrap();
+        let cycles = Cycles::start_at(parent.cycles().rules().clone(), self.current_existence_ref(), entry, first);
+        let mut chain = crate::Chain::restore(id, self.current_existence_ref(), entry, Some(parent.id()), cycles);
         // The profile is inherited: a Chain without a ledger is followed by one without, and
         // no approval is copied. The execution contract is not inherited — it is this build's
         // contract for Chains it opens, so a closed item-queue Chain may be followed by an
@@ -320,7 +319,7 @@ impl Project {
                     && !chain.approved_plan.as_ref().is_some_and(|plan| plan.exploration()) {
                     return Err(Invalid("Chain execution contract cannot return to the item queue"));
                 }
-                if !parent.is_closed() || parent.exit_snapshot() != Some(chain.entry_snapshot())
+                if !parent.is_closed() || parent.successor_entry() != Some(chain.entry_snapshot())
                     || chain.cycles().nodes()[0].id().raw() != parent.cycles().next_name() {
                     return Err(Invalid("successor must inherit a closed parent's Exit and global Cycle allocator"));
                 }
@@ -353,6 +352,11 @@ impl Project {
     /// dirty 판정·Cycle Exit·훗날의 restore 가 **같은 함수**를 쓴다 — 두 자리에 적으면
     /// 한쪽이 낡고, 그러면 「닫을 수 있다」와 「되돌아갈 곳」이 서로 다른 세계를 가리킨다.
     pub fn world_snapshot(&self) -> SnapshotRef {
+        // A Chain closed with `revisit` asks for the world of the Cycle it named: the folder is
+        // dirty against it until it is restored, and the next Chain starts from it.
+        if let Some(world) = self.current_chain().filter(|chain| chain.declared_action() == Some("revisit")).and_then(|chain| chain.successor_entry()) {
+            return world;
+        }
         let cycle = self.cycles().current();
         // 닫힌 경계 T 에서 관리 사건이 기준점을 보관했으면 그 경계의 세계는 그 기준점이다 — B(T)(공유 계약 §6.1). 과거의 Exit 은
         // 그대로 두고 사건이 그 옆에 선다. 사건이 없으면 현행 그대로 T 의 Exit 이다.
@@ -457,6 +461,19 @@ impl Project {
         self.open_child_cycle_linked(kind, None)
     }
 
+    /// World-first order (`world-cycles`): a Chain that began with a Survey opens no Interview and
+    /// no Experiment until an Explore has closed in it. An Interview opened earlier could not
+    /// close: its plan proposal would be refused for the same reason.
+    fn world_read_first(&self, kind: CycleKind) -> Result<(), String> {
+        if kind.reads_world() { return Ok(()); }
+        let cycles = self.cycles().nodes();
+        let began_with_survey = cycles.first().is_some_and(|first| first.kind() == CycleKind::Survey);
+        if began_with_survey && !cycles.iter().any(|cycle| cycle.kind() == CycleKind::Explore && cycle.is_closed()) {
+            return Err(crate::locale::text("plan.err.explore_first").into());
+        }
+        Ok(())
+    }
+
     /// The same door with the requirement link an exploration Chain requires of an Experiment.
     /// An item-queue Chain takes none, and an Interview never carries one.
     pub fn open_child_cycle_linked(
@@ -465,6 +482,7 @@ impl Project {
         link: Option<&crate::approved_plan::ExperimentLink>,
     ) -> Result<CycleId, CyclesError> {
         let existence = self.current_existence;
+        self.world_read_first(kind).map_err(CyclesError::Plan)?;
         let binding = if kind == CycleKind::Experiment { self.next_plan_execution(link).map_err(CyclesError::Plan)? } else { None };
         // 형식 10/11: Entry 는 S(N) 이고 Experiment 는 적용 정책으로 확정한 세계에서만 연다(공유 계약 §6.2). 복제본에서 연 뒤
         // load 와 같은 검사를 통과했을 때만 갈아 끼운다 — 거절하면 이름 발급기도 움직이지 않는다.
@@ -496,6 +514,7 @@ impl Project {
         #[cfg(feature = "tracking-policy")]
         self.refuse_while_halted().map_err(OpenAfterRevisitError::Plan)?;
         let existence = self.current_existence;
+        self.world_read_first(kind).map_err(OpenAfterRevisitError::Plan)?;
         let binding = if kind == CycleKind::Experiment {
             // The item queue keeps its one fixed sentence. A requirement link is an input the
             // Agent can correct, so the exploration contract says which part was refused.
@@ -1159,6 +1178,32 @@ impl Project {
             return Err(refused);
         }
 
+        // An Explore does not judge itself done while its last reading names a kind of real input
+        // it has not seen and has a way to see: the next step is another Verify. Whether a kind
+        // can be seen here at all is the model's judgment, written in cannot_be_seen. With an
+        // empty folder an Explore listed the files, ran nothing and closed in twenty seconds, and
+        // the kind the work was judged on was first measured fifty minutes later (2026-12-07).
+        if kind == NodeKind::Outcome && self.current_cycle().kind() == CycleKind::Explore {
+            let last = self.current_cycle().steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref());
+            let left = last.and_then(|report| report.get("not_seen")).map(str::trim).unwrap_or("");
+            let none = left.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            if !left.is_empty() && !none {
+                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = left)));
+            }
+            // A line that says "not seen" in input_kinds or by_answer is a kind left, whatever
+            // not_seen says, unless cannot_be_seen gives a reason. One reading listed its unseen
+            // kinds and still closed; another folded the pairs that answer yes and the pairs that
+            // answer no into one line, and the work was judged on the answer it had not run
+            // (2026-12-07).
+            let said = |field: &str| last.and_then(|report| report.get(field)).map(str::trim).unwrap_or("");
+            let is_none = |value: &str| value.is_empty() || value.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            let unseen: Vec<String> = ["input_kinds", "by_answer"].iter().flat_map(|field| said(field).split(['\n', ';']))
+                .map(str::trim).filter(|line| line.to_ascii_lowercase().contains("not seen")).map(str::to_owned).collect();
+            if !unseen.is_empty() && is_none(said("cannot_be_seen")) {
+                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = unseen.join("\n"))));
+            }
+        }
+
         // ③④ 문법 판정이 먼저다 — 거절되면 이름도 Will 도 나지 않는다.
         let cycle = next.cycles_mut().current_mut();
         cycle.open_step(kind)?;
@@ -1358,13 +1403,16 @@ impl Project {
         let node = cycle.steps().node(at).expect("방금 자리를 받아 왔다");
         let (kind, target) = (node.kind, cycle.step_ref(at));
         let (cycle_kind, cycle_ref) = (cycle.kind(), cycle.id().to_ref());
+        // The Synthesis Report gets the approval fields it left out before anything reads it; a
+        // plan-state refusal still comes after the tracking ones, as it always did.
+        let completed = self.complete_plan_close(kind, report.clone());
         // 형식 10/11: 중단 표식이 있으면 닫지 않고(T12), 기준점 보관을 기다리는 동안에는 종료 Synthesis 승인으로 나아가지 않는다(O-3).
         #[cfg(feature = "tracking-policy")]
         {
             self.refuse_while_halted().map_err(ActionError::Tracking)?;
-            self.refuse_closing_approval_while_waiting(kind, &report).map_err(ActionError::Tracking)?;
+            self.refuse_closing_approval_while_waiting(kind, completed.as_ref().unwrap_or(&report)).map_err(ActionError::Tracking)?;
         }
-        self.check_plan_close(kind, &report).map_err(ActionError::Plan)?;
+        let report = completed.map_err(ActionError::Plan)?;
         let result = match unachieved {
             Some(_) => EndResult::Unachieved,
             None => EndResult::Achieved,

@@ -67,13 +67,23 @@ on:
       cpu_arm:
         description: 'Three-CPU preset: optional single arm'
         type: choice
-        options: [both, 'on', 'off']
+        options: [both, 'on', 'off', 'mcp', 'codex', 'codex-gil', 'codex-gil-user']
         default: both
+      cpu_codex_model:
+        description: 'Three-CPU preset, codex arms: the model Codex runs (OpenAI model id)'
+        required: false
+        default: 'gpt-5.6-luna'
+        type: string
       cpu_trials:
         description: 'Three-CPU preset: independent trials per task and arm'
         type: choice
         options: ['1', '3', '5']
         default: '1'
+      cpu_timeout_multiplier:
+        description: 'Three-CPU preset: Harbor agent timeout multiplier (0.0417 = 20 min of the 8 h tasks, enough to read the Survey, the Explore and the first plan; 0.0625 = 30 min, enough to read the first plan and the first Outcomes; 0.125 = 1 h; 0.1875 = 90 min, past which the six read trials showed nothing new; 0.6875 = 5.5 h, the most a hosted 6 h job holds)'
+        type: choice
+        options: ['0.0417', '0.0625', '0.125', '0.1875', '0.6875']
+        default: '0.125'
       cpu_budget_usd:
         description: 'Three-CPU preset: estimated model cost at which one trial stops asking (USD)'
         required: false
@@ -167,7 +177,7 @@ jobs:
       # the Linux per-user placement rule (compiled on every Unix) and the explicit format transition.
       - name: "[product] lib groups, exact by name prefix (start kind 8, preparation 43, MCP start 4, scope change 24, MCP scope 2, baseline retry 37, user placement 9, format transition 7)"
         run: |
-          node tools/ci/tracking-start/expect-test-groups.mjs 'mcp::start_kind::tests::=8' 'start_prep::tests::=43' 'mcp::start::tests::=4' 'scope_change::tests::=24' 'mcp::scope::tests::=2' 'artifact::tracking_record::baseline_retry_tests::=37' 'install::user_place::tests::=9' 'session::format_transition::tests::=7' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --lib -- mcp::start_kind::tests:: start_prep::tests:: mcp::start::tests:: scope_change::tests:: mcp::scope::tests:: artifact::tracking_record::baseline_retry_tests:: install::user_place::tests:: session::format_transition::tests:: --test-threads=1
+          node tools/ci/tracking-start/expect-test-groups.mjs 'mcp::start_kind::tests::=8' 'start_prep::tests::=44' 'mcp::start::tests::=4' 'scope_change::tests::=24' 'mcp::scope::tests::=2' 'artifact::tracking_record::baseline_retry_tests::=37' 'install::user_place::tests::=9' 'session::format_transition::tests::=7' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --lib -- mcp::start_kind::tests:: start_prep::tests:: mcp::start::tests:: scope_change::tests:: mcp::scope::tests:: artifact::tracking_record::baseline_retry_tests:: install::user_place::tests:: session::format_transition::tests:: --test-threads=1
       - name: "[product] start-kind selection over the real stdio process, exactly 6"
         run: node tools/ci/tracking-start/expect-test-groups.mjs '*=6' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test unified_start
       - name: "[product] tracked-scope start (4) and same-Chain scope change (6) over the real stdio process, exploration contract"
@@ -188,6 +198,10 @@ jobs:
       # including the approved recovery after a state save followed by process death (debug failpoint).
       - name: "[product] approval wire, product restore protection and closed-failure preservation over the real stdio process, at least 12 on Linux"
         run: node tools/ci/expect-tests.mjs 12 cargo test --locked -p gil --no-fail-fast --features "$GIL_PRODUCT_FEATURES" --test approved_plan_wire_wave1 --test chain_recovery_preservation
+      # No Monitor and no person: the runner's answers are recorded as unattended_runner, never as a Monitor button.
+      # Two of the six go back in a tracked-scope project, one of them across a process death (debug failpoint).
+      - name: "[product] unattended session and tracked-scope recovery over the real stdio process (6)"
+        run: node tools/ci/expect-tests.mjs 6 cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test unattended_session
       - name: "[product] compile all Core targets (compile evidence only, not execution)"
         run: cargo build --locked -p gil --all-targets --features "$GIL_PRODUCT_FEATURES"
       # The Plugin's Core locator (core.test.mjs) finds the Core bundled for macOS or Windows and answers
@@ -366,7 +380,7 @@ jobs:
       # the Linux per-user placement rule (compiled on every Unix) and the explicit format transition.
       - name: "[product] lib groups, exact by name prefix (start kind 8, preparation 43, MCP start 4, scope change 24, MCP scope 2, baseline retry 37, user placement 9, format transition 7)"
         run: |
-          node tools/ci/tracking-start/expect-test-groups.mjs 'mcp::start_kind::tests::=8' 'start_prep::tests::=43' 'mcp::start::tests::=4' 'scope_change::tests::=24' 'mcp::scope::tests::=2' 'artifact::tracking_record::baseline_retry_tests::=37' 'install::user_place::tests::=9' 'session::format_transition::tests::=7' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --lib -- mcp::start_kind::tests:: start_prep::tests:: mcp::start::tests:: scope_change::tests:: mcp::scope::tests:: artifact::tracking_record::baseline_retry_tests:: install::user_place::tests:: session::format_transition::tests:: --test-threads=1
+          node tools/ci/tracking-start/expect-test-groups.mjs 'mcp::start_kind::tests::=8' 'start_prep::tests::=44' 'mcp::start::tests::=4' 'scope_change::tests::=24' 'mcp::scope::tests::=2' 'artifact::tracking_record::baseline_retry_tests::=37' 'install::user_place::tests::=9' 'session::format_transition::tests::=7' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --lib -- mcp::start_kind::tests:: start_prep::tests:: mcp::start::tests:: scope_change::tests:: mcp::scope::tests:: artifact::tracking_record::baseline_retry_tests:: install::user_place::tests:: session::format_transition::tests:: --test-threads=1
       - name: "[product] start-kind selection over the real stdio process, exactly 6"
         run: node tools/ci/tracking-start/expect-test-groups.mjs '*=6' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test unified_start
       - name: "[product] tracked-scope start (4) and same-Chain scope change (6) over the real stdio process, exploration contract"
@@ -384,6 +398,10 @@ jobs:
           node tools/ci/expect-tests.mjs 1 cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test mcp visual_start_preserves_existing_and_partial_records_and_survives_response_loss -- --exact
       - name: "[product] approval wire, product restore protection and closed-failure preservation over the real stdio process, at least 15"
         run: node tools/ci/expect-tests.mjs 15 cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test approved_plan_wire_wave1 --test chain_recovery_preservation
+      # No Monitor and no person: the runner's answers are recorded as unattended_runner, never as a Monitor button.
+      # Two of the six go back in a tracked-scope project, one of them across a process death (debug failpoint).
+      - name: "[product] unattended session and tracked-scope recovery over the real stdio process (6)"
+        run: node tools/ci/expect-tests.mjs 6 cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test unattended_session
       - name: "[product] compile all Core targets (compile evidence only, not execution)"
         run: cargo build --locked -p gil --all-targets --features "$GIL_PRODUCT_FEATURES"
       - name: Prepare fresh output parent
@@ -493,7 +511,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y musl-tools
           rustup target add x86_64-unknown-linux-musl
-          cargo build --locked -p gil --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
+          # Release: the product ships optimized. Unoptimized, every GIL call that observes the folder
+          # took seconds once a trial installed packages in it (2026-11-29).
+          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
       - name: Install Harbor
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"
@@ -501,7 +521,7 @@ jobs:
       - name: Run and grade the pinned sound-change task
         env:
           GIL_HARBOR_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/debug/gil
+          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/gil
           PYTHONUNBUFFERED: '1'
         run: |
           export PATH="$RUNNER_TEMP/harbor/bin:$PATH"
@@ -565,11 +585,12 @@ jobs:
   three-cpu:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.harbor_benchmark && inputs.harbor_model == 'three-cpu' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 95
+    # A hosted job stops at 6 h; the longest agent timeout offered above leaves room for build and grading.
+    timeout-minutes: ${{ inputs.cpu_timeout_multiplier == '0.6875' && 360 || inputs.cpu_timeout_multiplier == '0.1875' && 130 || 95 }}
     strategy:
       fail-fast: false
       matrix:
-        arm: ${{ fromJSON(inputs.cpu_arm == 'on' && '["on"]' || inputs.cpu_arm == 'off' && '["off"]' || '["on","off"]') }}
+        arm: ${{ fromJSON(inputs.cpu_arm == 'on' && '["on"]' || inputs.cpu_arm == 'off' && '["off"]' || inputs.cpu_arm == 'mcp' && '["mcp"]' || inputs.cpu_arm == 'codex' && '["codex"]' || inputs.cpu_arm == 'codex-gil' && '["codex-gil"]' || inputs.cpu_arm == 'codex-gil-user' && '["codex-gil-user"]' || '["on","off"]') }}
         trial: ${{ fromJSON(inputs.cpu_trials == '5' && '[1,2,3,4,5]' || inputs.cpu_trials == '3' && '[1,2,3]' || '[1]') }}
         task: ${{ fromJSON(inputs.cpu_task == 'ks-solver-cpp' && '["ks-solver-cpp"]' || inputs.cpu_task == 'vf2-speedup-networkx' && '["vf2-speedup-networkx"]' || inputs.cpu_task == 'react-lead-form' && '["react-lead-form"]' || '["react-lead-form","ks-solver-cpp","vf2-speedup-networkx"]') }}
     env:
@@ -580,12 +601,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Build static GIL for the task image
-        if: matrix.arm == 'on'
+        if: matrix.arm != 'off' && matrix.arm != 'codex'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y musl-tools
           rustup target add x86_64-unknown-linux-musl
-          cargo build --locked -p gil --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
+          # Release: the product ships optimized. Unoptimized, every GIL call that observes the folder
+          # took seconds once a trial installed packages in it (2026-11-29).
+          # world-cycles: the three-CPU benchmark alone starts each Chain with a Survey and an Explore
+          # (spec/proposals/World_Survey_Exploring_Cycles_v0.1.md); the product candidate does not.
+          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES,world-cycles" --target x86_64-unknown-linux-musl --bin gil
       - name: Install Harbor
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"
@@ -593,9 +618,11 @@ jobs:
       - name: Run and grade the pinned CPU task
         env:
           GIL_HARBOR_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/debug/gil
+          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/gil
           PYTHONUNBUFFERED: '1'
           TB_BUDGET_USD: ${{ inputs.cpu_budget_usd }}
+          TB_CODEX_MODEL: ${{ inputs.cpu_codex_model }}
+          TB_TIMEOUT_MULTIPLIER: ${{ inputs.cpu_timeout_multiplier }}
         run: |
           export PATH="$RUNNER_TEMP/harbor/bin:$PATH"
           tools/benchmark/harbor/tb41/coding_run.sh
@@ -608,6 +635,15 @@ jobs:
             ${{ runner.temp }}/tb41-${{ matrix.arm }}/transcript.jsonl
             ${{ runner.temp }}/tb41-${{ matrix.arm }}/transcript.html
             ${{ runner.temp }}/tb41-${{ matrix.arm }}/gil-interrupted.tgz
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/gil-record.tgz
             ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/live.jsonl
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/result.json
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/*.log
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/*.json
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/*.jsonl
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/*.txt
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/*.log
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/sessions/**
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/verifier/**
           if-no-files-found: warn
           retention-days: 7

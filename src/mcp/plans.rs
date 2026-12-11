@@ -79,6 +79,127 @@ fn session(root: &str) -> Result<ProjectSession, String> {
     let state = crate::project_state::state_for_root(root).map_err(|e| e.to_string())?;
     ProjectSession::open_plan_editor(root, &state).map_err(|e| e.to_string())
 }
+/// The view a model reads. The two bodies it sends on — the Synthesis Report to close with and the
+/// requirement link to open an Experiment with — are objects, as `gil_close` and `gil_open` take
+/// them. The App's review keeps the stored text it displays.
+/// A plan item as a model writes and reads it: `observation` is the one observation that decides
+/// the question (stored as `done_when`), `source` the sentence of the request it comes from.
+const ITEM_SHAPE: &str = "{id, part_of, question, observation, command, source}";
+
+/// Turns the items of a proposal from the wire shape into the stored one. `Err` is the wire refusal.
+pub(super) fn accept(name: &str, input: &mut Value) -> Result<(), String> {
+    if name != "gil_plan_propose" { return Ok(()); }
+    let approved = approved_plan(input);
+    // A later proposal keeps the approved scope and items: left out, they are filled in as they
+    // stand. Retyping them cost two refusals over one changed word (2026-12-09).
+    #[cfg(feature = "world-cycles")]
+    if approved.is_some() && input.pointer("/draft/items").is_none() && input.get("draft").is_some_and(Value::is_object) {
+        let kept = (|| { let s = session(input.get("project_root")?.as_str()?).ok()?; let p = s.project();
+            Some(p.approved_plan()?.active(p.current_chain()?)?.draft.clone()) })();
+        if let (Some(kept), Some(draft)) = (kept, input.get_mut("draft").and_then(Value::as_object_mut)) {
+            draft.insert("items".into(), serde_json::to_value(&kept.items).map_err(|e| e.to_string())?);
+            if !draft.contains_key("scope") { draft.insert("scope".into(), serde_json::to_value(&kept.scope).map_err(|e| e.to_string())?); }
+            return Ok(());
+        }
+    }
+    let listed = (|| session(input.get("project_root")?.as_str()?).ok()?.project().listed_major_problems())();
+    let Some(items) = input.pointer_mut("/draft/items").and_then(Value::as_array_mut) else { return Ok(()); };
+    let wrong = |why: &str| format!("gil_plan_propose: every item is exactly {ITEM_SHAPE}, all nonblank strings. {why} observation is the ONE observation that decides the question; if a problem needs more than one, it is more than one item. command is the command that makes that observation here, with what is in this environment — if no command here can make it yet, making the means to observe it is an item of its own that comes first; do not leave out what the work is judged by. source quotes the sentence of the user's request the problem comes from. Nothing was recorded; correct the items and send the call once more.");
+    // The first plan of a Chain is a tree: the major problems its Interpretation listed, each split
+    // into leaves. `part_of` is a leaf's path from its major problem down. Later proposals are
+    // checked by the Core against the approved items as they were.
+    let majors = if approved.is_none() { listed.as_deref().map(crate::approved_plan::major_problems).unwrap_or_default() } else { Vec::new() };
+    let tree = |why: &str| format!("gil_plan_propose: the plan is a tree. The Interpretation listed these major problems: {}. Every item belongs to one of them: write that major problem in part_of (a branch may follow it, \"M2 > timestamps\"), and every major problem needs at least one item. An item is a result the request judges; smaller steps are not items but each Experiment's Define. {why} Nothing was recorded; correct the items and send the call once more.", majors.join(", "));
+    for item in items.iter_mut() {
+        let Some(fields) = item.as_object_mut() else { return Err(wrong("An item is not an object.")); };
+        if fields.contains_key("done_when") { return Err(wrong("done_when is not a field: write observation.")); }
+        for field in ["id", "question", "observation", "command", "source"] {
+            if fields.get(field).and_then(Value::as_str).is_none_or(|text| text.trim().is_empty()) {
+                return Err(wrong(&format!("An item has no {field}.")));
+            }
+        }
+        let placed = fields.get("part_of").and_then(Value::as_str).is_some_and(|path| !path.trim().is_empty());
+        if fields.len() != 5 + usize::from(fields.contains_key("part_of")) { return Err(wrong("An item has a field besides these.")); }
+        // A leaf hangs under a major problem the Interpretation listed.
+        if !majors.is_empty() {
+            let under = fields.get("part_of").and_then(Value::as_str).map(crate::approved_plan::major_of).unwrap_or("");
+            if !placed || !majors.iter().any(|major| major == under) {
+                return Err(tree(&format!("Item {:?} has no part_of naming a major problem.", fields.get("id").and_then(Value::as_str).unwrap_or(""))));
+            }
+        }
+        let observation = fields.remove("observation").expect("checked");
+        fields.insert("done_when".into(), observation);
+    }
+    if let Some(bare) = majors.iter().find(|major| !items.iter().any(|item| item.get("part_of").and_then(Value::as_str).map(crate::approved_plan::major_of) == Some(major.as_str()))) {
+        return Err(tree(&format!("Major problem {bare} has no item.")));
+    }
+    Ok(())
+}
+
+/// The approved revision of the project a call names, if its Chain has one.
+fn approved_plan(input: &Value) -> Option<u64> {
+    let s = session(input.get("project_root")?.as_str()?).ok()?;
+    let p = s.project();
+    let plan = p.approved_plan()?.active(p.current_chain()?)?;
+    Some(u64::from(plan.revision))
+}
+
+
+/// At a closed Cycle with an approved plan: the requirement link the next Experiment opens with,
+/// in one line. `None` anywhere else.
+pub(super) fn next_link(root: &str) -> Option<String> {
+    let s = session(root).ok()?;
+    let p = s.project();
+    if !p.exploration_contract() || !p.current_cycle().is_closed() { return None; }
+    // A closed Chain has no next Experiment: its Report said what follows.
+    let chain = p.current_chain().filter(|chain| !chain.is_closed())?;
+    let state = p.approved_plan()?;
+    let plan = state.active(chain)?;
+    let ids = |items: &[crate::approved_plan::Item]| items.iter().map(|item| item.id.as_str()).collect::<Vec<_>>().join(", ");
+    let unopened = state.pending(chain);
+    Some(format!("Next Experiment, without reading the plan again: gil_open(kind: experiment, contract: {{plan_revision: \"{}\", plan_digest: \"{}\", requirement_id: <one item id>, relevance: …, readiness: …, uncertainty: …}}). Items with no Experiment yet: {}. All items: {}.",
+        plan.revision, plan.digest, if unopened.is_empty() { "none".to_owned() } else { ids(&unopened.iter().map(|item| (*item).clone()).collect::<Vec<_>>()) }, ids(&plan.draft.items)))
+}
+
+/// Whether the plan's items are copied now: a Synthesis is open in a Chain that already has an
+/// approved plan, and its proposal keeps the existing items unchanged. Only then does a plan view
+/// carry every item in full.
+pub(super) fn copying_items(root: &str) -> bool {
+    let Ok(s) = session(root) else { return true };
+    let p = s.project();
+    let cycle = p.current_cycle();
+    let synthesis_open = cycle.step_now_open().and_then(|at| cycle.steps().node(at)).is_some_and(|node| node.kind == crate::NodeKind::Synthesis);
+    !p.plan_approved_in_chain() || synthesis_open
+}
+
+/// The stored name of an item's observation, as the model reads it.
+fn observation_named(value: &mut Value) {
+    match value {
+        Value::Object(fields) => {
+            if fields.contains_key("id") && fields.contains_key("question") {
+                if let Some(observation) = fields.remove("done_when") {
+                    fields.insert("observation".into(), observation);
+                    fields.entry("source").or_insert_with(|| json!(""));
+                    fields.entry("command").or_insert_with(|| json!(""));
+                }
+            }
+            fields.values_mut().for_each(observation_named);
+        }
+        Value::Array(values) => values.iter_mut().for_each(observation_named),
+        _ => {}
+    }
+}
+
+fn model_view(p: &Project) -> Value {
+    let mut value = view(p);
+    observation_named(&mut value);
+    for field in ["close_report", "experiment_link"] {
+        if let Some(text) = value.get(field).and_then(Value::as_str).map(str::to_owned) {
+            value[field] = super::body::to_object(&text);
+        }
+    }
+    value
+}
 fn view(p: &Project) -> Value {
     let Some(state) = p.approved_plan() else {
         return json!({"supported":false});
@@ -117,7 +238,7 @@ fn exploration_view(value: &mut Value, p: &Project, state: &crate::approved_plan
             "selection":e.selection})
     };
     let requirements: Vec<Value> = active.map(|a| a.draft.items.iter().map(|i| json!({
-        "id":i.id, "question":i.question, "done_when":i.done_when,
+        "id":i.id, "question":i.question, "done_when":i.done_when, "source":i.source, "command":i.command, "part_of":i.part_of,
         "experiments":state.linked(&i.id).map(experiment).collect::<Vec<_>>()})).collect()).unwrap_or_default();
     let here = p.current_cycle().id().to_ref().to_string();
     let fields = value.as_object_mut().expect("plan view is an object");
@@ -179,7 +300,7 @@ pub(super) fn call(monitor: &Monitor, grants: &Grants, name: &str, input: Value)
                 let mut s = session(&r.project_root)?;
                 s.project_mut().propose_plan(r.draft)?;
                 s.commit().map_err(|e| e.to_string())?;
-                Ok(CallToolResult::structured(view(s.project())))
+                Ok(CallToolResult::structured(model_view(s.project())))
             }
             "gil_plan_request_interview" => {
                 let r: RequestInterview =
@@ -187,12 +308,12 @@ pub(super) fn call(monitor: &Monitor, grants: &Grants, name: &str, input: Value)
                 let mut s = session(&r.project_root)?;
                 s.project_mut().request_plan_interview(r.reason)?;
                 s.commit().map_err(|e| e.to_string())?;
-                Ok(CallToolResult::structured(view(s.project())))
+                Ok(CallToolResult::structured(model_view(s.project())))
             }
             "gil_plan_read" => {
                 let r: Read = serde_json::from_value(input).map_err(|_| crate::locale::text("plan_tool.bad_read"))?;
                 let s = session(&r.project_root)?;
-                Ok(CallToolResult::structured(view(s.project())))
+                Ok(CallToolResult::structured(model_view(s.project())))
             }
             "gil_plan_review" => {
                 let r: Review = serde_json::from_value(input).map_err(|_| crate::locale::text("plan_tool.bad_review"))?;
@@ -241,12 +362,19 @@ pub(super) fn catalog(mut tools: Vec<Tool>) -> Vec<Tool> {
     let draft = json!({"type":"object", "additionalProperties":false, "required":["scope","items","synthesis"], "properties":{
         "scope":{"type":"object","additionalProperties":false,"required":["goal","in_scope","out_of_scope","constraints","success_criteria"],"properties":{
             "goal":string,"in_scope":string,"out_of_scope":string,"constraints":string,"success_criteria":string}},
-        "items":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","additionalProperties":false,"required":["id","question","done_when"],"properties":{"id":string,"question":string,"done_when":string}}},
+        "items":{"type":"array","minItems":1,"maxItems":64,"description":"The results the request asks for, each judged by ONE observation: the request's own check where it names one. Smaller steps are not items: each Experiment's Define takes the smallest act toward one.","items":{"type":"object","additionalProperties":false,"required":["id","question","observation","command","source"],"properties":{"id":string,"part_of":{"type":"string","description":"The major problem (M1, M2, … as the Interpretation listed them) the item belongs to, optionally followed by a branch, as in \"M2 > timestamps\"."},"question":{"type":"string","description":"One yes/no question: does this result hold?"},
+            "observation":{"type":"string","description":"The ONE observation that decides the question: one command and what it shows, or one thing to look at. If deciding takes more than one observation, split the item."},
+            "command":{"type":"string","description":"The command that makes that observation in this environment: one that can actually be run, not a placeholder. If nothing here can make the observation yet, the item that builds the means to make it comes first."},
+            "source":{"type":"string","description":"The sentence of the user's request this problem comes from, quoted."}}}},
         "synthesis":{"type":"object","additionalProperties":{"type":"string"},"required":["statement","basis_refs","exploration_checklist"],"properties":{
             "statement":{"type":"string","description":"Proposed agreement. Explain previous-cycle/external background here; it does not replace current Interview basis_refs."},
             "basis_refs":{"type":"string","description":crate::cycle::BASIS_REFS_RULES,"examples":["step:C5/S1\nstep:C5/S2"]},
             "exploration_checklist":{"type":"string","description":"All items IDs in the same order, one per line."},
             "chain_verdict":{"type":"string","description":"For Closing only: success or failure."}},"description":"Complete Synthesis Report fields, including statement, basis_refs and exploration_checklist (item IDs, one per line in order); omit approved, plan_revision, plan_digest."}}});
+    #[cfg(feature = "world-cycles")]
+    let draft = { let mut draft = draft; draft["required"] = json!(["synthesis"]);
+        draft["description"] = json!("In a later proposal of a Chain whose plan is approved, scope and items may be left out: the approved ones are kept as they stand. Send items only to add new ones, with every approved item beside them.");
+        draft };
     for (name, description, schema, app, read) in [
         (
             "gil_plan_propose",
@@ -449,7 +577,8 @@ mod tests {
         );
         let value = read.structured_content.unwrap();
         assert_eq!(value["proposal"]["receipt"]["decision"], "approve");
-        let report = crate::Report::parse(value["close_report"].as_str().unwrap()).unwrap();
+        // The model's view carries the Report as the object gil_close takes.
+        let report = crate::Report::parse(&super::super::body::to_text(value["close_report"].as_object().unwrap()).unwrap()).unwrap();
         let mut s = session(root.to_str().unwrap()).unwrap();
         s.close_step(report).unwrap();
         s.commit().unwrap();

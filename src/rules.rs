@@ -102,6 +102,9 @@ pub struct FieldConstraint {
     pub allowed_values_when: BTreeMap<String, BTreeMap<String, Vec<String>>>,
 }
 
+/// The verdict of an Experiment whose result could not be judged.
+pub const INCONCLUSIVE: &str = "inconclusive";
+
 impl FieldConstraint {
     /// 다른 칸의 값까지 본 뒤 **지금 이 Report 에서** 이 칸이 가질 수 있는 값.
     ///
@@ -128,7 +131,7 @@ impl FieldConstraint {
     pub fn meaning_of(&self, value: &str) -> &str {
         self.value_descriptions
             .get(value)
-            .map(String::as_str)
+            .map(|said| crate::locale::spec(said))
             .unwrap_or_default()
     }
 
@@ -157,6 +160,13 @@ impl FieldConstraint {
 pub const BUILTIN_SPEC: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/spec/gil-spec.yaml"
+));
+
+/// 세계를 읽는 두 Cycle 종류의 문법 — `world-cycles` 빌드에서만 더해진다.
+#[cfg(feature = "world-cycles")]
+pub const WORLD_SPEC: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/spec/gil-spec.world.yaml"
 ));
 
 /// `gil-spec.yaml` 한 벌.
@@ -204,6 +214,23 @@ impl RuleSet {
                 rule.value_descriptions.insert("close_chain".into(), description);
             }
         }
+        // A result that could not be judged is not a failure. Inside a Chain an Experiment has a
+        // third verdict for it, and that verdict hands on to a follow-up Cycle instead of going back.
+        fn third(fields: &mut BTreeMap<String, FieldConstraint>, said: &str, then: &str) {
+            if let Some(verdict) = fields.get_mut("verdict").filter(|rule| !rule.allowed_values.iter().any(|v| v == INCONCLUSIVE)) {
+                verdict.allowed_values.push(INCONCLUSIVE.into());
+                verdict.value_descriptions.insert(INCONCLUSIVE.into(), said.into());
+            }
+            if let Some(action) = fields.get_mut("next_direction.action") {
+                action.allowed_values_when.entry("verdict".into()).or_default().insert(INCONCLUSIVE.into(), vec![then.into()]);
+            }
+        }
+        if let Some(rule) = self.cycle_kinds.get_mut(&CycleKind::Experiment) {
+            third(&mut rule.field_constraints, "This Cycle could not judge its Define's condition: what would decide it was not observed (Cycle-level verdict)", "open_child");
+            if let Some(outcome) = rule.step_kinds.get_mut(&NodeKind::Outcome) {
+                third(&mut outcome.field_constraints, "The condition could be neither confirmed nor refuted by what was observed (Step-level verdict)", "close_cycle");
+            }
+        }
         self
     }
     /// 함께 실린 명세로 한 벌 만든다.
@@ -215,7 +242,17 @@ impl RuleSet {
 
     /// 문자열에서 읽는다. 읽고 나서 스스로 앞뒤가 맞는지 확인한다.
     pub fn from_yaml_str(yaml: &str) -> Result<Self, SpecError> {
-        let set: RuleSet = serde_norway::from_str(yaml).map_err(SpecError::Parse)?;
+        #[allow(unused_mut)]
+        let mut set: RuleSet = serde_norway::from_str(yaml).map_err(SpecError::Parse)?;
+        // `world-cycles`: the two world-reading kinds live in their own file and join whatever
+        // grammar is read, so a build without the feature never declares them.
+        #[cfg(feature = "world-cycles")]
+        {
+            let world: RuleSet = serde_norway::from_str(WORLD_SPEC).map_err(SpecError::Parse)?;
+            for (kind, rules) in world.cycle_kinds {
+                set.cycle_kinds.entry(kind).or_insert(rules);
+            }
+        }
         set.check_symmetry()?;
         set.check_every_cycle_kind_has_rules()?;
         set.check_every_step_kind_says_what_it_is()?;

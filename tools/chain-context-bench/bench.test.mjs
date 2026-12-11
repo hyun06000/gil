@@ -334,7 +334,7 @@ function stubWalk({ recovery, revisit, blocked = false }) {
       step += 1; return reply({ said: `opened step:C${cycle}/S${step}` });
     }
     if (name === 'gil_plan_review') return reply({ proposal: { revision: 1, digest: 'plan-digest' } }, { 'gil/planApprovalToken': PLAN_TOKEN });
-    if (name === 'gil_plan_read') return reply({ close_report: 'approved: yes', current_item: { id: 'I1' }, document: '# plan' });
+    if (name === 'gil_plan_read') return reply({ close_report: { approved: 'yes' }, current_item: { id: 'I1' }, document: '# plan' });
     if (name.startsWith('gil_revisit')) return revisit(name, args, { cycle, reply });
     return reply({ said: 'ok' });
   };
@@ -353,12 +353,12 @@ test('the recovery path follows the tools the Core lists', () => {
   assert.equal(recoveryPathFor(['gil_revisit']), RECOVERY.model_revisit);
   assert.equal(recoveryPathFor(['gil_revisit', 'gil_revisit_review']), RECOVERY.model_revisit, 'half of the approval path is not a path');
   assert.equal(recoveryPathFor(['gil_context']), RECOVERY.none);
-  assert.equal(recoveryForFeatures('approved-plan,visual-authoring,product-safety'), 'app_approval');
+  assert.equal(recoveryForFeatures('approved-plan,visual-authoring,product-safety'), 'model_revisit');
   assert.equal(recoveryForFeatures('approved-plan,visual-authoring'), 'model_revisit');
   // review + apply instead of one gil_revisit: one more call per failure, known before any Core runs.
   assert.equal(estimateCalls(twoFailures, [], 'app_approval') - estimateCalls(BASE, [], 'app_approval'), 30);
   assert.equal(estimateCalls(BASE, [], 'app_approval'), estimateCalls(BASE, []));
-  assert.equal(parseArgs(['plan', '--axes', 'failures', '--features', 'approved-plan,product-safety']).plan.recovery_assumed, 'app_approval');
+  assert.equal(parseArgs(['plan', '--axes', 'failures', '--features', 'approved-plan,product-safety']).plan.recovery_assumed, 'model_revisit');
   assert.equal(parseArgs(['plan', '--axes', 'failures']).plan.recovery_assumed, 'model_revisit');
 });
 
@@ -550,29 +550,16 @@ test('real Core smoke run (set CHAIN_CONTEXT_BENCH_GIL to a gil built with appro
   assert.ok(two.context_sections_utf8_bytes.failed_cycles > 0);
 });
 
-test('real product Core: accumulated failures through the approved recovery path (set CHAIN_CONTEXT_BENCH_GIL_PRODUCT to a gil built with approved-plan,visual-authoring,product-safety)', { skip: !process.env.CHAIN_CONTEXT_BENCH_GIL_PRODUCT }, () => {
+test('real product Core: accumulated failures through the model\'s own revisit (set CHAIN_CONTEXT_BENCH_GIL_PRODUCT to a gil built with approved-plan,visual-authoring,product-safety)', { skip: !process.env.CHAIN_CONTEXT_BENCH_GIL_PRODUCT }, () => {
+  // Going back waits for no person in every build (2026-12-11): the product Core lists no approval tool.
   const root = scratch('real-product');
   const out = join(root, 'out');
   const r = runCli(['run', '--gil', process.env.CHAIN_CONTEXT_BENCH_GIL_PRODUCT, '--features', 'approved-plan,visual-authoring,product-safety', '--out', out, '--work-root', root, '--quiet', '--axes', 'failures', '--levels', 'failures=0,1,2', '--repeat', '2'], { timeout: 300000 });
   assert.equal(r.status, 0, r.stderr);
   const result = JSON.parse(readFileSync(join(out, 'bench.json'), 'utf8'));
-  assertPreserved(result, 'app_approval');
-  assert.equal(result.core.observed.revisit_approval_tools, true);
-  // 0 + 1 + 2 failures, twice: every recovery is one synthetic harness approval, none a person's.
-  assert.equal(result.conditions.recovery.recoveries, 6);
-  assert.equal(result.conditions.recovery.synthetic_approvals, 6);
-  assert.deepEqual(result.conditions.recovery.paths_used, ['app_approval']);
-  for (const c of result.cases) for (const run of c.runs) {
-    const kept = run.storage.preserved;
-    if (!c.scale.failures) { assert.equal(kept, null); continue; }
-    assert.deepEqual([kept.archives, kept.complete, kept.approvals_stored_as_approved], [c.scale.failures, c.scale.failures, c.scale.failures]);
-    assert.equal(kept.originals_verified, kept.original_files);
-    assert.ok(kept.original_files > 0);
-    assert.equal(kept.capability_in_storage, false);
-    assert.deepEqual(kept.problems, []);
-    assert.equal(run.generation.calls, 21 + 15 * c.scale.failures, 'the estimate matches the walk');
-  }
-  // Nothing that looks like a 256-bit capability reached any written file.
+  assertPreserved(result, 'model_revisit');
+  assert.equal(result.core.observed.revisit_approval_tools, false);
+  assert.equal(result.conditions.recovery.synthetic_approvals, 0);
+  assert.deepEqual(result.conditions.recovery.paths_used, ['model_revisit']);
   for (const name of ['bench.json', 'summary.json', 'bench.md']) assert.ok(!/revisitApprovalToken|planApprovalToken/.test(readFileSync(join(out, name), 'utf8')), name);
-  assert.match(readFileSync(join(out, 'bench.md'), 'utf8'), /사람의 승인 0회/);
 });

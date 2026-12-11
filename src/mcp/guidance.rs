@@ -48,6 +48,7 @@ pub fn after(name: &str, result: &mut CallToolResult) {
         "gil_start" => tr!("guide.start"),
         "gil_context" => tr!("guide.context", heading = text("context.next_call_heading")),
         "gil_status" => tr!("guide.status"),
+        "gil_revisit" if said(result).contains(text("receipt.marker.step_revisited")) => tr!("guide.revisit_step"),
         "gil_revisit" => tr!("guide.revisit"),
         "show_gil_monitor" => tr!("guide.show_monitor"),
         "gil_plan_propose" | "gil_plan_read" | "gil_plan_request_interview" => match plan(name, result) {
@@ -166,17 +167,39 @@ pub(crate) fn synthesis_open_guidance(here: crate::StepRef, refs: &[String], pla
     }
 }
 
+/// Whether an opened Outcome is an Interview's: the Core writes its Interview Outcome note only
+/// there. A word in the agent's own contract ("before the closing Interview") is not that note.
+fn opened_in_interview(said: &str) -> bool {
+    said.contains(text("cmd.opened_interview_outcome_note").trim())
+}
+
+/// Whether a closed Outcome was an Interview's: the Core heads its wrap-up with a line of its own.
+fn closed_in_interview(said: &str) -> bool {
+    let heading = |key: &str| text(key).trim_start().lines().next().unwrap_or_default().trim().to_owned();
+    let headings = [heading("cmd.next_interview_wrap_cycle"), heading("cmd.next_interview_wrap_cycle_closing")];
+    said.lines().any(|line| headings.iter().any(|h| !h.is_empty() && line.trim() == h))
+}
+
 fn opened(result: &CallToolResult) -> String {
     let said = said(result);
     // The next Chain: its Opening Interview is open with no Step, and nothing of the previous
     // Chain's approval carries over. The generic sentence would ask for a gil_close that does not exist.
     if first_line_is_chain(said, text("receipt.opened_lead")) { return tr!("guide.opened.chain"); }
     let Some(kind) = first_line_kind(said, text("receipt.opened_lead")) else { return tr!("guide.opened.generic"); };
+    // The two world-reading kinds have their own leads: the Core writes its Survey and Explore
+    // notes only in those Cycles. Under the Interview's lead a Survey was told that a specific
+    // request needs no further question, and under the Experiment's an Explore was told to save a
+    // plan document (2026-12-07).
+    let world = [("cmd.opened_survey_question_note", "guide.opened.survey_question"), ("cmd.opened_survey_noting_note", "guide.opened.survey_interpretation"),
+        ("cmd.opened_explore_observe_note", "guide.opened.explore_verify"), ("cmd.opened_explore_reading_note", "guide.opened.explore_analysis")];
+    if let Some((_, lead)) = world.iter().find(|(note, _)| said.contains(text(note).trim())) { return text(lead).to_owned(); }
     let key = match kind {
+        "survey" => "guide.opened.survey",
+        "explore" => "guide.opened.explore",
         "question" => "guide.opened.question",
         "interpretation" => "guide.opened.interpretation",
         "synthesis" => return String::new(), // The open receipt carries the project-specific guidance.
-        "outcome" if said.contains("Interview") => "guide.opened.interview_outcome",
+        "outcome" if opened_in_interview(said) => "guide.opened.interview_outcome",
         "outcome" => "guide.opened.outcome",
         "define" => "guide.opened.define",
         "hypothesis" => "guide.opened.hypothesis",
@@ -186,7 +209,8 @@ fn opened(result: &CallToolResult) -> String {
         "experiment" => "guide.opened.experiment",
         _ => "guide.opened.generic",
     };
-    let specific = text(key);
+    let visual = said.contains(text("receipt.marker.visual_project"));
+    let specific = if visual && kind == "analysis" { format!("{} {}", text(key), text("guide.visuals.analysis")) } else { text(key).to_owned() };
     match kind {
         // Cycle Model §5.1: a Question deepens the interview; an Interpretation sorts what the
         // answers confirmed from the agent's reading and what is still unknown.
@@ -199,7 +223,7 @@ fn opened(result: &CallToolResult) -> String {
         "define" => format!("{specific} {}", text("guide.define_smallest")),
         // Report-writing Steps: the short-report rule rides on the receipt that opens them.
         "analysis" | "outcome" => format!("{specific} {}", text("guide.report_brief")),
-        _ => specific.to_string(),
+        _ => specific,
     }
 }
 
@@ -215,17 +239,22 @@ fn closed(result: &CallToolResult) -> String {
     // A Cycle closed in an exploration Chain carries that contract's marker in its receipt.
     // Receipts of item-queue Chains and of Chains without a ledger never do.
     let exploration = said.contains(text("receipt.marker.exploration"));
+    // Only a project that keeps image reports is told how to cite them.
+    let visual = said.contains(text("receipt.marker.visual_project"));
     let after_failure = if exploration { format!(" {}", text("guide.explore.after_failure")) } else { String::new() };
     let specific = match (kind, next.as_ref()) {
         ("hypothesis", _) => tr!("guide.closed.hypothesis"),
         ("synthesis", Some(Next::Open(k))) if k == "outcome" => tr!("guide.closed.synthesis_outcome"),
         ("synthesis", Some(Next::Open(k))) if k == "question" => tr!("guide.closed.synthesis_question"),
+        ("verify", _) if visual => format!("{} {}", tr!("guide.closed.verify"), text("guide.visuals.verify")),
         ("verify", _) => tr!("guide.closed.verify"),
         // A Closing Interview's Cycle Report skeleton is pre-filled with `close_chain` by the Core
         // (only when the approved Synthesis carries chain_verdict): the Chain Report follows, not an Experiment.
-        ("outcome", Some(Next::CloseCycle)) if said.contains("Interview") && said.contains("next_direction.action: close_chain") => tr!("guide.closed.closing_outcome_cycle"),
-        ("outcome", Some(Next::CloseCycle)) if said.contains("Interview") => tr!("guide.closed.interview_outcome_cycle"),
+        ("outcome", Some(Next::CloseCycle)) if closed_in_interview(said) && said.contains("next_direction.action: close_chain") => tr!("guide.closed.closing_outcome_cycle"),
+        ("outcome", Some(Next::CloseCycle)) if closed_in_interview(said) => tr!("guide.closed.interview_outcome_cycle"),
+        ("outcome", Some(Next::CloseCycle)) if visual => format!("{} {}", tr!("guide.closed.outcome_cycle"), text("guide.visuals.outcome_cycle")),
         ("outcome", Some(Next::CloseCycle)) => tr!("guide.closed.outcome_cycle"),
+        ("outcome", Some(Next::Revisit)) => tr!("guide.closed.outcome_revisit"),
         ("interview", Some(Next::OpenCycle)) if exploration => tr!("guide.closed.interview_open_cycle_exploration"),
         ("interview", Some(Next::OpenCycle)) => tr!("guide.closed.interview_open_cycle"),
         ("interview", Some(Next::ChainReport)) | ("experiment", Some(Next::ChainReport)) => tr!("guide.closed.chain_report"),
@@ -375,7 +404,8 @@ mod tests {
         assert!(hint.starts_with("GIL 거절: 닫힌 것은 없다."), "{hint}");
         assert!(hint.contains("dirty 거절이면:"), "{hint}");
         if cfg!(feature = "product-safety") {
-            assert!(!hint.contains("gil restore") && !hint.contains("gil_restore"), "{hint}");
+            // 추적 범위를 승인받은 프로젝트의 복원과, 복원이 거절되는 프로젝트의 정리를 둘 다 말한다.
+            assert!(hint.contains("gil_restore") && hint.contains("추적 범위를 승인받은 프로젝트"), "{hint}");
             assert!(hint.contains("프로젝트 밖의 새 보존 위치로 옮기고") && hint.contains("다음 Experiment의 Verify"), "{hint}");
         } else {
             assert!(hint.contains("gil_restore"), "{hint}");
@@ -556,6 +586,23 @@ mod tests {
         }
     }
 
+    /// An Experiment's Outcome whose contract named the closing Interview was told "an Interview
+    /// Outcome is open … close the Interview Cycle Report" (2026-12-01, VF2 B3). Which Cycle this is
+    /// comes from what the Core wrote, not from a word the agent wrote.
+    #[test]
+    fn an_experiment_outcome_that_mentions_an_interview_is_not_an_interview_outcome() {
+        let t = crate::locale::text;
+        let mut opened = receipt("열었다: step:C6/S5 · outcome\n\n지금 할 일\n  Close the whole-check Outcome before opening the Chain-closing Interview.\n");
+        after("gil_open", &mut opened);
+        assert!(!text(&opened).contains(t("guide.opened.interview_outcome")) && text(&opened).contains(t("guide.opened.outcome")), "{}", text(&opened));
+        let mut interview = receipt(&format!("열었다: step:C1/S5 · outcome\n{}", t("cmd.opened_interview_outcome_note")));
+        after("gil_open", &mut interview);
+        assert!(text(&interview).contains(t("guide.opened.interview_outcome")), "{}", text(&interview));
+        let mut closed = receipt("닫았다: step:C9/S5 · outcome\n기록됨: journey:J43\n\n다음\n  이 Cycle 의 Report 를 적어 닫는다. MCP에서는 gil_close(project_root, report)를 사용한다.\n\n  gil close <<'EOF'   # cycle:C9 · experiment\n  verdict: …\n  handoff_summary: back to the Closing Interview\n  EOF\n");
+        after("gil_close", &mut closed);
+        assert!(!text(&closed).contains(&tr!("guide.closed.interview_outcome_cycle")) && text(&closed).contains(&tr!("guide.closed.outcome_cycle")), "{}", text(&closed));
+    }
+
     #[test]
     fn interview_outcome_then_cycle_report_then_experiment_are_three_distinct_calls() {
         let mut outcome = receipt("닫았다: step:C1/S4 · outcome\n기록됨: journey:J5\n\nInterview 마무리\n  Outcome Step만 닫혔고 Interview Cycle은 아직 열려 있다.\n\n다음\n  이 Cycle 의 Report 를 적어 닫는다. MCP에서는 gil_close(project_root, report)를 사용한다.\n\n실행\n  gil close\n");
@@ -572,7 +619,8 @@ mod tests {
         let mut r = receipt("닫았다: cycle:C3 · experiment · failure\n기록됨: journey:J9 (판은 늘지 않는다)\n\n다음\n  적어 둔 조상으로 되돌아간다 — 그 자리의 Artifact 세계가 함께 복원된다\n\n실행\n  gil revisit\n");
         after("gil_close", &mut r);
         let hint = text(&r);
-        if cfg!(feature = "product-safety") { assert!(hint.contains("버튼을 기다린다"), "{hint}"); }
+        // Nobody approves going back: the product build tells the agent to call gil_revisit itself.
+        if cfg!(feature = "product-safety") { assert!(hint.contains("gil_revisit 을 한 번 불러") && hint.contains("승인을 기다리지 않는다") && !hint.contains("버튼"), "{hint}"); }
         else { assert!(hint.contains("gil_revisit(인수 없음)") && hint.contains("사용자에게 알린"), "{hint}"); }
         // M6-E: partial results are shown before the restore; no keep-files transition is promised.
         assert!(hint.contains(crate::locale::text("guide.interrupt_partial_results")), "{hint}");

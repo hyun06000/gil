@@ -723,7 +723,7 @@ impl Derivation<'_, '_> {
             return one(ReadingProblem::CycleOutsideChain { cycle: target, owner });
         }
         match cycle.kind() {
-            CycleKind::Experiment => {
+            CycleKind::Experiment | CycleKind::Explore => {
                 let exit = select_experiment_exit(target, i.ledger, i.links, i.facts, i.chains, i.registry)
                     .map_err(|found| vec![ReadingProblem::ExperimentExit { cycle: target, found }])?;
                 let lineage = check_experiment_exit_lineage(target, i.chains, i.registry)
@@ -748,7 +748,7 @@ impl Derivation<'_, '_> {
                 }
                 Ok((world, policy))
             }
-            CycleKind::Interview => {
+            CycleKind::Interview | CycleKind::Survey => {
                 let (Some(exit), true) = (cycle.exit_snapshot(), cycle.is_closed()) else {
                     return one(ReadingProblem::InterviewNotClosed { cycle: target });
                 };
@@ -1276,8 +1276,8 @@ pub(crate) fn check_record(inputs: &RecordInputs<'_>) -> Result<RecordStanding, 
     let here = standing_on.id().to_ref();
     let at = match (standing_on.is_closed(), standing_on.kind()) {
         (true, _) => StandingAt::ClosedBoundary { cycle: here },
-        (false, CycleKind::Interview) => StandingAt::OpenInterview { cycle: here },
-        (false, CycleKind::Experiment) => StandingAt::OpenExperiment { cycle: here },
+        (false, CycleKind::Interview | CycleKind::Survey) => StandingAt::OpenInterview { cycle: here },
+        (false, CycleKind::Experiment | CycleKind::Explore) => StandingAt::OpenExperiment { cycle: here },
     };
     let confirmed = if current_chain.id() == chain.id() {
         let derived = match at {

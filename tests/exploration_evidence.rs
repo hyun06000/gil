@@ -377,6 +377,7 @@ fn a_requirement_leads_to_each_linked_experiments_original_reports_and_stored_ev
     // The Cycle Report as it was written, the failure's revisit declaration included.
     let wrote = fields(&cycle);
     assert_eq!(wrote, BTreeMap::from([
+        ("analysis".to_string(), "the fixture's result".to_string()), ("reflection".to_string(), "nothing to change in a fixture".to_string()),
         ("verdict".to_string(), "failure".to_string()), ("outcome_ref".to_string(), second.outcome.clone()),
         ("handoff_summary".to_string(), format!("C{}의 관측과 한계를 남겼다", &second.cycle["cycle:C".len()..])),
         ("next_direction.action".to_string(), "revisit".to_string()), ("next_direction.target_cycle_ref".to_string(), first.cycle.clone()),
@@ -409,7 +410,7 @@ fn a_requirement_leads_to_each_linked_experiments_original_reports_and_stored_ev
     // ── Analysis and Outcome: the interpretation and the lesson, with the links the Core recorded ──
     let analysis = fields(&report(&mut r, &second.analysis));
     assert_eq!(analysis["interpretation"], "관측한 행 수가 기준에 못 미친다");
-    assert_eq!((analysis["success_condition_met"].as_str(), analysis["evidence.verify_ref"].as_str()), ("no", second.verify.as_str()));
+    assert_eq!((analysis["success_condition_met"].as_str(), analysis["evidence.verify_ref"].as_str()), ("false", second.verify.as_str()));
     let outcome = fields(&report(&mut r, &second.outcome));
     assert_eq!(outcome["lesson"], "행이 충분하다는 가정이 관측과 어긋났다");
     assert_eq!((outcome["verdict"].as_str(), outcome["learning.analysis_ref"].as_str()), ("failure", second.analysis.as_str()));
@@ -725,7 +726,10 @@ fn a_chain_without_the_marker_keeps_its_responses_and_is_read_from_the_chain_aft
     // … the Chain Report read by its own address names where it was judged and what it handed on …
     let earlier = report(&mut r, "chain:C1");
     assert_eq!((earlier["chain"]["ref"].as_str(), earlier["chain"]["state"].as_str()), (Some("chain:C1"), Some("closed")));
-    assert_eq!(fields(&earlier), BTreeMap::from([("verdict".to_string(), "failure".to_string()), ("closing_synthesis_ref".to_string(), closing.clone()), ("handoff_summary".to_string(), "A는 확인했고 B는 남았다".to_string())]));
+    assert_eq!(fields(&earlier), BTreeMap::from([("verdict".to_string(), "failure".to_string()), ("closing_synthesis_ref".to_string(), closing.clone()), ("handoff_summary".to_string(), "A는 확인했고 B는 남았다".to_string()),
+        // The shared form of a Cycle Report and a Chain Report, as the fixture shim fills it.
+        ("analysis".to_string(), "the fixture's result".to_string()), ("reflection".to_string(), "nothing to change in a fixture".to_string()),
+        ("next_direction.action".to_string(), "end".to_string()), ("next_direction.reason".to_string(), "the fixture ends here".to_string())]));
     let found: Vec<(&str, &str, &Value)> = earlier["cycles"].as_array().unwrap().iter()
         .map(|c| (c["ref"].as_str().unwrap(), c["kind"].as_str().unwrap(), &c["plan_link"])).collect();
     assert_eq!(found[1], (run.cycle.as_str(), "experiment", &json!({"plan_revision":1,"plan_digest":digest,"item_id":"A"})), "{found:?}");
@@ -792,7 +796,7 @@ fn a_report_larger_than_one_answer_is_listed_in_pages_read_in_ranges_and_reassem
         analysis_extra: &extra, fails_back_to: None,
     });
     let mut expected: BTreeMap<String, String> = (0..6000).map(|n| (format!("obs{n:04}"), format!("값 {n}"))).collect();
-    for (name, value) in [("hypothesis_fit", "yes"), ("problem_solved", "yes"), ("success_condition_met", "yes"), ("guardrail_triggered", "no"),
+    for (name, value) in [("hypothesis_fit", "yes"), ("problem_solved", "true"), ("success_condition_met", "true"), ("unverified", "none"), ("against_item", "same"), ("guardrail_triggered", "no"),
         ("interpretation", "관측이 모두 기록됐다"), ("quoted", quoted.as_str()), (long_name.as_str(), "긴 이름의 칸"), ("evidence.verify_ref", run.verify.as_str())] {
         expected.insert(name.to_owned(), value.to_owned());
     }

@@ -92,7 +92,8 @@ test('a new example-shaped block without a mapping is reported as unmapped', asy
 
 const CLARIFY = 'src/manual/topics/cycle/interview/clarify.md';
 const SMALLEST = 'src/manual/topics/step/define/smallest.md';
-const ITEM_A = '      항목 A  제공된 표의 날짜·금액 열이 월별 집계에 쓸 수 있는가 — done_when: 필요한 날짜·금액 열이 존재하며 모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다\n';
+const ITEM_A = '      항목 A  제공된 표의 날짜·금액 열이 월별 집계에 쓸 수 있는가 — observation: 필요한 날짜·금액 열이 존재하며 모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다'
+  + ' — part_of: M1 > 자료 점검 — command: python3 check_sales.py sales.csv — source: 매출 자료로 개선안을 만들어 줘\n';
 /** An edit that must change the document; a silent no-op would make a test pass for nothing. */
 const swap = (from, to) => (t) => { assert.ok(t.includes(from), `document no longer contains ${JSON.stringify(from)}`); return t.replace(from, to); };
 /** The mapping as a reviewer who only refreshed every fingerprint to the edited documents would leave it. */
@@ -104,7 +105,7 @@ function refingerprinted(root) {
 
 test('the Define example quotes the approved item A of the interview example, text for text', () => {
   const result = evalAt(repo);
-  assert.deepEqual(result.consistency.map((c) => [c.id, c.status]), [['DOC-ITEM-A-WORDING', 'consistent'], ['DOC-ITEM-A-DONE-WHEN', 'consistent']]);
+  assert.deepEqual(result.consistency.map((c) => [c.id, c.status]), [['DOC-ITEM-A-WORDING', 'consistent'], ['DOC-ITEM-A-OBSERVATION', 'consistent']]);
   assert.deepEqual(row(result, 'MAN-DEFINE-GOOD').payload.item, row(result, 'MAN-CLARIFY-GOOD').payload.items[0]);
   assert.ok(readFileSync(join(repo, CLARIFY), 'utf8').includes(ITEM_A) && readFileSync(join(repo, SMALLEST), 'utf8').includes(ITEM_A));
 });
@@ -113,9 +114,9 @@ test('a reworded, narrowed or widened approved item fails even when every finger
   const edits = [
     // The mismatch this check used to tolerate: the Define example drops "날짜·금액 열".
     ['DOC-ITEM-A-WORDING', SMALLEST, swap('항목 A  제공된 표의 날짜·금액 열이 월별 집계에', '항목 A  제공된 표가 월별 집계에')],
-    ['DOC-ITEM-A-DONE-WHEN', SMALLEST, swap('모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다\n  Define', '일부 대상 행이 합의한 형식·누락 허용 기준을 충족한다\n  Define')],
+    ['DOC-ITEM-A-OBSERVATION', SMALLEST, swap('모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다 — part_of: M1 > 자료 점검 — command: python3 check_sales.py sales.csv — source: 매출 자료로 개선안을 만들어 줘\n  Define', '일부 대상 행이 합의한 형식·누락 허용 기준을 충족한다 — part_of: M1 > 자료 점검 — command: python3 check_sales.py sales.csv — source: 매출 자료로 개선안을 만들어 줘\n  Define')],
     ['DOC-ITEM-A-WORDING', CLARIFY, swap('항목 A  제공된 표의 날짜·금액 열이', '항목 A  제공된 표의 날짜·금액·지역 열이')],
-    ['DOC-ITEM-A-DONE-WHEN', CLARIFY, swap('합의한 형식·누락 허용 기준을 충족한다', '합의한 형식·누락·중복 허용 기준을 충족한다')],
+    ['DOC-ITEM-A-OBSERVATION', CLARIFY, swap('합의한 형식·누락 허용 기준을 충족한다', '합의한 형식·누락·중복 허용 기준을 충족한다')],
   ];
   for (const [id, path, edit] of edits) {
     const root = await docsCopy({ [path]: edit });
@@ -123,7 +124,7 @@ test('a reworded, narrowed or widened approved item fails even when every finger
     assert.deepEqual(result.examples.filter((e) => e.source_status !== 'ok'), [], 'only the wording differs');
     const c = result.consistency.find((x) => x.id === id);
     assert.equal(c.status, 'mismatch', `${id} after editing ${path}`);
-    assert.match(c.detail, /MAN-DEFINE-GOOD\.item\.(question|done_when) ≠ MAN-CLARIFY-GOOD\.items\[0\]\.(question|done_when)/);
+    assert.match(c.detail, /MAN-DEFINE-GOOD\.item\.(question|observation) ≠ MAN-CLARIFY-GOOD\.items\[0\]\.(question|observation)/);
     assert.match(c.detail, /cannot be acknowledged/);
     assert.equal(sourcesClean(result), false);
     const cases = CASES.map((k) => ({ id: k.id, status: 'pass', checks: [] }));
@@ -208,7 +209,7 @@ test('the other payload parsers read exactly the reviewed fields', () => {
   const r = evalAt(repo);
   assert.deepEqual(row(r, 'MAN-CLARIFY-GOOD').payload.items.map((i) => i.id), ['A', 'B', 'C']);
   assert.deepEqual(Object.keys(row(r, 'MAN-DEFINE-GOOD').payload.fields), ['problem', 'success_condition']);
-  assert.deepEqual(Object.keys(row(r, 'MAN-DEFINE-GOOD').payload.item), ['id', 'question', 'done_when']);
+  assert.deepEqual(Object.keys(row(r, 'MAN-DEFINE-GOOD').payload.item), ['id', 'question', 'observation', 'part_of', 'command', 'source']);
   assert.equal(row(r, 'MAN-DEFINE-GOOD').payload.text.split('\n').filter(Boolean).length, 2, 'the quoted item line is not a Define field');
   assert.equal(row(r, 'MAN-OPEN-GOOD').payload.text.split('\n').filter(Boolean).length, 3);
   assert.deepEqual(row(r, 'SPEC-REORDER').payload, { first_approved: ['A', 'B', 'C'], second_approved: ['A', 'D', 'B', 'C'], expected_pending: ['D', 'B', 'C'] });

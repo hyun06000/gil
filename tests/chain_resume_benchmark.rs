@@ -188,7 +188,7 @@ impl Rig {
         #[cfg(feature = "approved-plan")]
         {
             let r = self.model("gil_plan_read", json!({}));
-            self.close(structured(&r)["close_report"].as_str().unwrap());
+            self.model("gil_close", json!({"report":structured(&r)["close_report"]}));
         }
         #[cfg(not(feature = "approved-plan"))]
         self.close(
@@ -253,12 +253,6 @@ impl Rig {
             &[&format!("attempt-{attempt}-result"), verdict],
         );
         if failure {
-            #[cfg(feature = "product-safety")]
-            {
-                let r = self.app("gil_revisit_review", json!({}));
-                self.app("gil_revisit_apply",json!({"digest":structured(&r)["digest"],"token":r["result"]["_meta"]["gil/revisitApprovalToken"]}));
-            }
-            #[cfg(not(feature = "product-safety"))]
             self.model("gil_revisit", json!({}));
         }
     }
@@ -290,7 +284,7 @@ fn actual_core_resume_baseline() {
             &["제안 판 1", "수정 요청 저장됨", "approved: no"],
         );
         let read = r.model("gil_plan_read", json!({}));
-        r.close(structured(&read)["close_report"].as_str().unwrap());
+        r.model("gil_close", json!({"report":structured(&read)["close_report"]}));
         let (basis, syn) = r.ask();
         s = syn;
         r.model(

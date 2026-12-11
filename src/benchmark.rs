@@ -59,18 +59,20 @@ impl Adapter {
         let input = self.records.join("request.json");
         serde_json::to_writer(File::create(&input)?, &request)?;
         // A regular input file prevents a writer/reader deadlock with a child that writes first.
-        // Long-running experiments may select a larger Verify window in their isolated harness.
-        let seconds = if next["workspace_writes"] == true {
-            std::env::var("GIL_BENCHMARK_VERIFY_SECONDS")
-                .ok()
-                .map(|value| value.parse::<u32>())
-                .transpose()?
-                .unwrap_or(120)
+        // Long-running experiments may select a larger window in their isolated harness: one for
+        // Verify, one for the steps that write no file.
+        let window = if next["workspace_writes"] == true {
+            "GIL_BENCHMARK_VERIFY_SECONDS"
         } else {
-            120
+            "GIL_BENCHMARK_STEP_SECONDS"
         };
+        let seconds = std::env::var(window)
+            .ok()
+            .map(|value| value.parse::<u32>())
+            .transpose()?
+            .unwrap_or(120);
         if seconds == 0 {
-            return Err("Verify timeout must be positive".into());
+            return Err("the step timeout must be positive".into());
         }
         let mut child = Command::new(&self.timeout)
             .arg("--kill-after=5s")
@@ -239,18 +241,45 @@ fn drive(session: &mut ProjectSession, adapter: &Adapter, recovery: bool) -> Res
         if cycle.is_closed() {
             if cycle.kind() == CycleKind::Experiment {
                 let report = cycle.report().ok_or("closed Experiment has no Report")?;
+                // A successful Experiment is the parent of the next one when the adapter says work
+                // remains: a first checked submission, or criteria of its ledger still open.
+                // A reflection may ask for the list of problems to be written again. That is not a
+                // going back: a new Interview opens, and the world stays as it is at that moment.
+                // After a failure the run first goes back to the parent, as a failure always does,
+                // and the Interview opens there.
+                let next_kind = match report.get("benchmark_transition") {
+                    Some("interview_open" | "interview_after_failure") => CycleKind::Interview,
+                    _ => CycleKind::Experiment,
+                };
                 if recovery
                     && report.get("verdict") == Some("success")
-                    && report.get("benchmark_transition") == Some("verified_local_baseline")
+                    && report.get("benchmark_transition") == Some("interview_open")
+                {
+                    session.open_child_cycle(next_kind)?;
+                    session.commit()?;
+                    turns = 0;
+                    continue;
+                }
+                if recovery
+                    && report.get("verdict") == Some("success")
+                    && matches!(
+                        report.get("benchmark_transition"),
+                        Some("verified_local_baseline" | "criteria_open")
+                    )
                 {
                     session.open_child_cycle(CycleKind::Experiment)?;
                     session.commit()?;
                     turns = 0;
                     continue;
                 }
+                // A failed Experiment has no child. The run goes back to the world its report names
+                // and branches from there: after a local regression, or when it gained no criterion.
                 if recovery
                     && report.get("verdict") == Some("failure")
-                    && report.get("benchmark_transition") == Some("observed_regression")
+                    && matches!(
+                        report.get("benchmark_transition"),
+                        Some("observed_regression" | "criteria_failed" | "interview_after_failure")
+                    )
                 {
                     let moved = session.revisit_cycle()?.moved;
                     let project = json!({"action":"project", "failed":moved.from.to_string(),
@@ -261,7 +290,7 @@ fn drive(session: &mut ProjectSession, adapter: &Adapter, recovery: bool) -> Res
                     ) {
                         return Err("adapter did not confirm submission projection".into());
                     }
-                    session.open_branch_cycle(CycleKind::Experiment)?;
+                    session.open_branch_cycle(next_kind)?;
                     session.commit()?;
                     turns = 0;
                     continue;
@@ -274,6 +303,27 @@ fn drive(session: &mut ProjectSession, adapter: &Adapter, recovery: bool) -> Res
             session.open_child_cycle(CycleKind::Experiment)?;
             session.commit()?;
             continue;
+        }
+        // An Outcome may have written a way back inside this Cycle: to an earlier Step, where only
+        // a new Hypothesis can open. The Core steps there, and the world goes back to what that
+        // place requires, as it does for a Cycle. The record of the abandoned attempt stays.
+        // It is taken before the Cycle's own close: a declared way back is where the run goes.
+        if recovery && cycle.step_now_open().is_none() {
+            let from = cycle.id().to_ref().to_string();
+            if session.revisit_step().is_ok() {
+                session.restore()?;
+                let world = session.project().world_snapshot().to_string();
+                let project = json!({"action":"project", "failed":from, "target":from, "world":world});
+                if !matches!(
+                    adapter.ask(session.project(), project, None)?,
+                    Reply::Projected
+                ) {
+                    return Err("adapter did not confirm submission projection".into());
+                }
+                session.commit()?;
+                turns = 0;
+                continue;
+            }
         }
         if turns == MAX_TURNS {
             break;
@@ -465,6 +515,136 @@ mod tests {
         assert_eq!(change["restored"], hashes(1));
         assert_ne!(hashes(3), hashes(1));
         assert_ne!(hashes(3), hashes(2));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_criteria_ledger_chain_continues_after_success_and_branches_from_the_parent_after_failure() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("tb41-criteria-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let workspace = root.join("project");
+        let records = root.join("records");
+        for dir in [&workspace, &records, &root.join("app")] {
+            fs::create_dir(dir).unwrap();
+        }
+        let timeout = root.join("launch");
+        fs::write(&timeout, "#!/bin/sh\nshift 2\nexec \"$@\"\n").unwrap();
+        fs::set_permissions(&timeout, fs::Permissions::from_mode(0o755)).unwrap();
+        let adapter = Adapter {
+            executable: Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tools/benchmark/harbor/tb41/coding/fixture_criteria.py"),
+            timeout,
+            records: records.clone(),
+            workspace: workspace.clone(),
+            task: "Order labels ignoring case. Keep duplicates. Leave the input unchanged. Refuse a value that is not a list."
+                .into(),
+        };
+        let mut session = ProjectSession::start_at(
+            RuleSet::benchmark(),
+            &workspace,
+            records.join(".gil/benchmark.yaml"),
+        )
+        .unwrap();
+        session.commit().unwrap();
+        let result = drive(&mut session, &adapter, true).unwrap();
+        let cycles = result["history"].as_array().unwrap();
+        let verdicts: Vec<_> = cycles[1..]
+            .iter()
+            .map(|c| c["report"]["verdict"].as_str().unwrap())
+            .collect();
+        // C2 first submission, C3 solves a number, C4 breaks it, C5 branches from C3, C6 solves the
+        // last number, C7 is a new Interview that writes the list again, C8 solves what it added.
+        assert_eq!(
+            verdicts,
+            ["success", "success", "failure", "success", "success", "success", "success"]
+        );
+        let kinds_of_cycles: Vec<_> = cycles.iter().map(|c| c["kind"].as_str().unwrap()).collect();
+        assert_eq!(
+            kinds_of_cycles,
+            [
+                "interview", "experiment", "experiment", "experiment", "experiment", "experiment",
+                "interview", "experiment"
+            ]
+        );
+        // The new Interview is a child of the solved Experiment, not a going back.
+        assert_eq!(cycles[6]["parent"], cycles[5]["ref"]);
+        assert!(cycles[6]["revisit_from"].is_null());
+        assert_eq!(cycles[7]["parent"], cycles[6]["ref"]);
+        // Inside C3 the first hypothesis failed and reflection doubted the hypothesis: the Define
+        // stands, and a second hypothesis follows it in the same Cycle.
+        let kinds: Vec<_> = cycles[2]["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["kind"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "define", "hypothesis", "verify", "analysis", "outcome", "hypothesis", "verify",
+                "analysis", "outcome"
+            ]
+        );
+        let steps = cycles[2]["steps"].as_array().unwrap();
+        assert_eq!(steps[4]["report"]["verdict"], "failure");
+        assert_eq!(steps[4]["report"]["next_direction.action"], "revisit");
+        assert_eq!(steps[4]["report"]["next_direction.target_node_ref"], steps[0]["ref"]);
+        assert_eq!(steps[8]["report"]["verdict"], "success");
+        // C4's reflection doubted the problem definition: the Cycle itself closed as failed.
+        assert_eq!(cycles[3]["steps"].as_array().unwrap().len(), 5);
+        assert_eq!(cycles[3]["parent"], cycles[2]["ref"]);
+        assert_eq!(cycles[4]["parent"], cycles[2]["ref"]);
+        assert_eq!(cycles[4]["revisit_from"], cycles[3]["ref"]);
+        assert_eq!(cycles[5]["parent"], cycles[4]["ref"]);
+        assert!(cycles[5]["revisit_from"].is_null());
+        assert_eq!(result["verdict"], "success");
+        let observed = |index: usize| -> Value {
+            let verify = cycles[index]["steps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .rfind(|s| s["kind"] == "verify")
+                .unwrap();
+            serde_json::from_str(verify["report"]["result"].as_str().unwrap()).unwrap()
+        };
+        // The abandoned Experiment's own probe held; the sweep of the stored probes found the break.
+        let lost = observed(3);
+        assert_eq!(lost["swept"][0]["before"], "solved");
+        assert_eq!(lost["swept"][0]["after"], "fails");
+        // K3 had been crossed off by C3's Analysis; here it is found broken.
+        assert_eq!(lost["ledger"]["broken"], 1);
+        // The probe of its own target was fixed in Define and held from the start.
+        assert_eq!(lost["entry"], json!({"K2": "holds"}));
+        // In C3 the target did not hold before either hypothesis and held after the second.
+        assert_eq!(observed(2)["entry"], json!({"K3": "fails"}));
+        assert_eq!(observed(2)["ledger"]["holds"], 1);
+        // The branch starts from the parent's bytes and ends with every criterion holding on one submission.
+        assert_eq!(observed(4)["files"], observed(2)["files"]);
+        assert_ne!(lost["files"], observed(2)["files"]);
+        let last = observed(5);
+        assert_eq!(last["ledger"], json!({"solved": 2, "holds": 1}));
+        assert_eq!(last["submission_digest"], observed(2)["submission_digest"]);
+        // The Interview changed no file: the Experiment after it starts from the same submission,
+        // with the three numbers it kept still crossed off, and solves the one it added.
+        let after = observed(7);
+        assert_eq!(after["files"], last["files"]);
+        assert_eq!(after["entry"], json!({"K4": "holds"}));
+        assert_eq!(after["ledger"], json!({"solved": 3, "holds": 1}));
+        // The world went back twice: to C3's Define inside C3, and to C3's exit after C4.
+        let log = fs::read_to_string(root.join("transcript.jsonl")).unwrap();
+        let restores: Vec<Value> = log
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .filter(|e| e["event"] == "cycle_restore_completed")
+            .collect();
+        assert_eq!(restores.len(), 2);
+        assert_eq!(restores[0]["failed"], cycles[2]["ref"]);
+        assert_eq!(restores[0]["target"], cycles[2]["ref"]);
+        assert_eq!(restores[0]["world"], cycles[1]["exit_world"]);
+        assert_eq!(restores[1]["failed"], cycles[3]["ref"]);
+        assert_eq!(restores[1]["world"], cycles[2]["exit_world"]);
         fs::remove_dir_all(root).unwrap();
     }
 

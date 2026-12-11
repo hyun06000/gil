@@ -63,10 +63,10 @@ fn a_preserved_reinterview_request_never_hides_the_legal_next_call() {
         let digest = review["structuredContent"]["proposal"]["digest"].clone();
         ok(mcp.call_raw("gil_plan_decide", json!({"scope_id": scope, "revision": 1, "digest": digest, "token": token, "decision": "approve"})), "approve");
         let read = ok(mcp.call("gil_plan_read", &root, json!({})), "read");
-        read["structuredContent"]["close_report"].as_str().expect("close_report").to_owned()
+        read["structuredContent"]["close_report"].clone()
     } else {
-        report_text(&full_report(&rules, CycleKind::Interview, NodeKind::Synthesis)
-            .with(common::APPROVED, common::APPROVAL).with(common::BASIS_REFS, basis.join("\n")))
+        serde_json::json!(report_text(&full_report(&rules, CycleKind::Interview, NodeKind::Synthesis)
+            .with(common::APPROVED, common::APPROVAL).with(common::BASIS_REFS, basis.join("\n"))))
     };
     let closed = ok(mcp.call("gil_close", &root, json!({"report": synthesis_report})), "close synthesis");
     agree(&mut mcp, &root, &closed, "outcome");

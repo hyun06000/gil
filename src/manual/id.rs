@@ -94,19 +94,16 @@ pub(crate) enum TopicIdError {
 impl fmt::Display for TopicIdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TopicIdError::Empty => write!(f, "주소가 비어 있다"),
+            TopicIdError::Empty => f.write_str(crate::locale::text("help.id.empty")),
             TopicIdError::Padded => {
-                write!(f, "앞뒤에 공백이 있다 — 공백을 다듬어 받지 않는다")
+                f.write_str(crate::locale::text("help.id.padded"))
             }
-            TopicIdError::EdgeSlash => write!(f, "`/` 로 시작하거나 끝난다"),
-            TopicIdError::EmptySegment => write!(f, "빈 조각이 있다 (`//`)"),
+            TopicIdError::EdgeSlash => f.write_str(crate::locale::text("help.id.edge_slash")),
+            TopicIdError::EmptySegment => f.write_str(crate::locale::text("help.id.empty_segment")),
             TopicIdError::DotSegment { segment } => {
-                write!(f, "{segment:?} 조각은 주소가 아니다")
+                f.write_str(&crate::tr!("help.id.dot_segment", segment = format!("{segment:?}")))
             }
-            TopicIdError::BadCharacter { found } => write!(
-                f,
-                "{found:?} 는 쓸 수 없다 — ASCII 소문자·숫자·`-` 와 조각 사이의 `/` 만 쓴다"
-            ),
+            TopicIdError::BadCharacter { found } => f.write_str(&crate::tr!("help.id.bad_character", found = format!("{found:?}"))),
         }
     }
 }

@@ -308,7 +308,7 @@ fn legacy_project_resumes_without_rewriting_guides_or_old_snapshot() {
     }
     let before=objects(&root.join(".gil/artifacts"));
     let verify=r.walk_to_verify("charts");
-    assert!(std::fs::read_to_string(root.join("AGENTS.md")).unwrap().contains("GIL PROJECT RESUME v1"));
+    assert!(std::fs::read_to_string(root.join("AGENTS.md")).unwrap().contains("GIL PROJECT RESUME v2"));
     assert!(std::fs::read(root.join("CLAUDE.md")).unwrap().starts_with(b"Keep old rules\r\n"));
     r.finish_experiment(n,"charts",&verify,&document);
     for (path,bytes) in before {assert_eq!(std::fs::read(path).unwrap(),bytes);}
@@ -535,9 +535,13 @@ fn approval_contract_holds_over_the_real_stdio_process() {
     assert!(!record.contains(&t1) && !record.contains(&t2), "capability written into the record");
 
     // close only with the exact close_report
-    let report = r.read()["close_report"].as_str().unwrap().to_owned();
-    assert!(report.contains("plan_revision") && report.contains("plan_digest"), "{report}");
-    refused(r.model("gil_close", json!({"report":report.replace("합성 자료로 항목을", "다른 문장으로 항목을")})), "tampered close_report");
+    // The model reads the Report to close with as the object gil_close takes.
+    let report = r.read()["close_report"].clone();
+    assert!(report["plan_revision"].is_string() && report["plan_digest"].is_string(), "{report}");
+    let mut tampered = report.clone();
+    tampered["statement"] = json!(tampered["statement"].as_str().unwrap().replace("합성 자료로 항목을", "다른 문장으로 항목을"));
+    assert_ne!(tampered, report);
+    refused(r.model("gil_close", json!({"report":tampered})), "tampered close_report");
     refused(r.model("gil_close", json!({"report":close_report_rev1})), "revision-1 report after revision-2 approval");
     ok(r.model("gil_close", json!({"report":report})), "close synthesis");
 
@@ -671,10 +675,10 @@ fn approval_contract_holds_over_the_real_stdio_process() {
     let d3 = structured(&p3)["proposal"]["digest"].clone();
     ok(r.app("gil_plan_decide", json!({"revision":3,"digest":d3,"token":t3,"decision":"request_changes"})), "request_changes");
     let read = r.read();
-    let report = read["close_report"].as_str().unwrap().to_owned();
-    // close_report uses the block form for every field.
-    assert!(report.contains("approved: |\n  no\n"), "{report}");
-    let forged = report.replace("approved: |\n  no\n", "approved: |\n  yes\n");
+    let report = read["close_report"].clone();
+    assert_eq!(report["approved"], "no", "{report}");
+    let mut forged = report.clone();
+    forged["approved"] = json!("yes");
     assert_ne!(forged, report);
     refused(r.model("gil_close", json!({"report":forged})), "forged approved:yes");
     refused(r.model("gil_open", json!({"kind":"experiment"})), "experiment with Synthesis open");
@@ -696,12 +700,13 @@ fn approval_contract_holds_over_the_real_stdio_process() {
     assert!(read["reinterview_requests"].as_array().unwrap().is_empty());
     let _ = c4;
 
-    // inserted item D executes under revision 4; the stale revision-2 document is refused
+    // inserted item D executes under revision 4. The revision-2 document GIL saved earlier is its own
+    // file: opening this Verify replaced it with the bound revision's, so a stale one cannot be named.
     let (c5, document4) = r.open_experiment("D");
     assert!(document4.contains("Revision: 4"));
     let verify = r.walk_to_verify("D");
     std::fs::write(root.join(format!("evidence/C{c5}-D.md")), "pre").unwrap();
-    refused(r.c.call("gil_close", verify_args(&root, &verify, &format!("execution: 확인했다\nresult: 저장했다\nplan_document: plan/approved-plan.md\nevidence_files: evidence/C{c5}-D.md\n"))), "stale revision-2 document");
+    assert_eq!(std::fs::read_to_string(root.join("plan/approved-plan.md")).unwrap(), document4, "the bound revision's document replaced the earlier save");
     r.finish_experiment(c5, "D", &verify, &document4);
     let read = r.read();
     assert_eq!(read["executed_cycles"].as_array().unwrap().iter().map(|e| format!("{}@{}", e["item_id"].as_str().unwrap(), e["revision"])).collect::<Vec<_>>(), ["A@2", "B@2", "D@4"]);
@@ -820,7 +825,7 @@ fn misplaced_report_and_plan_extension_recover_from_exact_readonly_mcp_data() {
     r.c = Client::serve(&settings);
     let read = r.read();
     assert!(read["document"].is_null() && read["proposal"].is_null());
-    assert_eq!(read["active_plan"]["items"], first["items"], "executed A is returned verbatim after restart");
+    assert_eq!(body_shim::as_stored(read["active_plan"]["items"].clone()), first["items"], "executed A is returned verbatim after restart");
     assert_eq!(read["active_plan"]["scope"], first["scope"]);
     assert_eq!(read["active_plan"]["revision"], 1);
     assert_eq!(read["pending"].as_array().unwrap().len(), 3);
@@ -838,7 +843,7 @@ fn misplaced_report_and_plan_extension_recover_from_exact_readonly_mcp_data() {
     altered["items"][0]["done_when"] = json!("another changed word");
     let mismatch = refused(r.model("gil_plan_propose", json!({"draft":altered})), "two changed fields");
     let first_message = mismatch["result"]["content"][0]["text"].as_str().unwrap();
-    for text in ["draft.items[id=\"A\"].question", "draft.items[id=\"A\"].done_when", "one changed word", "another changed word", "active_plan.items"] {
+    for text in ["draft.items[id=\"A\"].question", "draft.items[id=\"A\"].observation", "one changed word", "another changed word", "active_plan.items"] {
         assert!(first_message.contains(text), "{first_message}");
     }
     assert_eq!(record_bytes(&r.record), before, "reads and all refused proposals preserve state");

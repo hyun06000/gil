@@ -209,7 +209,13 @@ fn reinterview_notice(project: &Project) -> Option<String> {
 fn next_call_here(project: &Project) -> String {
     if let Some(chain) = project.current_chain() {
         if chain.is_closed() {
-            return text("ctx.next.chain_closed").into();
+            // What follows the Chain is what its Report wrote.
+            return match chain.declared_action() {
+                Some("open_chain") => text("cmd.closed_chain_next.open_chain").trim().into(),
+                Some("revisit") if project.world_snapshot() != chain.exit_snapshot().unwrap_or(project.world_snapshot()) => crate::tr!("cmd.closed_chain_next.revisit",
+                    target = chain.report().and_then(|r| r.get("next_direction.target_cycle_ref")).unwrap_or("")).trim().into(),
+                _ => text("ctx.next.chain_closed").into(),
+            };
         }
         if chain.awaiting_report() {
             // The verdict is the one the user approved in the closing Synthesis, never the
@@ -258,6 +264,11 @@ fn next_call_here(project: &Project) -> String {
             (CycleKind::Experiment, NodeKind::Verify) => text("ctx.next.verify").into(),
             (CycleKind::Experiment, NodeKind::Analysis) => text("ctx.next.analysis").into(),
             (CycleKind::Experiment, NodeKind::Outcome) => text("ctx.next.experiment_outcome").into(),
+            (CycleKind::Survey, NodeKind::Question) => text("ctx.next.survey_question").into(),
+            (CycleKind::Survey, NodeKind::Interpretation) => text("ctx.next.survey_noting").into(),
+            (CycleKind::Explore, NodeKind::Verify) => text("ctx.next.explore_observe").into(),
+            (CycleKind::Explore, NodeKind::Analysis) => text("ctx.next.explore_reading").into(),
+            (CycleKind::Survey | CycleKind::Explore, NodeKind::Outcome) => text("ctx.next.world_outcome").into(),
             (_, kind) => tr!("ctx.next.generic_open", kind = kind),
         };
     }
@@ -273,6 +284,7 @@ fn next_call_here(project: &Project) -> String {
                 (CycleKind::Interview, Some((_, verdict))) => tr!("ctx.next.cycle_close_closing", verdict = verdict),
                 (CycleKind::Interview, None) => text("ctx.next.cycle_close_interview").into(),
                 (CycleKind::Experiment, _) => text("ctx.next.cycle_close_experiment").into(),
+                (CycleKind::Survey | CycleKind::Explore, _) => text("ctx.next.cycle_close_world").into(),
             };
         }
         if openable.is_empty() {
@@ -289,6 +301,8 @@ fn next_call_here(project: &Project) -> String {
             (CycleKind::Interview, [NodeKind::Question]) if walk.nodes().is_empty() && project.chains().len() > 1 && cycles.nodes().len() == 1 =>
                 text("ctx.next.new_chain_interview").into(),
             (CycleKind::Interview, [NodeKind::Question]) if walk.nodes().is_empty() => text("ctx.next.new_interview").into(),
+            (CycleKind::Survey, [NodeKind::Question]) if walk.nodes().is_empty() => text("ctx.next.new_survey").into(),
+            (CycleKind::Explore, [NodeKind::Verify]) if walk.nodes().is_empty() => text("ctx.next.new_explore").into(),
             (CycleKind::Experiment, [NodeKind::Define]) => text("ctx.next.new_experiment").into(),
             (CycleKind::Experiment, [NodeKind::Verify]) => text("ctx.next.hypothesis_closed").into(),
             (CycleKind::Experiment, [NodeKind::Analysis]) => text("ctx.next.verify_closed").into(),
@@ -330,6 +344,8 @@ fn next_call_here(project: &Project) -> String {
             CycleKind::Experiment if project.current_chain().is_some() =>
                 format!("{} {}", text("ctx.next.experiment_closed"), text("guide.closing_results_first")),
             CycleKind::Experiment => text("ctx.next.experiment_closed").into(),
+            CycleKind::Survey => text("ctx.next.survey_closed").into(),
+            CycleKind::Explore => text("ctx.next.explore_closed").into(),
         },
         Some(why) => tr!("ctx.next.blocked", why = why),
     }
@@ -401,6 +417,9 @@ fn plan_next_call_after_cycle(project: &Project) -> Option<String> {
         return Some(match project.current_cycle().kind() {
             CycleKind::Interview => tr!("ctx.explore.after_interview", revision = active.revision, ids = ids, skeleton = skeleton),
             CycleKind::Experiment => format!("{} {}", tr!("ctx.explore.after_success", revision = active.revision, ids = ids, skeleton = skeleton), text("guide.closing_results_first")),
+            // A world-reading Cycle entered again under an approved plan hands what it read to an Interview.
+            CycleKind::Survey => text("ctx.next.survey_closed").into(),
+            CycleKind::Explore => text("ctx.next.explore_closed").into(),
         });
     }
     match plan.active(chain) {
@@ -459,9 +478,44 @@ fn write_previous_cycles(out: &mut String, cycles: &Cycles) {
 
     out.push_str(&tr!("ctx.previous_head", n = ancestors.len()));
 
+    let fold = fold_before(cycles);
+    if let Some((_, interview)) = fold { out.push_str(&tr!("ctx.previous_folded", interview = interview.to_ref())); }
     for cycle in ancestors {
-        write_one_previous_cycle(out, cycle);
+        // What a Survey and an Explore read about the world is never folded: every later Define
+        // and every later plan reads it, and no Interview re-reads the world in their place.
+        if fold.is_some_and(|(at, _)| position(cycles, cycle) < at) && !cycle.kind().reads_world() { write_folded_cycle(out, cycle); } else { write_one_previous_cycle(out, cycle); }
     }
+}
+
+/// Where the fold lies: the last closed Interview on the path to here that is not the path's first
+/// Cycle, as (its place in creation order, its id). Cycles made before it are folded to one line.
+///
+/// That Interview's Interpretation read what came before it and set the direction since, so what
+/// precedes it is carried by one line per Cycle and by the Interview itself; the originals stay
+/// readable with gil_report_read. No count decides this. In one trial gil_context grew from 20 000
+/// to 93 000 characters over 66 closed Cycles and was more than half of all the session received
+/// (2026-12-06).
+fn fold_before(cycles: &Cycles) -> Option<(usize, crate::CycleId)> {
+    let lineage = cycles.lineage(cycles.current_id()).ok()?;
+    let ancestors = &lineage[..lineage.len() - 1];
+    // The path's first Interview drew the plan and re-read nothing, so it is no fold line; with the
+    // world-reading kinds it is not the path's first Cycle, so it is found by kind.
+    let first = ancestors.iter().position(|cycle| cycle.kind() == crate::CycleKind::Interview).unwrap_or(0);
+    let interview = ancestors.iter().skip(first + 1).rev().find(|cycle| cycle.kind() == crate::CycleKind::Interview && cycle.is_closed())?;
+    Some((position(cycles, interview), interview.id()))
+}
+
+/// A Cycle's place in creation order.
+fn position(cycles: &Cycles, cycle: &Cycle) -> usize {
+    cycles.nodes().iter().position(|other| other.id() == cycle.id()).unwrap_or(usize::MAX)
+}
+
+/// One folded Cycle: its id, kind, verdict and handoff on one line.
+fn write_folded_cycle(out: &mut String, cycle: &Cycle) {
+    let report = cycle.report();
+    let verdict = report.and_then(|r| r.get(VERDICT)).unwrap_or("—");
+    let handoff = report.and_then(|r| r.get(HANDOFF_SUMMARY)).map(|said| said.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+    let _ = writeln!(out, "\n{} · {} · {verdict} — {handoff}", cycle.id(), cycle.kind());
 }
 
 /// **되돌아오며 버린 실패 Cycle** — 계보 위에는 없지만 반드시 전해야 하는 것.
@@ -480,7 +534,10 @@ fn write_failed_cycles(out: &mut String, cycles: &Cycles) {
     if failures.is_empty() { return; }
 
     out.push_str(&tr!("ctx.failed_head", n = failures.len()));
+    let fold = fold_before(cycles);
     for cycle in failures {
+        // A failure made before the last Interview was read there too: one line, like its ancestors.
+        if fold.is_some_and(|(at, _)| position(cycles, cycle) < at) { write_folded_cycle(out, cycle); continue; }
         write_one_previous_cycle(out, cycle);
         out.push_str(&tr!("ctx.failed_source", cycle = cycle.id().to_ref()));
     }
@@ -538,6 +595,56 @@ fn write_one_previous_cycle(out: &mut String, cycle: &Cycle) {
     }
 
     let mut projected: Vec<(&str, String)> = Vec::new();
+    // An Interview has its own frame. It has no Define; what it holds is what the user answered,
+    // how the agent read it, what stayed open and what was set to try. Shown in the Experiment's
+    // frame it carried only a lesson and a handoff, so the reading that set the direction never
+    // reached a later session (2026-12-07). These are the Interview's own recorded fields, read
+    // from its Questions and its last Interpretation; nothing here is summarised anew.
+    if cycle.kind() == crate::CycleKind::Interview {
+        let nodes = cycle.steps().nodes();
+        let answers: Vec<String> = nodes.iter().filter(|node| node.kind == NodeKind::Question).filter_map(|node| {
+            let report = node.report.as_ref()?;
+            let one = |field: &str| report.get(field).map(|said| said.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+            (!one("response").is_empty()).then(|| format!("{} → {}", one("question"), one("response")))
+        }).collect();
+        if !answers.is_empty() { projected.push((text("ctx.label.answers"), answers.join("\n"))); }
+        if let Some(reading) = nodes.iter().rev().find(|node| node.kind == NodeKind::Interpretation).and_then(|node| node.report.as_ref()) {
+            if let Some(said) = reading.get("interpretation") { projected.push((text("ctx.label.reading"), said.to_string())); }
+            if let Some(said) = reading.get("unresolved") { projected.push((text("ctx.label.open"), said.to_string())); }
+            // The fields the exploration contract adds, under their own names: the agent writes
+            // the next Interpretation with the same names.
+            for field in ["major_problems", "anti_goals", "edge_cases", "hardest", "not_observable_here", "untried", "why_nothing_more", "whole_check"] {
+                if let Some(said) = reading.get(field) { projected.push((field, said.to_string())); }
+            }
+        }
+    }
+    // The two world-reading kinds, in their own frames: what the user told about the world, and
+    // what was seen in it. The plan and every later Define read these; shown in the Experiment's
+    // frame they would carry a handoff line only. The recorded fields, under their own names.
+    if cycle.kind() == crate::CycleKind::Survey {
+        let nodes = cycle.steps().nodes();
+        let answers: Vec<String> = nodes.iter().filter(|node| node.kind == NodeKind::Question).filter_map(|node| {
+            let report = node.report.as_ref()?;
+            let one = |field: &str| report.get(field).map(|said| said.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+            (!one("response").is_empty()).then(|| format!("{} → {}", one("question"), one("response")))
+        }).collect();
+        if !answers.is_empty() { projected.push((text("ctx.label.answers"), answers.join("\n"))); }
+        if let Some(noted) = nodes.iter().rev().find(|node| node.kind == NodeKind::Interpretation).and_then(|node| node.report.as_ref()) {
+            for field in ["told_given", "real_input", "judged_by", "reference", "look_first", "keep_out", "deadline", "user_unknown"] {
+                if let Some(said) = noted.get(field) { projected.push((field, said.to_string())); }
+            }
+        }
+    }
+    if cycle.kind() == crate::CycleKind::Explore {
+        if let Some(read) = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref()) {
+            for field in ["given", "ran", "reference", "only_at_run_time", "before_judged", "how_much", "input_kinds", "by_answer", "measure", "cannot_be_seen", "told_vs_seen", "unanswered"] {
+                if let Some(said) = read.get(field) { projected.push((field, said.to_string())); }
+            }
+            // What the Explore's closing receipt said once, kept where every later Define and
+            // Analysis reads it: answers are judged apart, and the work is judged where it is called.
+            projected.push((text("ctx.label.held"), text("ctx.world.held").to_string()));
+        }
+    }
     if let Some(define) = cycle.define() {
         if let Some(problem) = define.get(PROBLEM) {
             projected.push((text("ctx.label.purpose"), problem.to_string()));

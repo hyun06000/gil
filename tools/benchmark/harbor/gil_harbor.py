@@ -78,7 +78,10 @@ class LunaAgent(GilAgent):
                         try:
                             answer = await asyncio.to_thread(client.ask, req["messages"], req["choices"],
                                                              editor=req.get("editor") is True,
-                                                             notes=req.get("notes") is True)
+                                                             notes=req.get("notes") is True,
+                                                             ledger=req.get("ledger") is True,
+                                                             schema=req.get("schema"),
+                                                             **({"connected": req["tools"]} if req.get("tools") else {}))
                             packet = {"answer": answer}
                         except BudgetReached:
                             if req.get("editor") is not True:

@@ -202,7 +202,7 @@ export class Rig {
   /** close_report verbatim → Outcome → Interview Cycle Report. */
   async closeApprovedInterview(inputs, synthesis) {
     const plan = await this.plan();
-    this.need(typeof plan.close_report === 'string', 'close_report', 'no close_report after approval');
+    this.need(plan.close_report && typeof plan.close_report === 'object', 'close_report', 'no close_report after approval');
     await this.closeStep(plan.close_report, 'close synthesis with close_report');
     const outcome = await this.openStep('outcome', inputs.contract);
     await this.closeStep(this.fill(inputs.interview_outcome, { synthesis }), 'close interview outcome');

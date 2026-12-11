@@ -29,8 +29,8 @@ pub(super) fn next() -> &'static str { text("mon.next") }
 /// 지금 자리의 절 이름 — **Interview 를 「현재 실험」이라 부르지 않는다.**
 pub(super) fn here_title(kind: CycleKind) -> &'static str {
     match kind {
-        CycleKind::Experiment => text("mon.here_experiment"),
-        CycleKind::Interview => text("mon.here_interview"),
+        CycleKind::Experiment | CycleKind::Explore => text("mon.here_experiment"),
+        CycleKind::Interview | CycleKind::Survey => text("mon.here_interview"),
     }
 }
 

@@ -42,6 +42,8 @@ pub(crate) fn synthesis(p: &mut Project, ids: &[&str]) -> Draft {
                 id: (*id).into(),
                 question: format!("Question {id}"),
                 done_when: format!("Evidence {id}"),
+                source: String::new(),
+                command: String::new(), part_of: String::new(),
             })
             .collect(),
         synthesis: report
@@ -178,7 +180,7 @@ fn executed_a_then_reinterview_inserts_d_without_rewriting_a_or_old_approval() {
     changed.items[0].done_when = "rewritten".into();
     let before = p.approved_plan().unwrap().clone();
     let error = p.propose_plan(changed).unwrap_err();
-    for text in ["draft.items[id=\"A\"].question", "draft.items[id=\"A\"].done_when", "Question A", "changed question", "Evidence A", "rewritten", "active_plan.items"] {
+    for text in ["draft.items[id=\"A\"].question", "draft.items[id=\"A\"].observation", "Question A", "changed question", "Evidence A", "rewritten", "active_plan.items"] {
         assert!(error.contains(text), "{error}");
     }
     assert_eq!(p.approved_plan().unwrap(), &before);
@@ -388,7 +390,7 @@ fn editing_an_approved_open_proposal_preserves_old_receipt_but_requires_new_cons
 
 #[test]
 fn retained_item_diagnostics_bound_and_escape_values_without_weakening_equality() {
-    let previous: Vec<_> = (0..12).map(|i| Item {id:i.to_string(),question:"한글\n\"".repeat(1000),done_when:"d".into()}).collect();
+    let previous: Vec<_> = (0..12).map(|i| Item {id:i.to_string(),question:"한글\n\"".repeat(1000),done_when:"d".into(),source:String::new(),command:String::new(),part_of:String::new()}).collect();
     let mut proposed = previous.clone();
     for item in &mut proposed { item.question = "changed".into(); }
     let error = retained_items(&previous, &proposed).unwrap_err();
@@ -592,7 +594,7 @@ fn synthesis_draft_only(ids: &[&str]) -> Draft {
     report.insert("exploration_checklist".into(), ids.join("\n"));
     Draft {
         scope: Scope { goal: "g".into(), in_scope: "i".into(), out_of_scope: "o".into(), constraints: "c".into(), success_criteria: "s".into() },
-        items: ids.iter().map(|id| Item { id: (*id).into(), question: "q".into(), done_when: "d".into() }).collect(),
+        items: ids.iter().map(|id| Item { id: (*id).into(), question: "q".into(), done_when: "d".into(), source: String::new(), command: String::new(), part_of: String::new() }).collect(),
         synthesis: report,
     }
 }

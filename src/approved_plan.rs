@@ -30,7 +30,89 @@ pub struct Scope {
 pub struct Item {
     pub id: String,
     pub question: String,
+    /// The one observation that decides the question. On the MCP wire it is named `observation`.
     pub done_when: String,
+    /// The sentence of the user's request this problem comes from, quoted. Absent in plans written
+    /// before the field existed; an empty source is not stored, so their digests are unchanged.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    /// The command that makes the observation in this environment. Absent in older plans.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub command: String,
+    /// Where this problem hangs in the tree the Interview drew: the major problem it belongs to and
+    /// any branches under it, written as a path (`M2 > timestamps > rollover`). Absent in older plans.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub part_of: String,
+}
+
+/// Whether an answer says none: exactly `none`, or `none` followed by its reason after a mark that
+/// is not a letter ("none — the grader is hidden"). A trial that wrote the reason beside its none was
+/// told it had named something still to try (2026-11-30). Returns the reason, possibly empty.
+///
+/// untried is written for each unsolved item, so the answer may also be one `<item>: none` per line
+/// or `;` ("SPEED: none"). Each entry is a none by the same rule; a reason beside any of them is the
+/// reason, and none of them having one returns an empty reason.
+pub fn said_none(answer: &str) -> Option<&str> {
+    if let Some(why) = said_none_alone(answer) { return Some(why); }
+    let entries: Vec<&str> = answer.split(['\n', ';']).map(str::trim).filter(|entry| !entry.is_empty()).collect();
+    if entries.is_empty() { return None; }
+    let mut why = "";
+    for entry in entries {
+        let entry = point(entry);
+        if let Some(reason) = said_none_alone(entry) { if why.is_empty() { why = reason; } continue; }
+        let (label, said) = entry.split_once(':')?;
+        if label.trim().is_empty() { return None; }
+        let reason = said_none_alone(said)?;
+        if why.is_empty() { why = reason; }
+    }
+    Some(if why.is_empty() { "" } else { answer.trim() })
+}
+
+/// A line without the point mark a list value is stored with (`- `).
+fn point(line: &str) -> &str {
+    line.trim().strip_prefix("- ").or_else(|| line.trim().strip_prefix("* ")).unwrap_or(line.trim())
+}
+
+/// Whether an against_item answer says same: its first word, also when it is the first point of a list.
+pub fn says_same(said: &str) -> bool {
+    point(said.trim().lines().next().unwrap_or_default()).split(|c: char| !c.is_alphanumeric()).next().is_some_and(|word| word.eq_ignore_ascii_case("same"))
+}
+
+fn said_none_alone(answer: &str) -> Option<&str> {
+    let answer = answer.trim();
+    let head = answer.get(..4).filter(|head| head.eq_ignore_ascii_case("none"))?;
+    let rest = &answer[head.len()..];
+    match rest.chars().next() {
+        None => Some(""),
+        Some(c) if !c.is_alphanumeric() => Some(rest.trim_start_matches(|c: char| !c.is_alphanumeric()).trim()),
+        Some(_) => None,
+    }
+}
+
+/// The `cycle:C<n>` references a text names, however they are followed (`cycle:C15:`, `cycle:C15 —`).
+/// Matching whole words left a trailing colon on the reference and refused two current whole
+/// checks as out of date (2026-11-30).
+pub fn cycle_refs(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("cycle:C") {
+        let digits: String = rest[at + 7..].chars().take_while(char::is_ascii_digit).collect();
+        if !digits.is_empty() { found.push(format!("cycle:C{digits}")); }
+        rest = &rest[at + 7..];
+    }
+    found
+}
+
+/// The names of the major problems an Interpretation listed, one per line as `M<number>: …`.
+pub fn major_problems(listed: &str) -> Vec<String> {
+    listed.lines().filter_map(|line| {
+        let name = line.trim_start_matches(|c: char| c == '-' || c == '*' || c.is_whitespace()).split(':').next()?.trim();
+        (name.len() > 1 && name.starts_with('M') && name[1..].chars().all(|c| c.is_ascii_digit())).then(|| name.to_owned())
+    }).collect()
+}
+/// The major problem a path names: its first part.
+pub fn major_of(part_of: &str) -> &str {
+    part_of.split(['>', '/']).next().unwrap_or("").trim()
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -205,9 +287,12 @@ fn retained_items(previous: &[Item], proposed: &[Item]) -> Result<(), String> {
             differences.push(crate::tr!("plan.err.item_missing", id = preview(&old.id)));
             continue;
         };
-        for (field, stored, received) in [("question", &old.question, &new.question), ("done_when", &old.done_when, &new.done_when)] {
+        // Fields go by their names on the wire (`done_when` is `observation` there), and each excerpt
+        // starts a little before the first character that differs, so the difference is in sight.
+        for (field, stored, received) in [("question", &old.question, &new.question), ("observation", &old.done_when, &new.done_when), ("source", &old.source, &new.source), ("command", &old.command, &new.command)] {
             if stored != received {
-                differences.push(crate::tr!("plan.err.item_mismatch", id = preview(&old.id), field = field, stored = preview(stored), received = preview(received)));
+                let (stored, received) = around_difference(stored, received);
+                differences.push(crate::tr!("plan.err.item_mismatch", id = preview(&old.id), field = field, stored = stored, received = received));
             }
         }
     }
@@ -218,6 +303,18 @@ fn retained_items(previous: &[Item], proposed: &[Item]) -> Result<(), String> {
     Err(bad(&format!("{}\n{}", crate::tr!("plan.err.retained", differences = differences.join("\n"),
         more = if count > 8 { crate::tr!("plan.err.more_differences", n = count - 8) } else { String::new() }),
         crate::locale::text("plan.err.no_cancel"))))
+}
+/// Two excerpts of `stored` and `received` that start shortly before their first differing character,
+/// each JSON-escaped and marked where text was left out on either side.
+fn around_difference(stored: &str, received: &str) -> (String, String) {
+    let at = stored.chars().zip(received.chars()).take_while(|(a, b)| a == b).count();
+    let from = at.saturating_sub(40);
+    let excerpt = |value: &str| {
+        let text: String = value.chars().skip(from).take(120).collect();
+        let cut_end = from + text.chars().count() < value.chars().count();
+        format!("{}{}{}", if from > 0 { "…" } else { "" }, serde_json::to_string(&text).unwrap(), if cut_end { crate::locale::text("plan.err.omitted") } else { "" })
+    };
+    (excerpt(stored), excerpt(received))
 }
 fn failed_execution(chain: &Chain, e: &Execution) -> bool {
     chain.cycles().nodes().iter().find(|c| c.id().to_ref().to_string() == e.cycle_ref)
@@ -434,7 +531,7 @@ impl PlanState {
             }
             if p.receipt
                 .as_ref()
-                .is_some_and(|r| r.source != "monitor_button")
+                .is_some_and(|r| !crate::approval_source::known(&r.source))
             {
                 return Err(bad(crate::locale::text("plan.err.input_path")));
             }
@@ -595,6 +692,12 @@ impl Draft {
                 || i.question.trim().is_empty()
                 || i.done_when.trim().is_empty()
             {
+                // Which of the things this check covers went wrong is said, starting with the id:
+                // an id such as "M1.1" was refused seven times in a row under one sentence that
+                // named neither the item nor the rule (2026-11-28).
+                if i.id.is_empty() || !i.id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+                    return Err(bad(&crate::tr!("plan.err.item_id", id = format!("{:?}", i.id))));
+                }
                 return Err(bad(crate::locale::text("plan.err.item_fields")));
             }
         }
@@ -647,10 +750,44 @@ impl Project {
         {
             return Err(bad(crate::locale::text("plan.err.open_interview_synthesis")));
         }
+        // World-first order: requirements are written after the given world has been read. A plan
+        // drawn before anything was run fixed its items in under three minutes in every trial and
+        // the Experiments followed them for hours (2026-12-07).
+        #[cfg(feature = "world-cycles")]
+        if !draft.items.is_empty() && !self.current_chain().is_some_and(|chain| chain.cycles().nodes().iter()
+            .any(|cycle| cycle.kind() == CycleKind::Explore && cycle.is_closed())) {
+            return Err(bad(crate::locale::text("plan.err.explore_first")));
+        }
         let target = c.step_ref(at).to_string();
         let state = self
             .approved_plan()
             .ok_or_else(|| bad(crate::locale::text("plan.err.no_auto_migration")))?;
+        // Exploration contract: a Chain is proposed closed as a success only when every problem of
+        // the plan has an Experiment that closed as a success. Which Experiment served which
+        // problem is already in the record; whether its success was deserved is not judged here.
+        if state.exploration() && draft.synthesis.get("chain_verdict").map(String::as_str) == Some("success") {
+            let chain = self.current_chain().expect("an approved plan lives in a Chain");
+            let cycle_of = |execution: &Execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref);
+            let open: Vec<&str> = draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution)
+                .is_some_and(|cycle| cycle.is_closed() && cycle.report().and_then(|report| report.get("verdict")) == Some("success"))))
+                .map(|item| item.id.as_str()).collect();
+            if !open.is_empty() {
+                return Err(bad(&crate::tr!("plan.err.closing_success_needs_experiments", ids = open.join(", "))));
+            }
+            // A success that saw less than the item's own observation does not solve the item.
+            let weaker: Vec<&str> = draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution).is_some_and(solves_item)))
+                .map(|item| item.id.as_str()).collect();
+            if !weaker.is_empty() {
+                return Err(bad(&crate::tr!("plan.err.success_not_same", items = weaker.join(", "))));
+            }
+        }
+        // A Chain is not proposed closed while its Interview named something still to try or to run:
+        // that is a new problem of the plan, so the proposal adds it and the work goes on. Only an
+        // Interview that named nothing (or none) closes the Chain, as a success or a failure.
+        if state.exploration() && draft.synthesis.get("chain_verdict").is_some()
+            && self.interpreted("untried").is_some_and(|untried| !untried.trim().is_empty() && said_none(&untried).is_none()) {
+            return Err(bad(crate::locale::text("plan.err.failure_with_untried")));
+        }
         if let Some(last) = state.proposals.last().filter(|p| p.synthesis_ref == target) {
             if last.draft == draft {
                 return Ok(last.clone());
@@ -699,6 +836,17 @@ impl Project {
         digest: &str,
         decision: Decision,
     ) -> Result<Proposal, String> {
+        self.decide_plan_from(revision, digest, decision, crate::approval_source::MONITOR)
+    }
+    /// The same decision with the channel it came through (`crate::approval_source`).
+    #[cfg(feature = "approved-plan")]
+    pub(crate) fn decide_plan_from(
+        &mut self,
+        revision: u32,
+        digest: &str,
+        decision: Decision,
+        source: &str,
+    ) -> Result<Proposal, String> {
         let p = self
             .approved_plan()
             .and_then(|s| s.current(self))
@@ -715,24 +863,149 @@ impl Project {
         let p = self.plan_mut()?.proposals.last_mut().unwrap();
         p.receipt = Some(Receipt {
             decision,
-            source: "monitor_button".into(),
+            source: source.into(),
         });
         Ok(p.clone())
     }
-    pub(crate) fn check_plan_close(&self, kind: NodeKind, report: &Report) -> Result<(), String> {
+    /// Whether this Chain already has an approved plan: the Interview now open is then a later one.
+    pub fn plan_approved_in_chain(&self) -> bool {
+        self.approved_plan().zip(self.current_chain()).is_some_and(|(state, chain)| state.active(chain).is_some())
+    }
+    /// The major problems the nearest closed Interpretation of the current Cycle listed, as written.
+    pub fn listed_major_problems(&self) -> Option<String> {
+        self.interpreted("major_problems")
+    }
+    /// A field the nearest closed Interpretation of the current Cycle wrote, as written.
+    pub fn interpreted(&self, field: &str) -> Option<String> {
+        let cycle = self.current_cycle();
+        cycle.steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Interpretation)
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned))
+    }
+    /// The items of the Chain's approved plan that no Experiment has closed as a success yet, each
+    /// with the last Cycle linked to it (if any). Empty outside an exploration Chain with a plan.
+    pub fn unsolved_items(&self) -> Vec<(Item, Option<crate::CycleRef>)> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        let Some(plan) = state.active(chain).filter(|_| state.exploration()) else { return Vec::new() };
+        let cycle_of = |execution: &Execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref);
+        plan.draft.items.iter().filter(|item| !state.linked(&item.id).any(|execution| cycle_of(execution).is_some_and(solves_item)))
+            .map(|item| (item.clone(), state.linked(&item.id).filter_map(|execution| cycle_of(execution)).last().map(|cycle| cycle.id().to_ref())))
+            .collect()
+    }
+    /// Where a failure was seen on an item in this Chain: each Outcome of an Experiment linked to it
+    /// that said failure, a step revisit's included (the record keeps them). An item with one is not
+    /// waiting to be observed: the work already showed it unmet, and what it asks for is another way
+    /// to meet it. KS trials closed with untried none over their own failing stand-ins (2026-12-01, B5).
+    pub fn failures_seen(&self, requirement_id: &str) -> Vec<crate::StepRef> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        state.linked(requirement_id)
+            .filter_map(|execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref))
+            .flat_map(|cycle| cycle.steps().nodes().iter()
+                .filter(|node| node.kind == NodeKind::Outcome && node.report.as_ref().and_then(|report| report.get("verdict")) == Some("failure"))
+                .map(|node| cycle.step_ref(node.id)))
+            .collect()
+    }
+    /// The failures of [`Self::failures_seen`] whose own Analysis said the check was the item's
+    /// observation itself (against_item: same). Only these show the item unmet. A failure on an
+    /// input the work made for itself shows the method's limit on that input: whether the request
+    /// asks for that input is the model's to judge. A KS trial piled up 23 failures on stand-ins it
+    /// had set just past its own method's limit, none of which could be let go, and spent three
+    /// hours on them (2026-12-06).
+    pub fn failures_on_item(&self, requirement_id: &str) -> Vec<crate::StepRef> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        state.linked(requirement_id)
+            .filter_map(|execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref))
+            .flat_map(|cycle| {
+                let nodes = cycle.steps().nodes();
+                nodes.iter().enumerate()
+                    .filter(|(_, node)| node.kind == NodeKind::Outcome && node.report.as_ref().and_then(|report| report.get("verdict")) == Some("failure"))
+                    .filter(|(at, _)| nodes[..*at].iter().rev().find(|node| node.kind == NodeKind::Analysis)
+                        .and_then(|node| node.report.as_ref()?.get("against_item")).is_some_and(says_same))
+                    .map(|(_, node)| cycle.step_ref(node.id)).collect::<Vec<_>>()
+            })
+            .collect()
+    }
+    /// A field of the last reading (Analysis) of the Chain's last Explore, as written.
+    #[cfg(feature = "world-cycles")]
+    pub fn explored(&self, field: &str) -> Option<String> {
+        self.current_chain()?.cycles().nodes().iter().rev().find(|cycle| cycle.kind() == crate::CycleKind::Explore)?
+            .steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Analysis)
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned))
+    }
+    /// A field of what the Chain's Survey noted (its last Interpretation), as written.
+    #[cfg(feature = "world-cycles")]
+    pub fn surveyed(&self, field: &str) -> Option<String> {
+        self.current_chain()?.cycles().nodes().iter().rev().find(|cycle| cycle.kind() == crate::CycleKind::Survey)?
+            .steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Interpretation)
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned)).filter(|said| !said.trim().is_empty())
+    }
+    /// A field of the Chain's plan-drawing reading: the latest Interview Interpretation that
+    /// wrote it. What the plan said of where the work is judged is read again by every later check.
+    #[cfg(feature = "world-cycles")]
+    pub fn planned(&self, field: &str) -> Option<String> {
+        self.current_chain()?.cycles().nodes().iter().rev().filter(|cycle| cycle.kind() == crate::CycleKind::Interview)
+            .flat_map(|cycle| cycle.steps().nodes().iter().rev()).filter(|node| node.kind == NodeKind::Interpretation)
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned)).filter(|said| !said.trim().is_empty())
+    }
+    /// A field of the first Hypothesis, among the Experiments linked to an item, that wrote it:
+    /// the ways the work named before it took one, in its own words.
+    #[cfg(feature = "world-cycles")]
+    pub fn first_way(&self, requirement_id: &str, field: &str) -> Option<String> {
+        let (state, chain) = (self.approved_plan()?, self.current_chain()?);
+        state.linked(requirement_id)
+            .filter_map(|execution| chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref))
+            .flat_map(|cycle| cycle.steps().nodes().iter()).filter(|node| node.kind == NodeKind::Hypothesis)
+            .find_map(|node| node.report.as_ref()?.get(field).map(str::to_owned)).filter(|said| !said.trim().is_empty())
+    }
+    /// What each Experiment linked to an item since the last closed Interview said its next
+    /// question was for and what it gave up: (Cycle, verdict, next_from, gave_up) of its last
+    /// Outcome. Asked at each Outcome, the answers changed nothing there (58 of 69 said the next
+    /// question came from the work's own test, 2026-12-06); they are read together where the
+    /// direction is chosen.
+    pub fn directions_since_interview(&self, requirement_id: &str) -> Vec<(crate::CycleRef, String, String, String)> {
+        let (Some(state), Some(chain)) = (self.approved_plan(), self.current_chain()) else { return Vec::new() };
+        let nodes = chain.cycles().nodes();
+        let from = nodes.iter().rposition(|cycle| cycle.kind() == crate::CycleKind::Interview && cycle.report().is_some()).map_or(0, |at| at + 1);
+        state.linked(requirement_id)
+            .filter_map(|execution| nodes.iter().position(|cycle| cycle.id().to_ref().to_string() == execution.cycle_ref))
+            .filter(|at| *at >= from)
+            .filter_map(|at| {
+                let cycle = &nodes[at];
+                let report = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Outcome)?.report.as_ref()?;
+                let said = |field: &str| report.get(field).map(|v| v.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+                (!said("next_from").is_empty() || !said("gave_up").is_empty()).then(|| (cycle.id().to_ref(), said("verdict"), said("next_from"), said("gave_up")))
+            })
+            .collect()
+    }
+    /// The Synthesis Report as it will be recorded: the approval fields (`approved`, `plan_revision`,
+    /// `plan_digest`) left out are filled from the recorded approval, and everything else must be the
+    /// approved close_report. A digest retyped by hand lost characters or ran on for minutes
+    /// (2026-11-30), so the agent need not type it, and a difference names its field.
+    pub(crate) fn complete_plan_close(&self, kind: NodeKind, mut report: Report) -> Result<Report, String> {
         let Some(s) = self.approved_plan() else {
-            return Ok(());
+            return Ok(report);
         };
         if kind != NodeKind::Synthesis {
-            return Ok(());
+            return Ok(report);
         }
         let p = s
             .current(self)
             .ok_or_else(|| bad(crate::locale::text("plan.err.propose_then_wait")))?;
-        if &p.report()? != report {
-            return Err(bad(crate::locale::text("plan.err.close_as_approved")));
+        let approved = p.report()?;
+        for field in ["approved", "plan_revision", "plan_digest"] {
+            if !report.has(field) && let Some(value) = approved.get(field) { report.insert(field, value); }
         }
-        Ok(())
+        if approved == report { return Ok(report); }
+        // A Report that differs from the approval is an input to correct, not an approval state to
+        // wait on, so this reason carries no approval-state marker.
+        let mut names: Vec<&str> = approved.field_names().chain(report.field_names()).collect();
+        names.sort_unstable();
+        names.dedup();
+        let field = names.into_iter().find(|name| approved.get(name) != report.get(name)).unwrap_or_default();
+        let (stored, received) = match (approved.get(field), report.get(field)) {
+            (Some(stored), Some(received)) => around_difference(stored, received),
+            (stored, received) => (stored.map_or("—".into(), |s| serde_json::to_string(s).unwrap()), received.map_or("—".into(), |s| serde_json::to_string(s).unwrap())),
+        };
+        Err(crate::tr!("plan.err.close_field", field = field, stored = stored, received = received))
     }
     /// What the Experiment about to open is bound to. The item queue picks its first pending
     /// item and takes no input. The exploration contract picks nothing: the caller names an
@@ -849,6 +1122,11 @@ impl Project {
             .iter()
             .find(|i| i.id == e.item_id)
     }
+    /// The documents of every plan revision this project has proposed. GIL saves the bound one when
+    /// a Verify opens; a file holding one of the others is an earlier save of its own.
+    pub(crate) fn plan_documents(&self) -> Vec<String> {
+        self.approved_plan().map(|state| state.proposals.iter().map(Proposal::document).collect()).unwrap_or_default()
+    }
     pub fn plan_document(&self) -> Option<String> {
         let state = self.approved_plan()?;
         let e = state
@@ -900,4 +1178,69 @@ pub(crate) fn report_text(report: &Report) -> String {
             )
         })
         .collect()
+}
+
+
+/// Whether this Experiment solved the item it served: it closed as a success, and its Analysis set
+/// what it saw beside the approved item's observation as `same`. A success of a check easier than
+/// the item (a stand-in, a narrower benchmark) closed Chains as successes with the graded criterion
+/// never observed (2026-11-30); it leaves the item unsolved, so a later Interview asks what is left
+/// untried. An Analysis written before `against_item` existed counts as `same`.
+fn solves_item(cycle: &crate::Cycle) -> bool {
+    if !cycle.is_closed() || cycle.report().and_then(|report| report.get("verdict")) != Some("success") { return false; }
+    let against = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis)
+        .and_then(|node| node.report.as_ref()).and_then(|report| report.get("against_item"));
+    against.is_none_or(says_same)
+}
+
+#[cfg(test)]
+mod none_tests {
+    use super::{said_none, says_same};
+
+    /// untried is written for each unsolved item, so "SPEED: none" is a none. It closed the
+    /// Interpretation as a closing one and then refused the proposal as something still to try
+    /// (2026-11-30).
+    #[test]
+    fn a_none_written_for_each_item_is_a_none() {
+        assert_eq!(said_none("none"), Some(""));
+        assert_eq!(said_none("none — the grader is hidden"), Some("the grader is hidden"));
+        assert!(said_none("SPEED: none").is_some());
+        assert!(said_none("SPEED: none\nAPI: none — every method was compared").is_some());
+        assert!(said_none("SPEED: none; API: None.").is_some());
+        assert_eq!(said_none("SPEED: none"), Some(""), "no reason is given, so why_nothing_more is still asked for");
+        assert!(said_none("SPEED: none — the seeds are hidden").is_some_and(|why| !why.is_empty()));
+        assert!(said_none("SPEED: none\nAPI: run the full differential suite").is_none(), "one item still has a method");
+        assert!(said_none("nonexistent edge cases").is_none());
+        assert!(said_none("SPEED: rerun on isomorphic pairs").is_none());
+        // A field sent as a list is stored as points.
+        assert!(said_none("- SPEED: none\n- API: none").is_some());
+        assert!(said_none("- none — the grader is hidden").is_some());
+        assert!(said_none("- SPEED: none\n- API: run the suite").is_none());
+    }
+
+    #[test]
+    fn same_written_as_a_point_is_same() {
+        assert!(says_same("same"));
+        assert!(says_same("- same\n- seen on the grader's own kind of input"));
+        assert!(says_same("Same: the full suite"));
+        assert!(!says_same("- narrower: mocked form"));
+        assert!(!says_same("sameish"));
+    }
+}
+
+#[cfg(test)]
+mod copy_tests {
+    /// A copied item that differs late in a long observation showed two excerpts cut before the
+    /// difference, under the stored name `done_when` (two wasted proposals, 2026-11-30).
+    #[test]
+    fn a_changed_copy_shows_the_difference_under_its_wire_name() {
+        let head = "Differential checks agree on is_isomorphic, returned mapping validity, and complete all-isomorphism mapping sets for directed graphs, undirected graphs, ";
+        let stored = format!("{head}isolated and empty graphs.");
+        let received = format!("{head}isolates, empties.");
+        let (a, b) = super::around_difference(&stored, &received);
+        assert!(a.contains("isolated and empty") && b.contains("isolates, empties"), "{a} / {b}");
+        assert!(a.starts_with('…') && b.starts_with('…'), "{a} / {b}");
+        let short = super::around_difference("abc", "abd");
+        assert_eq!(short, ("\"abc\"".to_string(), "\"abd\"".to_string()));
+    }
 }

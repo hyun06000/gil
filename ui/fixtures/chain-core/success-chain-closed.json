@@ -29,12 +29,48 @@
       "report": {
         "fields": [
           {
+            "name": "anti_goals",
+            "value": "none in a fixture"
+          },
+          {
+            "name": "edge_cases",
+            "value": "none in a fixture"
+          },
+          {
+            "name": "hardest",
+            "value": "nothing in a fixture"
+          },
+          {
             "name": "interpretation",
             "value": "항목별 파일 증거를 남기며 보고서를 만든다"
           },
           {
+            "name": "major_problems",
+            "value": "M1: the fixture's result — judged by the fixture's check"
+          },
+          {
+            "name": "not_observable_here",
+            "value": "none"
+          },
+          {
+            "name": "outside_record",
+            "value": "none"
+          },
+          {
             "name": "unresolved",
             "value": "없음"
+          },
+          {
+            "name": "untried",
+            "value": "none"
+          },
+          {
+            "name": "whole_check",
+            "value": "cycle:C1 cycle:C2 cycle:C3 cycle:C4 cycle:C5 cycle:C6 cycle:C7 cycle:C8 cycle:C9 cycle:C10 cycle:C11 cycle:C12 cycle:C13 cycle:C14 cycle:C15 cycle:C16 cycle:C17 cycle:C18 cycle:C19 cycle:C20 cycle:C21 cycle:C22 cycle:C23 cycle:C24 cycle:C25 cycle:C26 cycle:C27 cycle:C28 cycle:C29 cycle:C30 cycle:C31 cycle:C32 cycle:C33 cycle:C34 cycle:C35 cycle:C36 cycle:C37 cycle:C38 cycle:C39 cycle:C40 cycle:C41 cycle:C42 cycle:C43 cycle:C44 cycle:C45 cycle:C46 cycle:C47 cycle:C48 cycle:C49 cycle:C50 cycle:C51 cycle:C52 cycle:C53 cycle:C54 cycle:C55 cycle:C56 cycle:C57 cycle:C58 cycle:C59 cycle:C60"
+          },
+          {
+            "name": "why_nothing_more",
+            "value": "a fixture has nothing more to try"
           }
         ]
       },
@@ -61,7 +97,7 @@
           },
           {
             "name": "plan_digest",
-            "value": "23c69fda1426513997335467ffb9e9402379f48440d6d504316ac509528e54b7"
+            "value": "115672cc88b8cf6ee40bf6892444f2dfde7c31994af3d7711f188a436e4465b3"
           },
           {
             "name": "plan_revision",
@@ -133,6 +169,10 @@
       "report": {
         "fields": [
           {
+            "name": "change",
+            "value": "write the fixture's files"
+          },
+          {
             "name": "guardrail",
             "value": "No user files"
           },
@@ -156,12 +196,20 @@
       "report": {
         "fields": [
           {
+            "name": "command",
+            "value": "the fixture's write"
+          },
+          {
             "name": "evidence_files",
             "value": "evidence.png"
           },
           {
             "name": "execution",
             "value": "Generated one synthetic gray pixel"
+          },
+          {
+            "name": "observed",
+            "value": "the fixture's file"
           },
           {
             "name": "plan_document",
@@ -183,6 +231,10 @@
       "report": {
         "fields": [
           {
+            "name": "against_item",
+            "value": "same"
+          },
+          {
             "name": "evidence.verify_ref",
             "value": "step:C2/S3"
           },
@@ -200,11 +252,15 @@
           },
           {
             "name": "problem_solved",
-            "value": "yes"
+            "value": "true"
           },
           {
             "name": "success_condition_met",
-            "value": "yes"
+            "value": "true"
+          },
+          {
+            "name": "unverified",
+            "value": "none"
           }
         ]
       },
@@ -272,12 +328,48 @@
       "report": {
         "fields": [
           {
+            "name": "anti_goals",
+            "value": "none in a fixture"
+          },
+          {
+            "name": "edge_cases",
+            "value": "none in a fixture"
+          },
+          {
+            "name": "hardest",
+            "value": "nothing in a fixture"
+          },
+          {
             "name": "interpretation",
             "value": "항목별 파일 증거를 남기며 보고서를 만든다"
           },
           {
+            "name": "major_problems",
+            "value": "M1: the fixture's result — judged by the fixture's check"
+          },
+          {
+            "name": "not_observable_here",
+            "value": "none"
+          },
+          {
+            "name": "outside_record",
+            "value": "none"
+          },
+          {
             "name": "unresolved",
             "value": "없음"
+          },
+          {
+            "name": "untried",
+            "value": "none"
+          },
+          {
+            "name": "whole_check",
+            "value": "cycle:C1 cycle:C2 cycle:C3 cycle:C4 cycle:C5 cycle:C6 cycle:C7 cycle:C8 cycle:C9 cycle:C10 cycle:C11 cycle:C12 cycle:C13 cycle:C14 cycle:C15 cycle:C16 cycle:C17 cycle:C18 cycle:C19 cycle:C20 cycle:C21 cycle:C22 cycle:C23 cycle:C24 cycle:C25 cycle:C26 cycle:C27 cycle:C28 cycle:C29 cycle:C30 cycle:C31 cycle:C32 cycle:C33 cycle:C34 cycle:C35 cycle:C36 cycle:C37 cycle:C38 cycle:C39 cycle:C40 cycle:C41 cycle:C42 cycle:C43 cycle:C44 cycle:C45 cycle:C46 cycle:C47 cycle:C48 cycle:C49 cycle:C50 cycle:C51 cycle:C52 cycle:C53 cycle:C54 cycle:C55 cycle:C56 cycle:C57 cycle:C58 cycle:C59 cycle:C60"
+          },
+          {
+            "name": "why_nothing_more",
+            "value": "a fixture has nothing more to try"
           }
         ]
       },
@@ -308,7 +400,7 @@
           },
           {
             "name": "plan_digest",
-            "value": "7547e0d1588dc192ef4ba73cfd8579c0fabbbadf5799f579c92b87bf8bb9214c"
+            "value": "68d88cf94705ec91e000347357f3ec78534fd186d31b86d62457d5a6699b366c"
           },
           {
             "name": "plan_revision",
@@ -358,12 +450,15 @@
   },
   "plan": {
     "active_plan": {
-      "digest": "7547e0d1588dc192ef4ba73cfd8579c0fabbbadf5799f579c92b87bf8bb9214c",
+      "digest": "68d88cf94705ec91e000347357f3ec78534fd186d31b86d62457d5a6699b366c",
       "items": [
         {
-          "done_when": "evidence 파일에 항목 A 결과가 저장된다",
+          "command": "cat evidence/result.md",
           "id": "A",
-          "question": "항목 A을 합성 자료로 확인한다"
+          "observation": "evidence 파일에 항목 A 결과가 저장된다",
+          "part_of": "M1",
+          "question": "항목 A을 합성 자료로 확인한다",
+          "source": "the synthetic request of this test"
         }
       ],
       "revision": 2,
@@ -390,7 +485,7 @@
         "revision": 1
       }
     ],
-    "next": "Chain이 닫혔다. 새 주제가 있을 때만 gil_open(kind: chain)을 명시적으로 호출한다. gil_start는 부르지 않는다.\n새 Interview 제안은 active_plan.items 전체(실행된 항목 포함)를 원문 그대로 복사하고 새 ID를 추가한다. 순서와 scope는 새 승인으로 바꿀 수 있지만 기존 항목의 question/done_when은 바꿀 수 없다. active_plan은 실행 가능한 승인 판이며 아직 없으면 null이다. document는 Experiment를 열 때 바인딩된 승인 판의 UTF-8 원문이다. 바인딩 전에는 null이며 조회·실패한 close가 생성하지 않는다. 현재 Experiment에 바인딩이 있는데 null이면 요약을 만들어 쓰지 말고 현재 연결·상태를 확인한다. 파일 저장은 실제 열린 Verify에서만 한다. 한 Experiment는 current_item 하나에만 연결된다. executed_cycles는 열기 바인딩이며 성공 증명은 해당 Cycle Report다.",
+    "next": "Chain이 닫혔다. 새 주제가 있을 때만 gil_open(kind: chain)을 명시적으로 호출한다. gil_start는 부르지 않는다.\n새 Interview 제안은 active_plan.items 전체(실행된 항목 포함)를 원문 그대로 복사하고 새 ID를 추가한다. 순서와 scope는 새 승인으로 바꿀 수 있지만 기존 항목의 question/observation은 바꿀 수 없다. active_plan은 실행 가능한 승인 판이며 아직 없으면 null이다. document는 Experiment를 열 때 바인딩된 승인 판의 UTF-8 원문이다. 바인딩 전에는 null이며 조회·실패한 close가 생성하지 않는다. 현재 Experiment에 바인딩이 있는데 null이면 요약을 만들어 쓰지 말고 현재 연결·상태를 확인한다. 파일 저장은 실제 열린 Verify에서만 한다. 한 Experiment는 current_item 하나에만 연결된다. executed_cycles는 열기 바인딩이며 성공 증명은 해당 Cycle Report다.",
     "pending": [],
     "proposal": null,
     "reinterview_requests": [],
@@ -413,8 +508,12 @@
       "journey_ref": "journey:X1@J13",
       "parent_chain_ref": null,
       "report": {
+        "analysis": "the fixture's result",
         "closing_synthesis_ref": "step:C3/S3",
         "handoff_summary": "Synthetic success: pixel experiment succeeded; Chain verdict is a separate approved conclusion.\nRemaining question: broader input coverage.\nLiteral text: <script>window.chainFixtureInjected=1</script>",
+        "next_direction.action": "end",
+        "next_direction.reason": "the fixture ends here",
+        "reflection": "nothing to change in a fixture",
         "verdict": "success"
       },
       "state": "closed"
@@ -434,8 +533,12 @@
         "journey_ref": "journey:X1@J13",
         "parent_chain_ref": null,
         "report": {
+          "analysis": "the fixture's result",
           "closing_synthesis_ref": "step:C3/S3",
           "handoff_summary": "Synthetic success: pixel experiment succeeded; Chain verdict is a separate approved conclusion.\nRemaining question: broader input coverage.\nLiteral text: <script>window.chainFixtureInjected=1</script>",
+          "next_direction.action": "end",
+          "next_direction.reason": "the fixture ends here",
+          "reflection": "nothing to change in a fixture",
           "verdict": "success"
         },
         "state": "closed"

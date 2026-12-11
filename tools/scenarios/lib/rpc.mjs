@@ -2,6 +2,7 @@
 // Node standard library only. The binary path is always passed explicitly by the caller;
 // this module never consults PATH, GIL_BINARY or an installed Core.
 import { spawn } from 'node:child_process';
+import { wireArguments } from '../../ci/mcp-body.mjs';
 import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 
@@ -153,7 +154,8 @@ export class CoreClient {
   }
   /** tools/call convenience: {frame, result, error, ok, structured} */
   async call(name, args, options) {
-    const frame = await this.request('tools/call', { name, arguments: args }, options);
+    // Report text in a contract or report goes out as the object the wire takes (tools/ci/mcp-body.mjs).
+    const frame = await this.request('tools/call', { name, arguments: wireArguments(name, args) }, options);
     const result = frame.result ?? null;
     const structured = result?.structuredContent ?? null;
     const ok = !frame.error && result && result.isError !== true && (structured === null || structured.ok !== false);

@@ -148,6 +148,7 @@ pub fn valid_input(tool: &Tool, input: &Value) -> bool {
             if !canonical { return false; }
         }
     }
+    if super::unattended::NAMES.contains(&tool.name.as_ref()) { return super::unattended::valid(tool.name.as_ref(), input); }
     #[cfg(feature = "product-safety")]
     if tool.name.starts_with("gil_revisit_") { return super::recovery::valid(tool.name.as_ref(), input); }
     #[cfg(all(feature = "tracking-policy", unix))]
@@ -209,10 +210,10 @@ pub fn valid_input(tool: &Tool, input: &Value) -> bool {
 /// was closed. Field grammar itself stays with Core; this only describes the wire shape.
 pub fn rejection(tool: &Tool, input: &Value) -> String {
     if tool.name == "gil_close" && input.get("contract").is_some() {
-        return "gil_close: unknown field 'contract'. Use 'report' for the Report string; 'contract' belongs to gil_open. Keep the same body in report, preserving expected_owner/visuals when required. Nothing was closed. Read gil_help({project_root, topic: \"close\"}) for the current Report fields.".into();
+        return "gil_close: unknown field 'contract'. Use 'report' for the Report object of string fields; 'contract' belongs to gil_open. Keep the same body in report, preserving expected_owner/visuals when required. Nothing was closed. Read gil_help({project_root, topic: \"close\"}) for the current Report fields.".into();
     }
     if tool.name == "gil_open" && input.get("report").is_some() {
-        return "gil_open: unknown field 'report'. Use 'contract' for the action contract string (objective, next_action, done_when); 'report' belongs to gil_close. Nothing was opened.".into();
+        return "gil_open: unknown field 'report'. Use 'contract' for the action contract object {objective, next_action, done_when}; 'report' belongs to gil_close. Nothing was opened.".into();
     }
     if tool.name == "gil_close" {
         if let Some(hint) = unachieved_rejection(input) { return hint.into(); }
@@ -220,11 +221,36 @@ pub fn rejection(tool: &Tool, input: &Value) -> String {
     // The outer argument is missing, not a field inside the body: say so before Core's Report
     // grammar would describe it as missing Report fields.
     if tool.name == "gil_close" && input.as_object().is_some_and(|object| !object.contains_key("report")) {
-        return "gil_close: 'report' is missing. Send project_root and the Report string for the current Step or Cycle in report. Include expected_owner and visuals when a typed close is required. This call was not executed. Nothing was closed. Read gil_help({project_root, topic: \"close\"}) for the current Report fields, then send one corrected call.".into();
+        return "gil_close: 'report' is missing. Send project_root and the Report object (string fields) for the current Step or Cycle in report. Include expected_owner and visuals when a typed close is required. This call was not executed. Nothing was closed. Read gil_help({project_root, topic: \"close\"}) for the current Report fields, then send one corrected call.".into();
+    }
+    // An argument gil_close does not take is named: a Report field sent beside report was refused
+    // as "invalid arguments" alone and resent twice (2026-11-30). Only the name is echoed.
+    if tool.name == "gil_close" && let Some(object) = input.as_object() {
+        let known = ["project_root", "report", "expected_owner", "visuals", super::actions::UNACHIEVED_WILL];
+        if let Some(name) = object.keys().find(|name| !known.contains(&name.as_str())).filter(|name| name.len() <= 64 && name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))) {
+            return format!("gil_close: unknown argument '{name}'. gil_close takes {{project_root, report}}; a Report field such as '{name}' goes inside report with the others. Nothing was closed. Send the same call with it moved inside report.");
+        }
+    }
+    // expected_owner without visuals is not an image request: told that fixing visuals gets the same
+    // refusal, an agent that had sent none resent the same close three times (2026-12-10, B24).
+    #[cfg(feature = "visual-authoring")]
+    if tool.name == "gil_close" && input.get("expected_owner").is_some() && input.get("visuals").is_none() && super::authoring::keeps_no_images(input) {
+        return crate::locale::text("authoring.owner_without_images").to_owned();
+    }
+    #[cfg(feature = "visual-authoring")]
+    if tool.name == "gil_close" && (input.get("expected_owner").is_some() || input.get("visuals").is_some()) && super::authoring::keeps_no_images(input) {
+        return crate::locale::text("authoring.visual_upgrade_required").to_owned();
     }
     #[cfg(feature = "visual-authoring")]
     if tool.name == "gil_close" && input.get("expected_owner").is_some() && input.get("visuals").is_some() {
         return super::authoring::rejection(input);
+    }
+    // The one argument every project tool takes, named when it is missing: "call gil_revisit once,
+    // with no arguments" was read literally and {} heard only "Invalid GIL tool arguments" (2026-12-01).
+    let requires_root = tool.input_schema.get("required").and_then(Value::as_array)
+        .is_some_and(|required| required.iter().any(|key| key == "project_root"));
+    if requires_root && input.as_object().is_some_and(|object| !object.contains_key("project_root")) {
+        return format!("{}: 'project_root' is missing. Every project tool takes the absolute project folder as project_root, even when nothing else is needed. Nothing was changed. Send the same call with project_root.", tool.name);
     }
     rejection_hint(tool, input).to_string()
 }
@@ -245,7 +271,7 @@ fn rejection_hint(tool: &Tool, input: &Value) -> &'static str {
         return if input.get("draft").is_none() {
             "gil_plan_propose: 'draft' is missing. The call takes exactly {project_root, draft}; scope, items and synthesis belong inside draft, never at the top level, and exploration_checklist is a string field inside synthesis (item IDs, one per line). Nothing was recorded; wrap the same content in draft and send one corrected call."
         } else {
-            "gil_plan_propose: invalid arguments with 'draft' present. The call takes exactly {project_root, draft}; project_root must be an absolute string. draft takes exactly {scope, items, synthesis}. scope has five string fields: goal, in_scope, out_of_scope, constraints, success_criteria. items is an array (1–64) of {id, question, done_when}, all strings. No extra fields at the top level, in draft, scope or an item. synthesis is a map of string-valued Report fields: statement, basis_refs, exploration_checklist, plus chain_verdict (success or failure) for Closing; omit approved, plan_revision and plan_digest. The call must fit within 72 KiB. Nothing was recorded; correct the call instead of repeating it."
+            "gil_plan_propose: invalid arguments with 'draft' present. The call takes exactly {project_root, draft}; project_root must be an absolute string. draft takes exactly {scope, items, synthesis}. scope has five string fields: goal, in_scope, out_of_scope, constraints, success_criteria. items is an array (1–64) of {id, part_of, question, observation, command, source}, all nonblank strings; part_of names the major problem from the Interpretation that the item belongs to. No extra fields at the top level, in draft, scope or an item. synthesis is a map of string-valued Report fields: statement, basis_refs, exploration_checklist, plus chain_verdict (success or failure) for Closing; omit approved, plan_revision and plan_digest. The call must fit within 72 KiB. Nothing was recorded; correct the call instead of repeating it."
         };
     }
     #[cfg(feature = "exploration-flow")]
@@ -265,16 +291,26 @@ fn rejection_hint(tool: &Tool, input: &Value) -> &'static str {
         return "gil_close: this GIL accepts only the text contract {project_root, report}; 'visuals' and 'expected_owner' are not supported here and were not silently dropped. Nothing was closed. Send the ordinary close, or use an image-capable GIL; never migrate or convert records to work around this.";
     }
     match (owner, visuals) {
-        (true, false) => "gil_close: 'expected_owner' was given without 'visuals'. This call was not executed. Nothing was closed. Ordinary close takes exactly {project_root, report}: every step, Verify included, of a project whose storage format has no visual registry (an even format number), and non-Verify steps of a visual-format project (an odd format number) that cite no stored images. Typed close takes {project_root, report, expected_owner:{kind,ref}, visuals:{attachments,uses,declaration}} together: every visual-format Verify (empty arrays and declaration not_needed/missing when there are no images) and any visual-format report that cites stored images. Read gil_status/gil_context for the actual open step, then send one corrected call in the shape that step requires.",
+        (true, false) => "gil_close: 'expected_owner' was given without 'visuals'. This call was not executed. Nothing was closed. A project that keeps no images in its reports, the usual case, takes {project_root, report} only, at every step: leave expected_owner out and send the same report; adding visuals is refused there as well. Ordinary close takes exactly {project_root, report}: every step, Verify included, of a project whose storage format has no visual registry (an even format number), and non-Verify steps of a visual-format project (an odd format number) that cite no stored images. Typed close takes {project_root, report, expected_owner:{kind,ref}, visuals:{attachments,uses,declaration}} together: every visual-format Verify (empty arrays and declaration not_needed/missing when there are no images) and any visual-format report that cites stored images. Read gil_status/gil_context for the actual open step, then send one corrected call in the shape that step requires.",
         (false, true) => "gil_close: 'visuals' was given without 'expected_owner' {kind, ref}. This call was not executed. Nothing was closed. Ordinary close takes exactly {project_root, report} (every step, Verify included, of an even-format project without the visual registry; non-Verify steps of an odd visual-format project without stored-image citations); typed close takes {project_root, report, expected_owner, visuals} together (every visual-format Verify, even without images, and any visual-format report citing stored images). Read gil_status/gil_context for the actual open step, then send one corrected call.",
         (true, true) => "gil_close: 'expected_owner' and 'visuals' are present but malformed. Read gil_status for the actual open owner; declaration must not be null; a Verify needs exactly one declaration (attached with uses, not_needed with a reason and no uses, missing with reason and follow_up); at most 8 attachments/uses with unique keys; report up to 256 KiB. Nothing was closed; correct the call instead of repeating it.",
-        (false, false) => "gil_close: invalid arguments. Expected {project_root (absolute string), report (string)}. Nothing was closed.",
+        (false, false) => "gil_close: invalid arguments. Expected {project_root (absolute string), report (object of string fields)}; expected_owner and visuals only together and only in a project that keeps image reports. Nothing was closed.",
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Report field sent beside report was refused as "invalid arguments" without its name; the
+    /// agent resent it twice, the second time turning its lists back into strings (2026-11-30).
+    #[test]
+    fn a_report_field_sent_beside_the_report_is_named() {
+        let close = tools().iter().find(|t| t.name == "gil_close").unwrap();
+        let input = serde_json::json!({"project_root":"/p","report":{"result":"ok"},"plan_document":"plan/approved-plan.md"});
+        let said = rejection(close, &input);
+        assert!(said.contains("'plan_document'") && said.contains("inside report") && !said.contains("approved-plan.md"), "{said}");
+    }
     #[test]
     fn action_extras_are_rejected_before_reports_or_typed_visuals_are_dispatched() {
         for (name, wrong, right) in [("gil_close", "contract", "report"), ("gil_open", "report", "contract")] {
@@ -354,7 +390,8 @@ mod tests {
         } else {
             assert!(rejection(close,&owner_only).contains("text contract"));
         }
-        assert_eq!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({})),"Invalid GIL tool arguments");
+        assert!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({})).starts_with("gil_status: 'project_root' is missing."));
+        assert_eq!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({"project_root":7})),"Invalid GIL tool arguments");
     }
     #[cfg(feature = "approved-plan")]
     #[test]
@@ -380,6 +417,8 @@ mod tests {
             assert!(!valid_input(propose, &input), "extra field at {pointer}");
             let said = rejection(propose, &input);
             assert!(said.contains("invalid arguments with 'draft' present") && said.contains("chain_verdict"));
+            // The tree refusal asks for part_of, so the shape refusal must not leave it out (2026-11-30).
+            assert!(said.contains("{id, part_of, question, observation, command, source}"), "{said}");
             assert!(!said.contains(secret));
         }
         for pointer in ["/project_root", "/draft/scope/goal", "/draft/items/0/id", "/draft/synthesis/statement"] {

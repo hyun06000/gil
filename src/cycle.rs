@@ -48,17 +48,38 @@ pub enum CycleKind {
     /// 사용자의 의도를 문장으로 만들고 인간의 승인을 받는다. 프로젝트의 첫 Cycle 이다.
     Interview,
     Experiment,
+    /// 사용자에게 **세계가 어떠한가**를 묻는다 — 주어진 데이터와 코드, 실제 입력의 출처, 먼저 볼 곳.
+    /// 승인받을 제안이 없으므로 Synthesis 가 없다. 세계를 바꾸지 않는다(`world-cycles` 개발 프로필).
+    Survey,
+    /// 세계를 **직접 읽고 돌려 본다.** Verify 가 세계를 찍지만 바뀐 것은 증거 파일뿐이어야 한다.
+    /// 가설이 없으므로 실패 판정이 없다(`world-cycles` 개발 프로필).
+    Explore,
 }
 
 impl CycleKind {
     /// 모든 종류. 시험이 전수로 훑을 때 쓴다.
+    #[cfg(not(feature = "world-cycles"))]
     pub const ALL: [CycleKind; 2] = [CycleKind::Interview, CycleKind::Experiment];
+    /// 모든 종류. 시험이 전수로 훑을 때 쓴다.
+    #[cfg(feature = "world-cycles")]
+    pub const ALL: [CycleKind; 4] = [CycleKind::Interview, CycleKind::Experiment, CycleKind::Survey, CycleKind::Explore];
+
+    /// 이 빌드가 Chain 의 첫 Cycle 로 여는 종류. `world-cycles` 에서는 사용자가 아는 세계를 먼저 꺼낸다.
+    pub const ROOT: CycleKind = if cfg!(feature = "world-cycles") { CycleKind::Survey } else { CycleKind::Interview };
+
+    /// **사용자에게 묻는 Cycle** — 세계를 물려받고 그대로 넘긴다. Verify 가 없다.
+    pub fn asks_user(self) -> bool { matches!(self, CycleKind::Interview | CycleKind::Survey) }
+
+    /// **세계를 읽기만 하는 두 종류** — 계획에 묶이지 않고 `success` 로만 닫힌다.
+    pub fn reads_world(self) -> bool { matches!(self, CycleKind::Survey | CycleKind::Explore) }
 
     /// `gil-spec.yaml` 에 적히는 이름.
     pub fn as_str(self) -> &'static str {
         match self {
             CycleKind::Interview => "interview",
             CycleKind::Experiment => "experiment",
+            CycleKind::Survey => "survey",
+            CycleKind::Explore => "explore",
         }
     }
 

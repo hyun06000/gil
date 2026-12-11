@@ -244,7 +244,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    `draft.scope`/`draft.items`/`draft.synthesis`) leads with the goal, this scope, the key
    constraints and the decisions to confirm, as short statements the user can accept or correct at
    a glance; the ordered items follow. Each `question` is one problem that can be performed and
-   checked, and each `done_when` is that problem's observable completion; say the needed inputs, the
+   checked, and each `observation` is the one observation that decides it; say the needed inputs, the
    prerequisite, the first action and the check beside it, briefly. The first item must be
    startable now with the material, permissions and scope at hand; when a prerequisite is
    unconfirmed, a small item that checks it comes first, and later items that need an earlier
@@ -254,7 +254,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    Question/Interpretation refs in `basis_refs`. Brevity drops no constraint, risk, uncertainty or
    approval scope, and the existing scope/items/synthesis shape is unchanged. Under the exploration
    contract (rule 3) the items are the requirements themselves: each `question` is a question to
-   answer and each `done_when` the criteria the user will judge it by. Agree on the data scope,
+   answer and each `observation` the criteria the user will judge it by. Agree on the data scope,
    the quality of evidence and how limits will be reported; do not fix the answer or enumerate the
    experiments and their order in advance. Choose the next call
    from the **current recorded state**, not from the beginning of the sequence:
@@ -298,7 +298,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    approved `items` are stable requirements — the question to answer and its judgment criteria —
    not an execution queue. Nothing is bound automatically and no order is imposed:
    - Open each Experiment with its requirement link in `contract`:
-     `gil_open(kind: "experiment", contract: "plan_revision: …\nplan_digest: …\nrequirement_id: …\nrelevance: …\nreadiness: …\nuncertainty: …")`.
+     `gil_open(kind: "experiment", contract: {"plan_revision": "…", "plan_digest": "…", "requirement_id": "…", "relevance": "…", "readiness": "…", "uncertainty": "…"})`.
      Copy `gil_plan_read.experiment_link`, keep one `requirement_id`, and write the three
      statements yourself from what has been observed: why this question serves that requirement,
      which inputs and earlier results are actually at hand, and which uncertainty it reduces. The
@@ -366,7 +366,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    | The open Experiment Step's contracted action cannot be carried out (schema offers `unachieved_will`, format 8/9 only) | Write what was done, what blocked it and what stays unverified in the Report (Verify: save it and list it in `evidence_files`), then `gil_close` with `unachieved_will: <active Will>`. Continue with the remaining Steps; Outcome is `failure` · `close_cycle` |
    | Outcome is closed but the Experiment Cycle is still open | `gil_close` with the Cycle Report |
    | Cycle closed `success` | `gil_open` the next Experiment (next independent question; exploration contract: linked to the same or another approved requirement — the success completed no requirement) or Interview. When no work remains and the project has a Chain, the Closing Interview and Chain Report follow; a chat summary alone never completes the project, and that Interview's first message shows the result before asking to close |
-   | Cycle closed `failure` · `revisit` | When the Core receipt requires Monitor approval, open Monitor and wait for the user's “Preserve and revisit” (보존 후 되돌아가기) button after reviewing file changes; do not call App-only tools or invent consent. After confirmed recovery, `gil_open` a new Cycle. Otherwise follow the connected Core receipt; never bypass a product refusal |
+   | Cycle closed `failure` · `revisit` | Call `gil_revisit` once: it preserves the changed files, returns the working folder to the target world and moves the position. No approval is awaited and no person takes part. After the recovery, `gil_open` a new Cycle. Follow the connected Core receipt; never bypass a product refusal |
 
    A closed Hypothesis or a prepared Verify contract does not mean Verify is open. Do not change
    project files first and then open Verify to record work already performed. This also applies between
@@ -424,8 +424,8 @@ This does not require author tracking, write hooks or a new Snapshot for every n
      Hypothesis in the same Experiment, an in-Experiment revisit and `success` are refused. Try
      again in the next Experiment after the recovery. An Experiment without an unachieved end
      keeps its ordinary repetition (next Hypothesis, sibling revisit).
-   - The failure verdict is not a recovery approval and closes no Chain: the existing Monitor
-     approval, target checks and product recovery limits apply unchanged.
+   - The failure verdict does not go back by itself and closes no Chain: `gil_revisit` carries the
+     declared revisit out, and its target checks and product recovery limits apply unchanged.
    Include `evidence_files` in its Report: 1–32 unique safe project-relative file paths. Every
    listed file must be nonempty in the Snapshot, and at least one must be new or changed from the
    baseline. One file: `evidence_files: evidence/result.md`. Multiple files use this Report syntax:
@@ -547,16 +547,24 @@ This does not require author tracking, write hooks or a new Snapshot for every n
      {"project_root": "<absolute path>",
       "draft": {
         "scope": {"goal": "…", "in_scope": "…", "out_of_scope": "…", "constraints": "…", "success_criteria": "…"},
-        "items": [{"id": "A", "question": "…", "done_when": "…"}],
+        "items": [{"id": "A", "part_of": "M1", "question": "…", "observation": "…", "command": "…", "source": "…"}],
         "synthesis": {"statement": "…", "basis_refs": "step:C1/S1\nstep:C1/S2", "exploration_checklist": "A"}}}
      ```
 
      `scope` has those five string fields (write `none`, or its equivalent in the user's language, rather than leaving one empty); `items`
-     is the ordered checklist (1–64) of `id`, `question`, `done_when`; `synthesis` holds the
+     is the ordered checklist (1–64) of `id`, `question`, `observation`, `command`, `source` and,
+     where the Interpretation wrote `major_problems`, `part_of`; `synthesis` holds the
      Synthesis Report fields as strings, where `exploration_checklist` lists the item IDs in the same
-     order, one per line. Replace the example's basis refs with the actual closed Question and
+     order, one per line. `question` is one yes/no question; `observation` is the ONE observation
+     that decides it (two observations are two items); `command` is the command that makes that
+     observation here, and when none can yet, making the means to observe it is an item of its own
+     that comes first; `source` quotes the sentence of the user's request the item comes from. In
+     the first plan of a Chain whose Interpretation listed `major_problems` (`M1: …` lines), every
+     item names its major problem in `part_of`, optionally followed by a branch (`M2 > timestamps`),
+     and every major problem has at least one item; a later plan may leave `part_of` out. There is
+     no `done_when` in an item. Replace the example's basis refs with the actual closed Question and
      Interpretation refs in the current Synthesis lineage. From the first proposal, each item is one
-     performable, checkable problem with an observable `done_when` (rule 2); Core does not judge
+     performable, checkable problem with an observable `observation` (rule 2); Core does not judge
      problem size, so write it right rather than expecting a refusal. `basis_refs` is a nonempty newline-separated
      string of unique canonical `step:Cn/Sm` references, one per line, in this same Interview only.
      Do not add commas, prose, Cycle references, other-Cycle steps, open steps or abandoned branches.
@@ -571,7 +579,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
      in an Interview where `document` is null. Copy every existing item verbatim, then insert
      new IDs and update `exploration_checklist` in that order. Never reconstruct item text
      from memory or send only new items. Scope and order may change with a new approval;
-     existing `question`/`done_when` may not. `active_plan: null` means no executable approved
+     existing `question`/`observation` may not. `active_plan: null` means no executable approved
      revision yet; a pending proposal is separate. `document` keeps its Experiment binding meaning.
      Never write `approved`, `plan_revision` or `plan_digest`: Core adds them.
    - **End the turn and wait for the Monitor button.** Chat agreement is not approval. While
@@ -616,7 +624,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
      evidence to leave an unfinished Step. If the item cannot be finished, close truthfully with an
      interruption observation or, where the record supports it, an unachieved end (rule 4). After
      a `failure` · `revisit` close, show the preserved
-     partial results before the Monitor recovery removes them from the folder (they stay in the
+     partial results before the recovery removes them from the folder (they stay in the
      Snapshot and the preserved location). Keeping the partial results in place and continuing is
      not a recorded transition yet, and cancelling, splitting or replacing an approved item is not
      either: the next plan keeps the interrupted item verbatim and adds or reorders items. A large
@@ -689,12 +697,12 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    | `gil_start` refused because a project exists | Read `gil_context` once and continue there; never start again |
    | Close response lost or uncertain | Read `gil_status`/`gil_context`; close again only if the step is still open. For an `unachieved_will` close, format 8/9 status and context show the last ended Will and its result; a resend whose Will already ended is refused with that Step and result and changes nothing |
    | `unachieved_will` refused | Nothing was closed. Not the active Will: read `gil_status` for the active one. Already ended: the end is on record, do not resend. Interview: keep waiting. Format 4–7: the project cannot record it — keep the Step open or use the interruption observation; a format 6/7 project is converted only through the reviewed, user-approved transition where the schema offers it (rule 4) |
-   | `gil_close` input/Report rejected | The refusal names the missing or invalid field and shows the current input skeleton: put the Report STRING in `report`, not `contract` (the latter is for `gil_open`), fix only those fields and resend once; no manual lookup is needed for a field the refusal already shows. Read `gil_help({project_root, topic: "close"})` only when the refusal shows no skeleton or the position may have changed; do not run a PATH `gil` binary that may be a different build. Preserve typed `expected_owner`/`visuals` when required. |
+   | `gil_close` input/Report rejected | The refusal names the missing or invalid field and shows the current input skeleton: put the Report OBJECT (string fields, e.g. `{"execution": "…", "result": "…"}`) in `report`, not `contract` (the latter is for `gil_open`), fix only those fields and resend once; no manual lookup is needed for a field the refusal already shows. Read `gil_help({project_root, topic: "close"})` only when the refusal shows no skeleton or the position may have changed; do not run a PATH `gil` binary that may be a different build. Preserve typed `expected_owner`/`visuals` when required. |
    | `gil_close`/`gil_open` refused with an approved-plan reason (`Approved plan:` / `승인 계획:` in the reason) | Not an input error: do not fix and resend the same call. Read `gil_plan_read` once and follow the next action its reply names. For an actually open Synthesis: no proposal → `gil_plan_propose`; waiting → end the turn and wait for the Monitor button; approved → `gil_close` with `close_report` verbatim; changes requested → `close_report` (`approved: no`), then a Question. Never write `approved` yourself |
    | Plan decision or save result uncertain | `gil_plan_read`; never assume approval or re-propose blindly. Three states differ: approval still needed (wait), approval recorded (`receipt.decision`), save result unknown (read again; do not re-propose) |
    | Approved earlier, proposal edited since | Read the current revision/digest and receipt with gil_plan_read. Do not infer that the old approval is gone from history: it remains bound to its original revision/digest and does not approve the edited revision. Wait only if the current revision has no decision |
    | Asked to re-interview during an Experiment | The request is preserved and closes nothing; keep following each receipt's next call and close the Cycle only when its receipt offers the Cycle Report, then `gil_open` Interview |
-   | `gil_revisit` refused | If Monitor approval is required, show Monitor and wait for its button. If protected files differ or the platform is unsupported, preserve files and report the limitation. Never edit records, fake success or loop restore. A durably approved interrupted recovery can be resumed by `gil_revisit` when the receipt explicitly says so |
+   | `gil_revisit` refused | Read the reason. If files changed outside a Verify, return them with `gil_restore` and call `gil_revisit` again. If protected files differ or the platform is unsupported, preserve files and report the limitation. Never edit records, fake success or repeat the same call without resolving the reason. An interrupted recovery is resumed by calling `gil_revisit` again |
    | Refused `evidence_files` | Save truthful evidence while Verify is open, then resubmit the close |
    | Monitor cannot be shown | Report it and continue the recorded step; the record is unaffected |
 

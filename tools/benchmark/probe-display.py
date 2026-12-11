@@ -38,7 +38,7 @@ for mode in ("interactive", "headless"):
         else:
             assert "show_gil_monitor" not in json.dumps(start) and "next_action" in fields, start
         request = {"name":"gil_open","arguments":{"project_root":str(root),"kind":"question",
-                   "contract":"objective: Learn the task\nnext_action: Ask the participant\ndone_when: Receive an answer"}}
+                   "contract":{"objective":"Learn the task","next_action":"Ask the participant","done_when":"Receive an answer"}}}
         assert send("tools/call", request, 3)["structuredContent"]["ok"]
         context = send("tools/call", {"name":"gil_context","arguments":{"project_root":str(root)}}, 4)
         if mode == "headless":
