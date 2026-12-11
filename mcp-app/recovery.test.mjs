@@ -11,92 +11,52 @@ class Element {
   addEventListener(name,fn) {this.listeners[name]=fn;}
   querySelectorAll(tag) {return this.children.flatMap(n=>[...(n.tag===tag?[n]:[]),...n.querySelectorAll(tag)]);}
   allText() {return this.textContent+this.children.map(n=>n.allText()).join(' ');}
-  click(trusted) {return this.listeners.click?.({isTrusted:trusted});}
 }
+// Since 2026-12-11 the model goes back with gil_revisit and no person approves it, so the Monitor only shows
+// what going back will preserve and change. It never calls a write tool and never speaks into the chat.
 function rig() {
   const panel=new Element('section'), calls=[], messages=[], doc={createElement:tag=>new Element(tag)};
-  let changes=0;
-  const state={value:{supported:true,state:'awaiting_approval',from:'cycle:C2',target:'cycle:C1',digest:'digest',archive:'.gil/revisit-preserved/test',
-    changes:[{path:'<img onerror=attack>.md',action:'preserve'},{path:'report.md',action:'replace'}]},token:'private',failRead:false,loseReply:false};
+  const state={value:{supported:true,state:'ready',from:'cycle:C2',target:'cycle:C1',digest:'digest',archive:'.gil/revisit-preserved/test',
+    changes:[{path:'<img onerror=attack>.md',action:'preserve'},{path:'report.md',action:'replace'}]},failRead:false};
   const app={async callServerTool(call) {
     calls.push(call);
-    if(call.name==='gil_revisit_review') {
-      if(state.failRead) return {isError:true,structuredContent:{problem:'protected path differs'}};
-      return {structuredContent:state.value,_meta:{'gil/revisitApprovalToken':state.token}};
-    }
-    assert.equal(call.arguments.token,'private');
-    if(state.refuseApply) return {isError:true,structuredContent:{problem:'changed since review'}};
-    state.value={...state.value,state:'completed'};
-    if(state.loseReply) throw new Error('reply lost');
-    return {structuredContent:state.value};
-  }, async sendMessage(message) {
-    messages.push(message);
-    if (state.failMessage) throw new Error('Host cannot accept message');
-    return state.messageError ? {isError:true} : {};
-  }};
-  const review=makeRecoveryReview({app,scope:'scope1',panel,document:doc,changed:()=>{changes++;}});
-  return {review,panel,calls,messages,state,get changes(){return changes;}};
+    if(call.name!=='gil_revisit_review') throw new Error(`unexpected tool ${call.name}`);
+    if(state.failRead) return {isError:true,structuredContent:{problem:'protected path differs'}};
+    return {structuredContent:state.value,_meta:{'gil/revisitApprovalToken':'private'}};
+  }, async sendMessage(message) { messages.push(message); return {}; }};
+  const review=makeRecoveryReview({app,scope:'scope1',panel,document:doc});
+  return {review,panel,calls,messages,state};
 }
-test('reading and synthetic clicks do not approve; explicit click sends exact capability once',async()=>{
-  const r=rig();await r.review.refresh();await r.review.refresh();
-  assert.equal(r.calls.filter(c=>c.name==='gil_revisit_apply').length,0);
-  assert.match(r.panel.allText(),/<img onerror=attack>/);assert.equal(r.panel.querySelectorAll('img').length,0);
-  assert.ok(!r.panel.allText().includes('private'));
-  const b=r.panel.querySelectorAll('button')[0];await b.click(false);
-  assert.equal(r.calls.length,2);await b.click(true);await b.click(true);
-  assert.equal(r.calls.filter(c=>c.name==='gil_revisit_apply').length,1);
-  assert.match(r.panel.allText(),/복원을 마쳤습니다/);assert.equal(r.changes,1);
-  assert.equal(r.messages.length,1);
-  assert.match(r.messages[0].content[0].text,/gil_context/);
-  assert.doesNotMatch(JSON.stringify(r.messages),/private|revisit-preserved|report\.md|<img|digest/);
-  await r.review.refresh();assert.equal(r.messages.length,1);
+test('a ready revisit is shown read-only: the changes, the preserved place and who goes back, with no button',async()=>{
+  const r=rig();await r.review.refresh();
+  assert.deepEqual(r.calls.map(c=>c.name),['gil_revisit_review']);
+  assert.equal(r.panel.querySelectorAll('button').length,0);
+  const said=r.panel.allText();
+  assert.match(said,/cycle:C2 → cycle:C1/);assert.match(said,/report\.md/);assert.match(said,/revisit-preserved\/test/);
+  assert.match(said,/gil_revisit/);assert.match(said,/승인을 기다리지 않습니다/);
+  assert.doesNotMatch(said,/승인 전에는/);
+  assert.match(said,/<img onerror=attack>/);assert.equal(r.panel.querySelectorAll('img').length,0);
+  assert.ok(!said.includes('private'));
+  assert.equal(r.messages.length,0);
 });
-test('lost apply reply is reconciled with read, never automatically retried',async()=>{
-  const r=rig();r.state.loseReply=true;await r.review.refresh();
-  await r.panel.querySelectorAll('button')[0].click(true);
-  assert.match(r.panel.allText(),/자동으로 다시 실행하지 않습니다/);
-  await r.review.refresh();assert.match(r.panel.allText(),/복원을 마쳤습니다/);
-  assert.equal(r.calls.filter(c=>c.name==='gil_revisit_apply').length,1);
-  assert.equal(r.messages.length,0,'uncertain writes and polling must not send chat messages');
-  const resume=r.panel.querySelectorAll('button')[0];await resume.click(false);
-  assert.equal(r.messages.length,0);await resume.click(true);await resume.click(true);
-  assert.equal(r.messages.length,1);assert.equal(r.calls.filter(c=>c.name==='gil_revisit_apply').length,1);
-});
-test('failed read clears old approval, missing token disables, stop makes detached controls inert',async()=>{
-  const r=rig();await r.review.refresh();const old=r.panel.querySelectorAll('button')[0];
-  r.state.failRead=true;await r.review.refresh();await old.click(true);
-  assert.match(r.panel.allText(),/protected path differs/);
-  assert.equal(r.calls.filter(c=>c.name==='gil_revisit_apply').length,0);
-  r.state.failRead=false;r.state.token=null;await r.review.refresh();
-  assert.equal(r.panel.querySelectorAll('button')[0].disabled,true);
-  r.state.token='private';await r.review.refresh();const b=r.panel.querySelectorAll('button')[0];
-  r.review.stop();await b.click(true);assert.equal(r.calls.filter(c=>c.name==='gil_revisit_apply').length,0);
-});
-
-test('chat delivery failure leaves completed recovery intact and retry only sends a message',async()=>{
-  for (const failure of ['failMessage','messageError']) {
-    const r=rig();r.state[failure]=true;await r.review.refresh();
-    await r.panel.querySelectorAll('button')[0].click(true);
-    assert.match(r.panel.allText(),/복원을 마쳤습니다/);
-    assert.match(r.panel.allText(),/채팅 전달이 확인되지/);
-    assert.equal(r.messages.length,1);
-    await r.review.refresh();assert.equal(r.messages.length,1);
-    r.state[failure]=false;await r.panel.querySelectorAll('button')[0].click(true);
-    assert.equal(r.messages.length,2);assert.match(r.panel.allText(),/채팅에 계속 요청을 전달/);
-    assert.equal(r.calls.filter(c=>c.name==='gil_revisit_apply').length,1);
+test('every state reads only: resumable and completed show no control and send nothing to the chat',async()=>{
+  for (const state of ['resumable','completed']) {
+    const r=rig();r.state.value={...r.state.value,state};await r.review.refresh();await r.review.refresh();
+    assert.equal(r.panel.querySelectorAll('button').length,0,state);
+    assert.ok(r.calls.every(c=>c.name==='gil_revisit_review'),state);
+    assert.equal(r.messages.length,0,state);
+    if (state==='completed') assert.match(r.panel.allText(),/복원을 마쳤습니다/);
   }
 });
-
-test('opening a completed recovery never sends automatically, and stopped panels cannot notify',async()=>{
-  const r=rig();r.state.value.state='completed';await r.review.refresh();await r.review.refresh();
-  assert.equal(r.messages.length,0);
-  const b=r.panel.querySelectorAll('button')[0];r.review.stop();await b.click(true);
-  assert.equal(r.messages.length,0);assert.equal(r.calls.filter(c=>c.name==='gil_revisit_apply').length,0);
+test('not needed hides the panel; a failed read shows the problem; unsupported shows the reason',async()=>{
+  const r=rig();r.state.value={supported:true,state:'not_needed'};await r.review.refresh();
+  assert.equal(r.panel.hidden,true);assert.equal(r.panel.children.length,0);
+  r.state.failRead=true;await r.review.refresh();
+  assert.equal(r.panel.hidden,false);assert.match(r.panel.allText(),/protected path differs/);
+  r.state.failRead=false;r.state.value={supported:false,reason:'이 플랫폼은 아직 제공하지 않는다'};await r.review.refresh();
+  assert.match(r.panel.allText(),/아직 제공하지 않는다/);assert.equal(r.panel.querySelectorAll('button').length,0);
 });
-
-test('a refused apply never tells the chat that recovery completed',async()=>{
-  const r=rig();r.state.refuseApply=true;await r.review.refresh();
-  await r.panel.querySelectorAll('button')[0].click(true);
-  assert.equal(r.messages.length,0);assert.equal(r.changes,0);
-  assert.doesNotMatch(r.panel.allText(),/복원을 마쳤습니다/);
+test('a stopped panel reads nothing more',async()=>{
+  const r=rig();r.review.stop();await r.review.refresh();
+  assert.equal(r.calls.length,0);
 });
