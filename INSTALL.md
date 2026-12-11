@@ -5,16 +5,16 @@
 
 | 환경 | 설치 경로 |
 |---|---|
-| macOS Apple Silicon (M 계열) | **[Mac 시험판 설치 안내](distribution/codex/INSTALL.md)** — `0.2.1-preview.32`, Codex 플러그인 또는 Claude Desktop 직접 등록 |
+| macOS Apple Silicon (M 계열) | **[Mac 시험판 설치 안내](distribution/codex/INSTALL.md)** — `0.2.1-preview.33`, Codex 플러그인 또는 Claude Desktop 직접 등록 |
 | Windows 10/11 x64 | 아래 단일 실행 파일 절차 — 현재 `v0.3.2` |
 | Intel Mac / Windows ARM64 | 이 문서의 설치 파일을 사용하지 않는다 |
 
 Mac 사용자는 아래 PowerShell 절차를 실행하지 않는다. Mac 설치 안내에는 고정 다운로드 주소,
 파일 무결성 확인 값(SHA-256), 기존 설치 교체·이전 버전 복구·실패 대응을 함께 둔다.
-새 시험판은 승인 요구 아래 작은 탐색 실험과 원본 보고서·근거 조회를 포함한다.
-새 빈 테스트 폴더를 사용한다. 이전 preview.31은 탐색형 기록을 열 수 없으며 기존 체인은 자동 전환하지 않는다.
-자동 복구 승인은 제품에서 꺼져 있으며, 실제 필드 테스트는 사용자가 진행한다.
-[변경·검증 기록](distribution/codex/PREVIEW-32-PUBLICATION-20261119.md)을 참고한다.
+새 시험판에서는 실패한 시도를 닫은 뒤 모델이 `gil_revisit`으로 직접 되돌아가며 사람의 승인을 기다리지 않는다.
+바뀌는 파일은 먼저 보존하고 Monitor는 그 내용을 읽기 전용으로 보여 준다. 탐색형 체인과 저장 형식 범위 4–7은 그대로다.
+새 빈 테스트 폴더를 권장하며 기존 체인은 자동 전환하지 않는다. 실제 필드 테스트는 사용자가 진행한다.
+[변경·검증 기록](distribution/codex/PREVIEW-33-PUBLICATION-20261211.md)을 참고한다.
 
 ## Windows 설치
 
