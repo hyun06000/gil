@@ -68,7 +68,7 @@ test('approved plans are detected from the record and schema, never required on 
   assert.match(section, /`tools\/list` offers `gil_plan_propose`/);
   assert.match(section, /never require `gil_plan_\*`/);
   assert.match(section, /Do not infer this from the OS or the install kind/);
-  for (const field of ['goal', 'in_scope', 'out_of_scope', 'constraints', 'success_criteria', '`id`, `question`, `done_when`'])
+  for (const field of ['goal', 'in_scope', 'out_of_scope', 'constraints', 'success_criteria', '`id`, `question`, `observation`, `command`, `source`', 'There is\n     no `done_when` in an item'])
     assert.ok(section.includes(field), field);
   assert.match(section, /`exploration_checklist` lists the item IDs in the same\s+order, one per line/);
   assert.match(section, /Never write `approved`, `plan_revision` or `plan_digest`/);
