@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "updated": "2026-11-19",
+  "updated": "2026-12-11",
   "note": "Metadata only. The installed GIL Core reads this file at most once a day to show update guidance in the Monitor; it never downloads or installs from it. Update this file in the same pull request that records a publication ledger.",
   "platforms": {
     "darwin-arm64": {
-      "version": "0.2.1-preview.32",
-      "release_url": "https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.32",
+      "version": "0.2.1-preview.33",
+      "release_url": "https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33",
       "install_doc": "https://github.com/hyun06000/gil/blob/main/INSTALL.md",
-      "notes": "승인 요구 아래 여러 작은 예·아니요 실험을 수행하고 원본 보고서·저장 근거를 조회하는 탐색형 체인을 포함합니다. 새 빈 테스트 폴더를 사용하세요. 기존 체인은 자동 전환하지 않으며 preview.31은 탐색형 기록을 열 수 없습니다. 종료는 근거·한계 제시와 사용자 승인을 따릅니다. 실제 앱 필드 테스트는 사용자 확인 대기입니다."
+      "notes": "실패한 시도를 닫은 뒤 모델이 gil_revisit으로 직접 되돌아가며 사람의 승인을 기다리지 않습니다. 바뀌는 파일은 먼저 보존하고 Monitor는 읽기 전용으로 보여 줍니다. 탐색형 체인과 저장 형식 범위는 그대로이며 기존 체인은 자동 전환하지 않습니다. 종료는 근거·한계 제시와 사용자 승인을 따릅니다. 실제 앱 필드 테스트는 사용자 확인 대기입니다."
     },
     "windows-x64": {
       "version": "0.3.2",
