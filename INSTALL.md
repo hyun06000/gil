@@ -6,9 +6,11 @@
 | 환경 | 설치 경로 |
 |---|---|
 | macOS Apple Silicon (M 계열) | **[Mac 시험판 설치 안내](distribution/codex/INSTALL.md)** — `0.2.1-preview.33`, Codex 플러그인 또는 Claude Desktop 직접 등록 |
-| Windows 10/11 x64 | 아래 단일 실행 파일 절차 — 현재 `v0.3.2` |
+| Windows 10/11 x64 | **공사 중** — 새로 설치하지 않는다. 이미 `v0.3.2`를 설치한 PC의 업데이트·점검·제거만 아래 절차를 따른다 |
 | Intel Mac / Windows ARM64 | 이 문서의 설치 파일을 사용하지 않는다 |
 
+Windows 배포는 공사 중이다. Windows 사용자가 새 설치를 요청하면 Windows 판은 공사 중이라 지금은 설치할 수 없다고
+알리고 멈춘다. 아래 PowerShell 절차를 새 설치에 쓰지 않는다.
 Mac 사용자는 아래 PowerShell 절차를 실행하지 않는다. Mac 설치 안내에는 고정 다운로드 주소,
 파일 무결성 확인 값(SHA-256), 기존 설치 교체·이전 버전 복구·실패 대응을 함께 둔다.
 새 시험판에서는 실패한 시도를 닫은 뒤 모델이 `gil_revisit`으로 직접 되돌아가며 사람의 승인을 기다리지 않는다.
@@ -16,13 +18,15 @@ Mac 사용자는 아래 PowerShell 절차를 실행하지 않는다. Mac 설치 
 새 빈 테스트 폴더를 권장하며 기존 체인은 자동 전환하지 않는다. 실제 필드 테스트는 사용자가 진행한다.
 [변경·검증 기록](distribution/codex/PREVIEW-33-PUBLICATION-20261211.md)을 참고한다.
 
-## Windows 설치
+## Windows (공사 중 — 이미 설치한 PC 관리용)
+
+이 절은 `v0.3.2`가 이미 설치된 PC에서 사용자가 업데이트·점검·제거를 요청한 경우에만 쓴다.
 
 목표: 이 PC의 Claude Desktop(Claude Code 탭)과 Codex에 GIL 도구 서버 `gil`을 등록한다.
 관리자 권한은 필요 없다. 보안 설정·실행 정책·registry는 바꾸지 않는다.
 실행 전 설치 대상을 짧게 알리고, 기존 설치의 교체가 요청 범위 밖이면 교체 승인을 받는다.
 
-사람이 직접 설치하려면 PowerShell에 한 줄을 붙여 넣는다. 아래 단계와 같은 일을 한다.
+이미 설치한 사람이 직접 업데이트하려면 PowerShell에 한 줄을 붙여 넣는다. 아래 단계와 같은 일을 한다.
 
 ```powershell
 irm https://raw.githubusercontent.com/hyun06000/gil/main/install.ps1 | iex

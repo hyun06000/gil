@@ -1,7 +1,7 @@
 # Contributing to GIL
 
 GIL은 공개 preview 단계다. 사용자 설치는 [통합 설치 안내](INSTALL.md)를 따르며,
-아래는 **기여자용** 절차다. 현재 검수 범위는 [README](README.md)와 [Roadmap](spec/GIL_Roadmap.md)을 본다.
+아래는 **기여자용** 절차다. 현재 검수 범위는 [설계와 구현 현황](docs/DESIGN-AND-STATUS.ko.md)과 [Roadmap](spec/GIL_Roadmap.md)을 본다.
 
 ## 처음 참여하기
 
