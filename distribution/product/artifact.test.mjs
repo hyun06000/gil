@@ -22,8 +22,8 @@ test('the product profile is one explicit feature set, the same on both platform
   assert.deepEqual(compatibility(PROFILE).storage_format, {min: 4, max: 11});
   assert.deepEqual(startKinds(PROFILE), [{start_kind: 'tracked_scope', storage_format: 10}, {start_kind: 'image_reports', storage_format: 9}]);
   assert.equal(startKinds('exploration-flow'), undefined, 'existing profiles keep their receipts');
-  // Existing profiles are unchanged by the addition.
-  assert.equal(cargoFeatures('exploration-flow'), 'exploration-flow,visual-authoring,product-safety');
+  // Existing profiles are unchanged by the addition (the Mac preview holds the world-first add-on since 2026-12-13).
+  assert.equal(cargoFeatures('exploration-flow'), 'exploration-flow,world-cycles,visual-authoring,product-safety');
   assert.equal(cargoFeatures('default'), 'product-safety');
   assert.deepEqual(compatibility('exploration-flow').storage_format, {min: 4, max: 7});
 });

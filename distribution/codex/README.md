@@ -162,7 +162,8 @@ smoke는 분리되어 있다. 실행 검수 결과는 별도 체크포인트에 
 ## 탐색 Chain 시험판 제작 (2026-11-19)
 
 사용자 승인으로 `exploration-flow` 후보 제작을 지원한다. `--exploration-flow`는
-`exploration-flow,visual-authoring,product-safety`로 빌드하며 기본/기존 승인 계획 구성은 바꾸지 않는다.
+`exploration-flow,world-cycles,visual-authoring,product-safety`로 빌드하며 기본/기존 승인 계획 구성은 바꾸지 않는다.
+2026-12-13부터 설문·탐험 추가기능(`world-cycles`)이 함께 들어간다. 시작할 때 `begin_with: survey`를 고른 프로젝트만 쓴다.
 workflow의 `runtime_profile=exploration-flow`와 후보 제작의 같은 명시적 옵션을 사용한다.
 원본 조회 두 도구와 기존 승인·복구 도구의 경계를 검사하고, 압축에서 꺼낸 실제 실행 파일로
 격리된 새 프로젝트를 만들어 탐색 계약 표식을 확인한다. 도구/저장 검사이지 실제 Host 화면 인수가 아니다.
