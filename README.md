@@ -17,7 +17,7 @@
 
 <div align="center">
 
-[Install](#install) · [See it in action](#see-it-in-action) · [How it works](#how-it-works) · [한국어](README.ko.md)
+[Install](#install) · [See it in action](#see-it-in-action) · [How it works](#how-it-works) · [한⁠국⁠어](README.ko.md)
 
 </div>
 
@@ -44,43 +44,31 @@ The Journey (the self) only moves forward.
 
 An illustrative session (shortened):
 
-```text
-You:    Start a GIL project in this folder. I want a monthly sales report from sales.csv.
-Agent:  Before anything else — who reads this report, and what decision does it support?
-You:    My team lead. Whether to keep the March promotion.
-Agent:  Here is the plan: 2 questions, each with how we will check the answer.
-        Please approve it in the GIL Monitor.            ← you press Approve
-
-Agent:  Experiment 1 — "Did the promotion raise weekly revenue?"
-        Hypothesis: compare 4 weeks before and after.
-        Check: a chart plus the numbers in a table.
-        Result: failed — the CSV mixes two currencies, so the comparison is meaningless.
-        Going back: report.md and chart.png are restored; the failure stays on the graph.
-
-        (next day — new session, different model)
-You:    Continue.
-Agent:  Reading the GIL record: Experiment 1 failed because of mixed currencies.
-        Next: the same question, with currencies converted first.
-
-Agent:  Experiment 2 — learned from Experiment 1: convert currencies first.
-        Result: revenue +12% during the promotion, and the chart is attached to this step.
-
-Agent:  Before closing: sales.csv changed since my last record,
-        and I did not make that change.
-        Who edited it, and should I use the new version?
-You:    I added the last week of March. Use it.
-Agent:  Closing: here is what the report claims, the evidence for each claim,
-        and what we did not check.
-        Please approve the closing in the Monitor.
-```
+> **You:** Start a GIL project in this folder. I want a monthly sales report from sales.csv.\
+> **Agent:** Before anything else — who reads this report, and what decision does it support?\
+> **You:** My team lead. Whether to keep the March promotion.\
+> **Agent:** Here is the plan: 2 questions, each with how we will check the answer. Please approve it in the GIL Monitor.\
+> *(you press Approve in the Monitor)*
+>
+> **Agent:** Experiment 1 — "Did the promotion raise weekly revenue?"\
+> Hypothesis: compare 4 weeks before and after. Check: a chart plus the numbers in a table.\
+> Result: failed — the CSV mixes two currencies, so the comparison is meaningless.\
+> Going back: report.md and chart.png are restored; the failure stays on the graph.
+>
+> *(next day — new session, different model)*\
+> **You:** Continue.\
+> **Agent:** Reading the GIL record: Experiment 1 failed because of mixed currencies. Next: the same question, with currencies converted first.
+>
+> **Agent:** Experiment 2 — learned from Experiment 1: convert currencies first.\
+> Result: revenue +12% during the promotion, and the chart is attached to this step.
+>
+> **Agent:** Before closing: sales.csv changed since my last record, and I did not make that change. Who edited it, and should I use the new version?\
+> **You:** I added the last week of March. Use it.\
+> **Agent:** Closing: here is what the report claims, the evidence for each claim, and what we did not check. Please approve the closing in the Monitor.
 
 What you see in the **GIL Monitor**, next to the chat:
 
-```text
-Interview ───────▶ Experiment 1 ───────▶ Experiment 2 ────▶ Closing
-✓ plan approved    ✗ mixed currencies    ✓ revenue +12%     ✓ approved
-                   lesson: convert first [chart.png]
-```
+![Horizontal graph: Interview (plan approved) → Experiment 1 (failed: mixed currencies; lesson: convert first) → Experiment 2 (revenue +12%, chart.png attached) → Closing (approved)](docs/assets/monitor-sketch.svg)
 
 ## What you get
 
