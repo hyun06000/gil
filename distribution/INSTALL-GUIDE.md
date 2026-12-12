@@ -3,7 +3,7 @@
 > 2026-11-12부터 저장소 루트의 [INSTALL.md](../INSTALL.md)가 짧은 설치 절차서다. 이 문서는 macOS 채널의 상세 절차,
 > Host별 확인 사항, 기존 훅 정리, 버전 확인 규칙을 담은 **상세 안내**이며 루트 절차서에서 링크한다.
 > 현행 Windows 릴리스는 `0.3.2` 단일 실행 파일([v0.3.2](https://github.com/hyun06000/gil/releases/tag/v0.3.2),
-> [게시 장부](windows/PUBLICATION-V0.3.0-20261113.md))이며 설치는 루트 INSTALL.md를 따른다.
+> [게시 장부](windows/PUBLICATION-V0.3.0-20261113.md))이며, Windows 배포는 지금 공사 중이다. 이미 설치한 PC의 관리는 루트 INSTALL.md를 따른다.
 > 아래 Windows 절의 NSIS Companion(`0.1.1-owner.15`)은 구형 채널이다.
 
 이번 Mac preview.33은 승인 요구 아래 여러 작은 탐색 실험과 원본 보고서·근거 조회를 제공한다.
@@ -19,7 +19,7 @@ macOS preview.29와 Windows owner.15는 계획 근거 입력 안내·오류 일�
 실제 Host의 안내 활용과 필드테스트는 사용자 확인 대기다.
 
 전역·프로젝트 로컬·Plugin·Skill 훅은 등록하지 않는다. 구형 Core의 훅 installer를 실행하지 않는다.
-Windows의 신규 설치는 루트 안내의 단일 실행 파일 채널을 사용한다. 기존 프로젝트 기록은 자동 변환하지 않는다.
+Windows 배포는 공사 중이라 신규 설치는 하지 않는다. 이미 설치한 단일 실행 파일 채널의 업데이트·점검·제거만 루트 안내를 따른다. 기존 프로젝트 기록은 자동 변환하지 않는다.
 
 이 문서가 친구·외부 시험 사용자를 위한 설치 정본이다. 사용자는 터미널 사용법을 알 필요가 없다.
 GIL은 **Codex**와 **Claude Desktop의 Claude Code 탭**을 같은 지원 대상으로 둔다. 두 Host는 같은 Core,
