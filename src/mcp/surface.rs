@@ -47,6 +47,20 @@ pub fn connection_tools(headless: bool) -> &'static [Tool] {
     })
 }
 
+/// The world-first add-on: `gil_start` may begin the first Chain with a Survey, as the user chose.
+#[cfg(all(feature = "world-cycles", feature = "visual-authoring"))]
+fn world_first_start(mut tools: Vec<Tool>) -> Vec<Tool> {
+    let Some(start) = tools.iter_mut().find(|tool| tool.name == "gil_start") else { return tools; };
+    let mut raw = serde_json::to_value(&*start).expect("tool");
+    raw["inputSchema"]["properties"][super::actions::BEGIN_WITH] = serde_json::json!({
+        "type": "string",
+        "enum": ["interview", "survey"],
+        "description": "Optional add-on, only when the user chose it: survey begins the project with a Survey (ask the user what they know of the given data and code) and an Explore (read and run the world) before the Interview that draws the plan. Omitted or interview: the ordinary start with an Interview. Never chosen by the agent alone; it does not change an existing project."
+    });
+    *start = serde_json::from_value(raw).expect("tool");
+    tools
+}
+
 pub fn tools() -> &'static [Tool] {
     static TOOLS: OnceLock<Vec<Tool>> = OnceLock::new();
     TOOLS.get_or_init(|| {
@@ -75,6 +89,8 @@ pub fn tools() -> &'static [Tool] {
         let tools = super::scope::catalog(super::start::catalog(tools));
         // After both start descriptions: the selection input and, with two kinds, one description of both.
         let tools = super::start_kind::catalog(tools);
+        #[cfg(all(feature = "world-cycles", feature = "visual-authoring"))]
+        let tools = world_first_start(tools);
         let mut tools = tools;
         tools.push(serde_json::from_str(include_str!("handoff-tool.json")).expect("handoff tool"));
         for tool in &mut tools {

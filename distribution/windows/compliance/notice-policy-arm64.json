@@ -2,11 +2,11 @@
   "schema": 1,
   "target": "aarch64-pc-windows-msvc",
   "inputs": {
-    "Cargo.toml": "a3333a33435a69c7a725de89914ced59bf5e82e0d06d498ec2b35ab3a122ed42",
+    "Cargo.toml": "4ce08d79a5392f61e9870ceb3063175caa8a65cf7533a2dfaba7e433e6175904",
     "Cargo.lock": "393d4111add424723c13a069a72e76f19076559a8ca945ca65acbecb9211c110",
     "mcp-app/package-lock.json": "e81c74f94d4882f4f9af795959f18bc0ccb598ae58d516c2e728df06db08d8d8",
     "mcp-app/build.mjs": "8ed37ac1768f020e35eca0ff05a1ec5890e7fca45ea6e5fc506abc5c50c13a1c",
-    "plugins/gil-companion-prototype/assets/monitor.html": "4dd882252d3ae9dc4bb12d492754806861efa99041367294ccb5c57de6b66a0f"
+    "plugins/gil-companion-prototype/assets/monitor.html": "480290531d5814330c101d95af24e3e4ae891d59b957b3a3fd5b8074ccb1f7a3"
   },
   "toolchain": {
     "release": "1.97.1",

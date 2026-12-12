@@ -305,7 +305,16 @@ fn start(ctx: &Invocation<'_>) -> Result<String, String> {
 
 /// Development Agent entry: exact root, no migration, no recovery of creation remnants.
 #[cfg(feature = "visual-authoring")]
-pub(crate) fn start_visual_action(root: &Path) -> Result<String, String> {
+pub(crate) fn start_visual_action(root: &Path, begin_with_survey: bool) -> Result<String, String> {
+    // The world-first add-on is the user's choice at start; a build without it never offers it.
+    let start_rules = || -> Result<RuleSet, String> {
+        let rules = rules()?;
+        #[cfg(feature = "world-cycles")]
+        let rules = if begin_with_survey { rules.beginning_with_survey() } else { rules };
+        #[cfg(not(feature = "world-cycles"))]
+        if begin_with_survey { return Err(text("start.world_first_unavailable").into()); }
+        Ok(rules)
+    };
     let ctx = Invocation { root: Root::Exact(root), input: Input::Body("") };
     #[cfg(windows)]
     let externalized = crate::project_state::externalize_inline_if_needed(root)?;
@@ -352,10 +361,10 @@ pub(crate) fn start_visual_action(root: &Path) -> Result<String, String> {
         let storage_root = crate::project_state::external_storage_root(root)?;
         std::fs::create_dir_all(&storage_root)
             .map_err(|e| tr!("cmd.visual.windows_store", e = e))?;
-        ProjectSession::start_visual_guided(rules()?, root, &storage_root)
+        ProjectSession::start_visual_guided(start_rules()?, root, &storage_root)
     };
     #[cfg(not(windows))]
-    let session = ProjectSession::start_visual_guided(rules()?, root, root);
+    let session = ProjectSession::start_visual_guided(start_rules()?, root, root);
     let session = session
         .map_err(|e| tr!("cmd.visual.start_unknown", e = e))?;
     Ok(start_receipt(&ctx, &session))
@@ -456,12 +465,12 @@ fn place(session: &Session) -> Place {
     // **되돌아온 자리가 먼저다.** 그 자리도 닫힌 Cycle 이지만, 거기서 여는 것은 평범한
     // 자식이 아니라 갈래다 — 두 자리를 한 갈래로 묶으면 `revisit_from` 이 사라진다.
     if cycles.pending_revisit().is_some() {
-        return Place::Branch(CycleKind::ALL.to_vec());
+        return Place::Branch(session.project().offered_cycle_kinds());
     }
 
     if cycle.is_closed() {
         return match cycles.why_not_open_child() {
-            None => Place::Cycle(CycleKind::ALL.to_vec()),
+            None => Place::Cycle(session.project().offered_cycle_kinds()),
             Some(why) => Place::Nothing(why.to_string()),
         };
     }
@@ -1612,7 +1621,7 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     // what the Explore saw happen before the judged part, and after a failure the ways the first
     // Hypothesis named. A general sentence shown 22 times moved nothing (2026-12-09).
     #[cfg(feature = "world-cycles")]
-    {
+    if session.project().world_first() {
         let project = session.project();
         let none = |said: &str| crate::approved_plan::said_none(said).is_some();
         let planned = project.planned("needs_running");
@@ -1801,7 +1810,7 @@ fn closed_cycle(session: &Session, closed: &crate::ClosedCycle) -> String {
                 CycleKind::Explore => out.push_str(text("cmd.closed_explore_note")),
                 CycleKind::Experiment => {}
             }
-            out.push_str(&tr!("cmd.closed_openable", heading = text("receipt.openable_heading"), choices = cycle_choices(session, &CycleKind::ALL)));
+            out.push_str(&tr!("cmd.closed_openable", heading = text("receipt.openable_heading"), choices = cycle_choices(session, &session.project().offered_cycle_kinds())));
             if exploration {
                 match kind {
                     CycleKind::Interview => out.push_str(&note("cmd.exploration_after_interview")),
@@ -2015,7 +2024,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             fields.insert("not_observable_here".into(), "none | what cannot be observed here, what that leaves unknown about the real input, and what the delivered work does about it when it runs (what it measures then, how it adjusts, what margin it keeps)".into());
         }
         #[cfg(feature = "world-cycles")]
-        {
+        if project.world_first() {
             if interview && subject.contains("interpretation") && !project.plan_approved_in_chain() && project.explored("input_kinds").is_some() {
                 fields.insert("needs_running".into(), "none: the delivered work does its work in the process that calls it | everything that must be running or present where it is called (a server, a service, another process, a file made elsewhere), each with whether the Explore's only_at_run_time saw it there".into());
                 fields.insert("checks_itself".into(), "what the delivered work measures on its real input when it runs (a residual, a held-out part, a count against what was expected) and what it does when the measure is bad | none — why nothing of the real input can be measured then".into());
@@ -2047,7 +2056,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             fields.insert("change".into(), "what you will change, in which files".into());
         }
         #[cfg(feature = "world-cycles")]
-        if subject.contains("verify") && project.current_cycle().kind() == CycleKind::Experiment && project.current_plan_item().is_some() {
+        if project.world_first() && subject.contains("verify") && project.current_cycle().kind() == CycleKind::Experiment && project.current_plan_item().is_some() {
             fields.insert("changed_unplanned".into(), "none: this Verify changed only the files the Hypothesis's change named | for each other file it changed: what changed and why, and which check ran after it on an input that holds what the change looks at".into());
         }
         if subject.contains("outcome") && project.current_cycle().kind() == CycleKind::Experiment {

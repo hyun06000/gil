@@ -151,6 +151,7 @@ const word = (prefix, value) => {
 };
 const cycleName = (ref, kind) => `${word(CYCLE_KIND, kind)} ${text(ref).split(":").pop()}`;
 const shortId = (ref) => text(ref).split(":").pop();
+const WORLD_KINDS = new Set(["survey", "explore"]);
 
 const cycleOf = (cycleRef) =>
   current.view.timeline.find((one) => one.cycle_ref === cycleRef) || null;
@@ -242,6 +243,7 @@ function drawCycles() {
     box.className = "bound";
     box.dataset.cycle = cycle.ref;
     box.dataset.relation = cycle.relation;
+    box.dataset.kind = text(cycle.kind);
     box.style.left = `${bounds.x}px`;
     box.style.top = `${bounds.y}px`;
     box.style.width = `${bounds.width}px`;
@@ -258,6 +260,16 @@ function drawCycles() {
     name.textContent = shortId(cycle.ref);
     name.title = cycleName(cycle.ref, cycle.kind);
     box.appendChild(name);
+    // Survey and Explore (world-first add-on) carry their kind on the boundary itself: the two
+    // read the world before the plan and are not mistaken for an Interview or an Experiment. The
+    // boundary is too narrow for a second word beside the id, so the kind runs down its outer edge.
+    if (WORLD_KINDS.has(cycle.kind)) {
+      const tag = document.createElement("span");
+      tag.className = "bound-kind";
+      tag.setAttribute("aria-hidden", "true");
+      tag.textContent = word(CYCLE_KIND, cycle.kind);
+      box.appendChild(tag);
+    }
 
     // 접기 control — 누를 수 있는 자리만 pointer event 를 되살린다.
     const fold = document.createElement("button");
@@ -289,6 +301,7 @@ function drawNodes() {
       const one = cycleOf(node.ref);
       button.className = "node cycle";
       button.dataset.cycle = node.ref;
+      button.dataset.kind = text(node.cycleKind);
       button.textContent = shortId(node.ref);
       button.setAttribute("aria-expanded", "false");
       button.setAttribute(
