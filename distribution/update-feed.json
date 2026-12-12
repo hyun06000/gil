@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-11",
+  "updated": "2026-12-13",
   "note": "Metadata only. The installed GIL Core reads this file at most once a day to show update guidance in the Monitor; it never downloads or installs from it. Update this file in the same pull request that records a publication ledger.",
   "platforms": {
     "darwin-arm64": {
@@ -8,12 +8,6 @@
       "release_url": "https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33",
       "install_doc": "https://github.com/hyun06000/gil/blob/main/INSTALL.md",
       "notes": "실패한 시도를 닫은 뒤 모델이 gil_revisit으로 직접 되돌아가며 사람의 승인을 기다리지 않습니다. 바뀌는 파일은 먼저 보존하고 Monitor는 읽기 전용으로 보여 줍니다. 탐색형 체인과 저장 형식 범위는 그대로이며 기존 체인은 자동 전환하지 않습니다. 종료는 근거·한계 제시와 사용자 승인을 따릅니다. 실제 앱 필드 테스트는 사용자 확인 대기입니다."
-    },
-    "windows-x64": {
-      "version": "0.3.2",
-      "release_url": "https://github.com/hyun06000/gil/releases/tag/v0.3.2",
-      "install_doc": "https://github.com/hyun06000/gil/blob/main/INSTALL.md",
-      "notes": "Windows 배포가 설치 프로그램·Companion 없이 gil.exe 하나를 받는 방식으로 바뀌었습니다. Companion의 업데이트 버튼은 이 판을 받지 못하므로, PowerShell에서 irm https://raw.githubusercontent.com/hyun06000/gil/main/install.ps1 | iex 를 실행하거나 에이전트에게 설치 안내를 읽고 설치해 달라고 하세요. gil install 이 Claude Desktop·Codex 등록을 새 경로로 바꾸고, 기존 Companion·기록은 그대로 둡니다. 다국어 Monitor와 gil doctor 를 포함하며 실기기 필드테스트는 별도입니다."
     }
   }
 }

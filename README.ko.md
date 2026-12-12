@@ -19,7 +19,6 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![macOS preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=macOS%20preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
-[![Windows: 공사 중](https://img.shields.io/badge/Windows-%EA%B3%B5%EC%82%AC%20%EC%A4%91-lightgrey)](#설치)
 [![MCP: Codex | Claude Desktop](https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20Desktop-2563C9)](#설치)
 
 [설치](#설치) · [이렇게 씁니다](#이렇게-씁니다) · [작동 방식](#작동-방식) · [English](README.md)
@@ -109,7 +108,6 @@ https://raw.githubusercontent.com/hyun06000/gil/main/INSTALL.md 를 읽고 GIL�
 | 환경 | 상태 | 직접 설치 |
 |---|---|---|
 | macOS Apple Silicon | [0.2.1-preview.33](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33) | [Mac 안내](distribution/codex/INSTALL.md) — Codex 플러그인 또는 Claude Desktop |
-| Windows 10/11 x64 | 🚧 공사 중 | — |
 
 그다음 **새 빈 폴더**를 열고 에이전트에게 말합니다.
 
@@ -145,7 +143,7 @@ GIL은 다른 도구가 파일을 쓰는 것을 막지 않습니다.
 
 GIL은 **서명되지 않은 시험판**입니다. 먼저 밝혀 둡니다.
 
-- 지금은 Apple Silicon Mac만 지원합니다. Windows는 공사 중이고, Intel Mac은 지원하지 않습니다.
+- 지금은 Apple Silicon Mac만 지원합니다. Windows 앱은 따로 배포할 예정이고, Intel Mac은 지원하지 않습니다.
 - 아직 Apple 공증이 없어 macOS가 실행을 막을 수 있습니다. 보안 검사를 꺼서 우회하지 마세요.
 - 새 빈 테스트 폴더에서 시작하기를 권합니다. 예전 시험판으로 만든 GIL 기록은 자동으로 새 형식이 되지 않습니다.
 - 실제 프로젝트에서의 필드 테스트가 진행 중입니다. 거친 부분은 [Issues](https://github.com/hyun06000/gil/issues)에

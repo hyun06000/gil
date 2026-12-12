@@ -2,9 +2,7 @@
 
 > 2026-11-12부터 저장소 루트의 [INSTALL.md](../INSTALL.md)가 짧은 설치 절차서다. 이 문서는 macOS 채널의 상세 절차,
 > Host별 확인 사항, 기존 훅 정리, 버전 확인 규칙을 담은 **상세 안내**이며 루트 절차서에서 링크한다.
-> 현행 Windows 릴리스는 `0.3.2` 단일 실행 파일([v0.3.2](https://github.com/hyun06000/gil/releases/tag/v0.3.2),
-> [게시 장부](windows/PUBLICATION-V0.3.0-20261113.md))이며, Windows 배포는 지금 공사 중이다. 이미 설치한 PC의 관리는 루트 INSTALL.md를 따른다.
-> 아래 Windows 절의 NSIS Companion(`0.1.1-owner.15`)은 구형 채널이다.
+> Windows 판은 별도 MSIX 앱으로 배포할 예정이며, 이 문서로 설치하지 않는다. 이전 Windows 판의 릴리스는 내려졌고, 아래의 Windows 언급은 지난 기록이다.
 
 이번 Mac preview.33은 승인 요구 아래 여러 작은 탐색 실험과 원본 보고서·근거 조회를 제공한다.
 실패한 시도를 닫은 뒤에는 모델이 `gil_revisit`으로 직접 되돌아가며 사람의 승인을 기다리지 않는다. 필드 테스트는 사용자가 진행한다.
@@ -19,7 +17,7 @@ macOS preview.29와 Windows owner.15는 계획 근거 입력 안내·오류 일�
 실제 Host의 안내 활용과 필드테스트는 사용자 확인 대기다.
 
 전역·프로젝트 로컬·Plugin·Skill 훅은 등록하지 않는다. 구형 Core의 훅 installer를 실행하지 않는다.
-Windows 배포는 공사 중이라 신규 설치는 하지 않는다. 이미 설치한 단일 실행 파일 채널의 업데이트·점검·제거만 루트 안내를 따른다. 기존 프로젝트 기록은 자동 변환하지 않는다.
+Windows 판은 별도 MSIX 앱으로 배포할 예정이며, 이 문서로 설치하지 않는다. 기존 프로젝트 기록은 자동 변환하지 않는다.
 
 이 문서가 친구·외부 시험 사용자를 위한 설치 정본이다. 사용자는 터미널 사용법을 알 필요가 없다.
 GIL은 **Codex**와 **Claude Desktop의 Claude Code 탭**을 같은 지원 대상으로 둔다. 두 Host는 같은 Core,
@@ -82,7 +80,7 @@ preview.25 이후에 `--version`만 구버전이면 실제 실행 경로를 다�
 
 | OS | Codex | Claude Desktop (Claude Code 탭) |
 |---|---|---|
-| Windows 10/11 x64 | 단일 실행 파일 `0.3.2`의 `gil install`로 등록. 서명 없는 실행 파일의 보안 차단은 우회하지 않음 | 같은 `gil install`로 등록. 현재 판의 실제 화면 확인은 별도 |
+| Windows | 별도 MSIX 앱으로 배포 예정 | 별도 MSIX 앱으로 배포 예정 |
 | macOS Apple Silicon | **이전 판 실기기 확인 / 이번 판 사용자 확인 대기** — Plugin `0.2.1-preview.33` 또는 Git 없는 archive | **이전 판 사용자 확인(11/01) / 이번 판 확인 대기** — 같은 archive의 Core를 Desktop 설정에 직접 등록. Plugin 경로는 화면 미표시 |
 
 상태의 뜻:
@@ -99,8 +97,7 @@ preview.25 이후에 `--version`만 구버전이면 실제 실행 경로를 다�
 
 | 환경 | 버전 | 상태 |
 |---|---|---|
-| Windows 10/11 x64 | `0.3.2` (단일 실행 파일, 루트 INSTALL.md) | 2026-11-12 게시. 다국어 Monitor·`gil install`/`doctor` 포함, 실기기 검수 대기 |
-| Windows 11 x64 (구형) | `0.1.1-owner.15` | NSIS Companion 채널. 신규 설치에 쓰지 않음 |
+| Windows | — | 별도 MSIX 앱으로 배포 예정. 이 안내로 설치하지 않음 |
 | macOS Apple Silicon | `0.2.1-preview.33` | 탐색형 체인·요구 원문·원본 근거 조회, 승인 없는 되돌아가기. 새 프로젝트 필드 테스트 대기 |
 
 이번 판은 승인 저장과 최신 상태 조회를 구분한다. 승인 뒤 읽기가 잠시 실패하면 확인된 승인 판을 유지하고
@@ -129,68 +126,6 @@ Claude Desktop 설정 파일, registry를 Agent가 손으로 편집하지 않는
 Companion의 버튼(Windows) 또는 아래 절차의 사용자 승인 뒤 **Desktop을 완전히 종료한 상태**에서만 바꾼다.
 기존 GIL 훅은 아래 **훅 없는 설치와 기존 훅 제거** 절차로 정리한다.
 기존 비-GIL 설정·권한·sandbox를 보존하고 원본 백업과 정확한 변경 내용을 확인한다.
-
-## Windows 11 x64 — 구형 Companion 채널 기록
-
-아래는 owner.15 당시 절차다. 신규 설치·업데이트는 [루트 안내](../INSTALL.md)의 단일 실행 파일을 사용한다.
-
-릴리스: [windows-owner-update-0.1.1-owner.15](https://github.com/hyun06000/gil/releases/tag/windows-owner-update-0.1.1-owner.15)
-
-- 설치 파일: `GIL.Companion.Unsigned.Test._0.1.1-owner.15_x64-setup.exe`
-- 크기: `6,113,782` bytes
-- SHA-256: `fefcd6c22cf787130db0a63151af869c64caac393d1a15d22dcfe9b11f3aeaf2`
-- 지원: x64만. ARM64 Windows에는 설치하지 않는다.
-
-Windows에서는 Host가 어느 쪽이든 Core는 한 곳에 있다. installer가 `%LOCALAPPDATA%\GIL\runtime\`에
-**고정 런처** `gil-launcher.exe`와 버전별 Core `versions\<버전>\gil.exe`, 선택 기록 `current.json`을 둔다.
-Codex와 Claude Desktop 모두 **고정 런처**를 등록하므로 업데이트 뒤에도 등록을 바꾸지 않으며,
-새로 시작한 연결은 같은 선택 버전의 Core를 사용한다. 이미 열린 연결은 기존 Core를 유지한다.
-
-사용자 절차:
-
-1. 위 릴리스에서 정확한 x64 설치 파일을 받는다.
-2. 파일명·크기·SHA-256을 확인하고 실행한다. 별도 관리자 권한은 요구하지 않는다.
-3. 설치 후 시작 메뉴에서 **GIL Companion (Unsigned Test)**를 연다.
-4. 쓰는 Host의 버튼을 누른다. 두 버튼은 각각 그 Host만 바꾼다.
-   - **Codex 연결** — 공식 `codex mcp add` 명령으로 고정 런처를 등록한다. 이전 GIL이 있으면 표시되는
-     **이전 GIL 연결 교체** 내용을 확인한 뒤 승인한다.
-   - **Claude Desktop 연결** — `%APPDATA%\Claude\claude_desktop_config.json`의 `mcpServers.gil`에 고정
-     런처를 적는다. **Claude Desktop을 완전히 종료한 뒤** 눌러야 한다. 실행 중이면 Companion이 거절한다
-     (Desktop은 실행 중에 자체 설정을 같은 파일에 다시 써서 바깥 편집을 되돌릴 수 있다). 다른 MCP 서버
-     항목과 사용자가 직접 만든 동명 `gil` 등록은 건드리지 않으며, 이전 GIL 실행 파일을 가리키는 `gil`
-     항목만 **이전 GIL 연결 교체**로 바꿀 수 있다. 바꾸기 전 같은 폴더에 백업
-     `claude_desktop_config.json.gil-backup-<시각>`을 남긴다(최근 5개 보관).
-5. Agent는 선택된 Core의 버전·해시와 [기존 GIL 훅 여부](windows/INSTALL.md#기존-gil-훅-확인)를 확인한다.
-   이전 훅이 남았다면 해당 Host의 GIL 항목만 백업 후 정리한다. 새 훅은 등록하지 않는다.
-6. Host를 (다시) 열고 새 대화에서 빈 테스트 폴더를 선택한다.
-7. **“지금 폴더에서 GIL 프로젝트를 시작해 줘”**라고 말하고 실제 Monitor와 첫 단계가 보이는지 확인한다.
-   Claude Code 탭에서는 App이 연결 직후와 Monitor 준비 뒤 fullscreen을 자동 요청하지만, Desktop 4.23118.0은
-   이 요청을 "App 안에서의 새 클릭이 필요하다"며 거부한 로그가 있다(2026-11-09 macOS 관측이며 Windows 검수가 아님).
-   카드가 보이면 **카드 안 또는 모니터 펼치기**를 눌러 재요청한다. 실제 확대 여부는 화면에서 확인한다.
-
-**직접 등록(임시, owner.8/owner.9 사용자용).** owner.8/owner.9 Companion에는 Claude Desktop 버튼이 없다. Claude Desktop을
-완전히 종료한 뒤 `%APPDATA%\Claude\claude_desktop_config.json`의 `mcpServers`에 다음 항목을 더하고 Desktop을
-다시 연다. `<사용자>`는 실제 Windows 사용자 이름이다. 버전 폴더가 아니라 **고정 런처**를 적는다.
-
-```json
-"gil": {
-  "command": "C:\\Users\\<사용자>\\AppData\\Local\\GIL\\runtime\\gil-launcher.exe",
-  "args": ["mcp", "--serve"]
-}
-```
-
-업데이트는 자동 적용하지 않는다. Companion의 **업데이트 확인** 후 사용자가 **업데이트**를 눌렀을 때만
-설치 창이 열린다. Codex·Claude Desktop과 기존 GIL 대화는 종료하지 않아도 되며, 기존 연결은 기존 Core를
-계속 쓰고 업데이트 뒤 만든 새 연결부터 새 Core를 사용한다. 두 Host가 같은 고정 런처를 쓰므로 업데이트
-뒤 등록을 다시 할 필요가 없다. 설치 창이 실패하면 기존 선택과 Project는 보존되어야 하며, 같은 버전
-재설치는 정상적인 복구 설치로 끝나야 한다. Companion 머리줄의 `Core <버전>`은 **다음 새 연결**이 받을
-Core이고, 이미 열린 대화는 열 때의 Core를 끝까지 쓴다.
-
-제거 순서는 **Companion의 Codex 연결 해제·Claude Desktop 연결 해제 → 열린 GIL 대화 닫기 → Windows 앱
-제거**다. 현재 제거기는 실행 중 연결과 Project를 보호하기 위해 `%LOCALAPPDATA%\GIL\runtime`과 모든
-`.gil` 기록을 보존한다.
-
-상세한 Agent 대응은 [Windows 설치 안내](windows/INSTALL.md)를 따른다.
 
 ## macOS Apple Silicon
 
@@ -432,8 +367,7 @@ MCP의 현재 Report 도움말은 `gil_help({project_root, topic: "close"})`로 
 (OS 내장 `curl`, HTTPS만, 64KB 한도) 새 버전이 있으면 Monitor 맨 아래 표시 모드 줄에 **“새 버전 X 있음 · 업데이트
 안내”** 버튼을 띄운다. 버튼은 OS별 절차를 글로 보여 줄 뿐 다운로드·설치·등록 변경을 하지 않는다.
 
-- Windows: 현행 단일 실행 파일은 [루트 설치 안내](../INSTALL.md)의 절차를 다시 실행한다.
-  구형 화면에 **Companion 열기**가 보이더라도 그 업데이터로 `0.3.x`를 받지 않는다. 앱을 재시작해 새 연결을 확인한다.
+- Windows: 별도 MSIX 앱으로 배포할 예정이라 업데이트 피드에 Windows 항목이 없다.
 - macOS: **업데이트할 앱**에서 Codex / Claude Desktop / 둘 다를 고르고 **요청문 복사**를 누른다.
   Mac의 파일을 다룰 수 있는 에이전트의 새 대화에 붙여넣으면 다운로드와 설정 변경을 맡길 수 있다.
   자동 복사가 안 되면 요청문 상자에서 `⌘C`로 복사한다.

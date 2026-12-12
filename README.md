@@ -19,7 +19,6 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![macOS preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=macOS%20preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
-[![Windows: under construction](https://img.shields.io/badge/Windows-under%20construction-lightgrey)](#install)
 [![MCP: Codex | Claude Desktop](https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20Desktop-2563C9)](#install)
 
 [Install](#install) · [See it in action](#see-it-in-action) · [How it works](#how-it-works) · [한⁠국⁠어](README.ko.md)
@@ -110,7 +109,6 @@ you are using. It does not change your OS security settings.
 | Platform | Status | Manual install |
 |---|---|---|
 | macOS, Apple Silicon | [0.2.1-preview.33](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33) | [Mac guide](distribution/codex/INSTALL.md) (Korean) — Codex plugin or Claude Desktop |
-| Windows 10/11 x64 | 🚧 Under construction | — |
 
 Then open a **new, empty folder** and tell your agent:
 
@@ -146,7 +144,7 @@ It is guidance plus checks, not a sandbox: GIL does not block other tools from w
 
 GIL is an **unsigned preview**, and we say so up front:
 
-- macOS on Apple Silicon only for now. Windows is under construction; no Intel Mac.
+- macOS on Apple Silicon only for now. A Windows app will be released separately; no Intel Mac.
 - No Apple notarization yet. macOS may block it. Do not disable its security checks to get around that.
 - Start in a new, empty test folder. GIL records made with earlier previews are not converted
   automatically.
