@@ -52,7 +52,8 @@ Agent:  Here is the plan: 2 questions, each with how we will check the answer.
         Please approve it in the GIL Monitor.            ← you press Approve
 
 Agent:  Experiment 1 — "Did the promotion raise weekly revenue?"
-        Hypothesis: compare 4 weeks before and after. Check: a chart plus the numbers in a table.
+        Hypothesis: compare 4 weeks before and after.
+        Check: a chart plus the numbers in a table.
         Result: failed — the CSV mixes two currencies, so the comparison is meaningless.
         Going back: report.md and chart.png are restored; the failure stays on the graph.
 
@@ -64,10 +65,12 @@ Agent:  Reading the GIL record: Experiment 1 failed because of mixed currencies.
 Agent:  Experiment 2 — learned from Experiment 1: convert currencies first.
         Result: revenue +12% during the promotion, and the chart is attached to this step.
 
-Agent:  Before closing: sales.csv changed since my last record, and I did not make that change.
+Agent:  Before closing: sales.csv changed since my last record,
+        and I did not make that change.
         Who edited it, and should I use the new version?
 You:    I added the last week of March. Use it.
-Agent:  Closing: here is what the report claims, the evidence for each claim, and what we did not check.
+Agent:  Closing: here is what the report claims, the evidence for each claim,
+        and what we did not check.
         Please approve the closing in the Monitor.
 ```
 
