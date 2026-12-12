@@ -90,6 +90,7 @@ pub(super) fn direction_of(action: &str) -> &str {
         "revisit" => text("mon.direction.revisit"),
         "close_chain" => text("mon.direction.close_chain"),
         "close_cycle" => text("mon.direction.close_cycle"),
+        "carry_forward" => text("mon.direction.carry_forward"),
         other => other,
     }
 }
