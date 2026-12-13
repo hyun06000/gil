@@ -6,8 +6,9 @@
 | 환경 | 설치 경로 |
 |---|---|
 | macOS Apple Silicon (M 계열) | **[Mac 시험판 설치 안내](distribution/codex/INSTALL.md)** — `0.2.1-preview.33`, Codex 플러그인 또는 Claude Desktop 직접 등록 |
+| Linux x86-64 (glibc 2.39 이상) | 아래 **Linux** 절 — `0.2.1-preview.33`, Codex 자동 등록 |
 | Windows | 별도 MSIX 앱으로 배포할 예정이다. 이 문서로 설치하지 않는다 |
-| Intel Mac | 지원하지 않는다 |
+| Intel Mac, Linux ARM | 지원하지 않는다 |
 
 Windows 사용자가 설치를 요청하면 Windows 판은 별도 앱으로 나올 예정이라 지금은 이 문서로 설치할 수 없다고 알리고 멈춘다.
 Mac 설치 안내에는 고정 다운로드 주소,
@@ -20,3 +21,22 @@ Mac 설치 안내에는 고정 다운로드 주소,
 ## macOS
 
 macOS Apple Silicon은 아직 Plugin/archive 채널이다. [상세 통합 안내](distribution/INSTALL-GUIDE.md)의 macOS 절을 따른다.
+
+## Linux
+
+Linux x86-64 시험판은 macOS 시험판과 같은 버전·같은 기능이다. Claude Desktop은 Linux에 없으므로 Codex에 등록되고,
+다른 MCP 앱은 `~/.local/share/gil/bin/gil`과 인자 `mcp --serve`를 사용자가 직접 등록한다.
+관리자 권한을 쓰지 않고 운영체제 보안 설정을 바꾸지 않는다. `ldd --version`으로 glibc가 2.39 이상인지 먼저 확인하고,
+낮으면 설치하지 않고 멈춘다.
+
+```sh
+mkdir -p ~/gil-download && cd ~/gil-download
+curl -fLO https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.33/gil-linux-x64-0.2.1-preview.33.tar.gz
+echo "fc2820cd1c44096a0719f47ec3e0c22160dfec5bc2e4df2d3b69d8ae271ad95f  gil-linux-x64-0.2.1-preview.33.tar.gz" | sha256sum -c -
+mkdir gil-linux-x64 && tar -xzf gil-linux-x64-0.2.1-preview.33.tar.gz -C gil-linux-x64
+./gil-linux-x64/bin/gil install
+~/.local/share/gil/bin/gil doctor
+```
+
+체크섬이 맞지 않으면 실행하지 않고 멈춘다. 설치 후 Codex를 다시 시작한다. 기존 설치 교체, 제거와 실패 대응은
+[Linux 설치 안내](distribution/linux/INSTALL-preview.md)를 따른다.
