@@ -2660,6 +2660,21 @@ check('72. 늦은 Step 응답은 Cycle 보고서를 덮지 않는다', async () 
     if(at('.detail h2'))throw new Error('missing Cycle kept old report');
   });
 });
+check('81. 승인 화면으로 가면 그 Cycle 의 마지막 노드가 골라지고 접힌 Cycle 은 펼쳐진다', async () => {
+  await show('fixture:reading-one');
+  const view=await REAL_HOST.loadView('fixture:reading-one');
+  const seat=()=>C().seats.get('fixture:reading-one');
+  const first=view.timeline[0],here=view.current;
+  C().collapseCycle(first.cycle_ref);
+  if(!C().selectWaitingStep(first.cycle_ref))throw new Error('no move');
+  if(seat().selectedStep!==first.steps.at(-1).step_ref)throw new Error(`picked ${seat().selectedStep}`);
+  if(seat().collapsed.has(first.cycle_ref))throw new Error('Cycle stayed folded');
+  if(!at(`[data-step="${first.steps.at(-1).step_ref}"][aria-selected="true"]`))throw new Error('node not marked');
+  if(!C().selectWaitingStep(here.cycle_ref))throw new Error('no move to here');
+  if(seat().selectedStep!==here.step_ref)throw new Error(`not the current node: ${seat().selectedStep}`);
+  if(C().selectWaitingStep('cycle:missing'))throw new Error('moved to a Cycle that is not drawn');
+  if(seat().selectedStep!==here.step_ref)throw new Error('missing Cycle changed the selection');
+});
 
 window.GIL_SELFTEST = {
   run, selfcheck, place,

@@ -293,7 +293,8 @@ app.ontoolresult = async (result) => {
     if (!/^project:[0-9a-f]{64}$/.test(data.scope_id) || !data.view) throw new Error('scope');
     booted = true;
     if (data.plan_review_supported) planReview = makePlanReview({ app, scope: data.scope_id,
-      panel: el('plan-review'), banner: el('plan-banner'), document, changed: () => { refreshOnReturn = true; } });
+      panel: el('plan-review'), banner: el('plan-banner'), document, changed: () => { refreshOnReturn = true; },
+      reveal: (cycleRef) => window.GIL_COMPANION?.selectWaitingStep?.(cycleRef) });
     if (planReview) planPolling = makePlanPolling(planReview);
     // Scope change, pending baseline and archive halt (development tracking-policy profile): shown beside the Graph.
     if (data.scope_review_supported) {
