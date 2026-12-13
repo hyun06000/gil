@@ -1852,6 +1852,11 @@ fn next_block(project: &crate::Project) -> String {
         out.push_str(&tr!("cmd.next_step_revisit", marker = text("receipt.marker.revisit"), target = target));
         return out;
     }
+    // A failed Outcome that chose to keep the world: the next move is a new Hypothesis below it.
+    if !cycle.is_closed() && cycle.steps().carried_forward_here() && openable.as_slice() == [NodeKind::Hypothesis] {
+        out.push_str(&tr!("cmd.next_carry_forward", marker = text("receipt.marker.carry_forward")));
+        return out;
+    }
     out.push_str(&match openable.as_slice() {
         [] if cycle.can_close() => {
             let report = cycle.close_contract().map(|contract| skeleton_for(&contract, cycle, None, Some(project))).unwrap_or_default();
@@ -2065,7 +2070,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
             fields.insert("gave_up".into(), "none | what this Experiment gave up for what it gained, and whether the request makes that trade".into());
             // An Outcome hands on to the Cycle Report, or goes back inside this Cycle to its Define to
             // try another Hypothesis; the skeleton offers both, as the grammar does.
-            fields.insert("next_direction.action".into(), "close_cycle | revisit".into());
+            fields.insert("next_direction.action".into(), "close_cycle | revisit | carry_forward".into());
             if let Some(define) = crate::StepRef::new(project.current_cycle().id().to_ref(), 1) {
                 fields.insert("next_direction.target_node_ref".into(), format!("with revisit only: {define}").into());
             }

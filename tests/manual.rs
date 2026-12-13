@@ -199,14 +199,25 @@ fn the_manual_travels_with_the_binary() {
     let installed = elsewhere.join("gil");
     fs::copy(GIL, &installed).expect("설치본을 흉내 낸다");
 
-    let out = Command::new(&installed)
-        .args(["help", "artifact/restore"])
-        .current_dir(&elsewhere)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .expect("설치본을 부른다");
+    // Linux 는 방금 쓴 실행 파일을 다른 시험 스레드가 fork 한 자식이 아직 쓰기로 쥐고 있으면
+    // `ETXTBSY`(Text file busy)로 실행을 거절한다. 그 자식이 exec 하면 풀리므로 잠깐 뒤 다시 부른다.
+    let mut tries = 0;
+    let out = loop {
+        match Command::new(&installed)
+            .args(["help", "artifact/restore"])
+            .current_dir(&elsewhere)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()
+        {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            other => break other.expect("설치본을 부른다"),
+        }
+    };
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(
         String::from_utf8_lossy(&out.stdout).contains("gil restore"),

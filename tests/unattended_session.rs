@@ -431,6 +431,41 @@ fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
     assert!(everything(&status).contains(&format!("cycle:C{n}")), "{status}");
 }
 
+/// A failed Outcome may keep the world and go on (2026-12-13, Step level only): with
+/// `carry_forward` nothing is restored, the receipt leads to a new Hypothesis below the Outcome, the
+/// failed Verify's files stay in the folder and the new Hypothesis closes on them. This works on a
+/// whole-folder project too, where a Step revisit is refused.
+#[test]
+fn a_failed_outcome_keeps_the_world_and_goes_on_with_a_new_hypothesis() {
+    let mut r = rig("unattended-carry-forward", &[("app.py", "print('hi')\n")], direct_start());
+    interview(&mut r, &["R1"]);
+    let n = r.open_experiment("R1");
+    let verify = r.open_verify("R1", "Does app.py print the agreed format?");
+    r.write("app.py", "print('hi', end='')\n");
+    r.write("evidence/C2.md", "half of the format is there\n");
+    let root = r.root.clone();
+    ok(r.c.call("gil_close", verify_args(&root, &verify, &format!("execution: ran app.py\nresult: the newline is gone but the prefix is still missing\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C2.md\n"))), "close verify");
+    let after_verify = world(&r.root);
+    ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    ok(r.model("gil_close", json!({"report":analysis_report(true)})), "close analysis");
+    let opened = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
+    assert!(everything(&opened).contains("carry_forward"), "the Outcome skeleton offers the choice: {opened}");
+    let closed = ok(r.model("gil_close", json!({"report":{"verdict":"failure","lesson":"the newline fix holds; the prefix is still missing",
+        "changed":"app.py","next_direction.action":"carry_forward",
+        "next_direction.reason":"the newline change is a basis the next hypothesis builds on"}})), "close outcome keeping the world");
+    let said = everything(&closed);
+    assert!(said.contains("gil_open(kind: hypothesis)") && !said.contains("gil_revisit(project_root)"), "the receipt does not lead on: {closed}");
+    assert_eq!(world(&r.root), after_verify, "nothing was restored");
+
+    let refused = r.model("gil_open", json!({"kind":"verify","contract":CONTRACT}));
+    assert!(everything(&refused).contains("carry_forward"), "{refused}");
+    let hypothesis = ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "a new hypothesis below the Outcome");
+    assert!(everything(&hypothesis).contains(&format!("step:C{n}/S6")), "{hypothesis}");
+    assert_eq!(fs::read_to_string(r.root.join("app.py")).unwrap(), "print('hi', end='')\n", "the failed Verify's file is kept");
+    let context = ok(r.model("gil_context", json!({})), "context");
+    assert!(!everything(&context).contains("gil_revisit(project_root)"), "{context}");
+}
+
 /// The process dies after the first file of an approved tracked-scope recovery was replaced. The
 /// next process rolls the half-done restore back although the folder as a whole cannot be observed
 /// (the excluded dependency folder holds a link), and the same approval is then resumed by the model.

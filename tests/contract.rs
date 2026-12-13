@@ -300,7 +300,7 @@ fn a_conditional_field_is_projected_branch_by_branch() {
             ("verdict=success".to_string(), vec!["close_cycle".to_string()]),
             (
                 "verdict=failure".to_string(),
-                vec!["revisit".to_string(), "close_cycle".to_string()]
+                vec!["revisit".to_string(), "close_cycle".to_string(), "carry_forward".to_string()]
             ),
         ],
         "가르는 칸이 적어 둔 차례를 따르지 않는다"
