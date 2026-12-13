@@ -20,6 +20,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![macOS preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=macOS%20preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
 [![MCP: Codex | Claude Desktop](https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20Desktop-2563C9)](#설치)
+[![Glama: MCP server listing](https://img.shields.io/badge/Glama-MCP%20server-0E1618)](https://glama.ai/mcp/servers/hyun06000/gil)
 
 [설치](#설치) · [이렇게 씁니다](#이렇게-씁니다) · [작동 방식](#작동-방식) · [English](README.md)
 
