@@ -25,7 +25,7 @@ use sha2::{Digest, Sha256};
 
 use crate::artifact::start_policy as sp;
 use crate::artifact::ContentDigest;
-use ledger::{Combination, Disk, Event, Excluded, Identity, Ledger, Proposal, Rec, Response, SURVEY};
+use ledger::{Combination, Disk, Event, Excluded, Identity, Ledger, Proposal, Rec, Response, INTERVIEW, SURVEY};
 
 pub(crate) use ledger::PREP_DIR;
 
@@ -107,7 +107,7 @@ fn check_ledger(l: &Ledger) -> Result<(), String> {
     let hex = |d: &str| crate::artifact::sha256_from_hex(d).is_some();
     if let Disk::Present { digest } = &l.base && !hex(digest) { return bad("기준 지문"); }
     if l.next_revision as usize != l.proposals.len() + 1 { return bad("제안 번호"); }
-    if l.begin_with.as_deref().is_some_and(|chosen| chosen != SURVEY) { return bad("시작 선택"); }
+    if l.begin_with.as_deref().is_some_and(|chosen| chosen != SURVEY && chosen != INTERVIEW) { return bad("시작 선택"); }
     let restarts = l.epoch();
     for (at, p) in l.proposals.iter().enumerate() {
         if p.revision as usize != at + 1 || p.epoch > restarts { return bad("제안 판·시기"); }
@@ -241,13 +241,16 @@ fn no_other_start(gil: &Path) -> Result<(), crate::SessionError> {
 }
 
 /// `gil_start`(tracking-policy 구성) — 준비 기록을 만들거나 이어 간다. 정식 Chain·Cycle·Step·Snapshot 을 만들지 않는다.
+/// 시작 선택 없이 부르는 시험용 줄임 — 도구는 `begin_choosing` 을 부른다.
+#[cfg(test)]
 pub(crate) fn begin(root: &str) -> Result<Value, Refusal> {
     begin_choosing(root, None)
 }
 
 /// `begin` with the user's start choice (world-first add-on): `Some(true)` = begin with a Survey, `Some(false)` =
-/// the ordinary Interview, `None` = not named. The choice is recorded with the first preparation and read again
-/// when the approved scope creates the Project; a later call naming a different choice is refused, not applied.
+/// the ordinary Interview, `None` = not named. A named choice is recorded once — with the first preparation or a
+/// later call before the Project is created — and read again when the approved scope creates the Project; a later
+/// call naming a different choice is refused, not applied.
 pub(crate) fn begin_choosing(root: &str, survey: Option<bool>) -> Result<Value, Refusal> {
     let root = root_of(root)?;
     let gate = crate::ProjectSession::start_gate_with(&root, true, no_other_start).map_err(|error| match error {
@@ -258,13 +261,20 @@ pub(crate) fn begin_choosing(root: &str, survey: Option<bool>) -> Result<Value, 
         return Err(refuse("already_started", tr("start_prep.already_started")));
     }
     let before = load_ledger(&gate, &root)?;
+    let chosen = |survey: bool| Some(if survey { SURVEY } else { INTERVIEW }.to_owned());
     let ledger = match &before {
-        Some(ledger) => {
-            if survey.is_some_and(|survey| survey != ledger.begins_with_survey()) {
-                return Err(refuse("begin_with_differs", tr("start.begin_with_differs")));
+        Some(ledger) => match (survey, &ledger.begin_with) {
+            (Some(survey), None) => {
+                // 아직 고르지 않은 준비 — 시작 전이므로 지금 고른 것을 한 번 기록한다.
+                let mut next = ledger.clone();
+                next.begin_with = chosen(survey);
+                save(&gate, Some(ledger), &next)?;
+                next
             }
-            ledger.clone()
-        }
+            (Some(survey), Some(_)) if survey != ledger.begins_with_survey() =>
+                return Err(refuse("begin_with_differs", tr("start.begin_with_differs"))),
+            _ => ledger.clone(),
+        },
         None => {
             // 기존 시작과 같은 상태 검사 — 모르는 `.gil` 항목·옛 형식은 건드리지 않고 거절한다.
             gate.initializable().map_err(session_refusal)?;
@@ -273,7 +283,7 @@ pub(crate) fn begin_choosing(root: &str, survey: Option<bool>) -> Result<Value, 
                 Err(reason) => return Err(refuse("policy_file_unreadable", format!("{}: {reason}", tr("start_prep.policy_file_unreadable")))),
             };
             let mut ledger = Ledger::new(identity(&root)?, base);
-            if survey == Some(true) { ledger.begin_with = Some(SURVEY.into()); }
+            if let Some(survey) = survey { ledger.begin_with = chosen(survey); }
             save(&gate, None, &ledger)?;
             ledger
         }

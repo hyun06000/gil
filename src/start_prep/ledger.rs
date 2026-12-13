@@ -19,8 +19,11 @@ use serde::{Deserialize, Serialize};
 use crate::internal_fs as fsx;
 
 pub(crate) const PREP_DIR: &str = "start";
-/// The only recorded `begin_with` value: the world-first add-on's Survey start.
+/// Recorded `begin_with` values: the world-first add-on's Survey start, or the ordinary Interview start named
+/// explicitly. Unrecorded means not chosen yet: the start stays an Interview, and the choice may still be made
+/// before the Project is created.
 pub(crate) const SURVEY: &str = "survey";
+pub(crate) const INTERVIEW: &str = "interview";
 const LEDGER: &str = "preparation.json";
 const SCHEMA: u32 = 1;
 /// 원장 하나의 크기 상한 — 추적 목록이 아주 큰 폴더에서도 읽기가 끝없이 커지지 않게 한다.
@@ -248,7 +251,7 @@ impl Ledger {
     fn extends(&self, before: &Ledger) -> bool {
         self.schema == before.schema
             && self.project == before.project
-            && self.begin_with == before.begin_with
+            && (before.begin_with.is_none() || self.begin_with == before.begin_with)
             && self.next_revision >= before.next_revision
             && self.proposals.starts_with(&before.proposals)
             && self.responses.starts_with(&before.responses)

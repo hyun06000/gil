@@ -1405,6 +1405,7 @@
   "cycle.err.world_first_only": "Survey 和 Explore 只在以 Survey 開始的 Chain（在 gil_start 中選擇的「世界優先」附加功能）中開啟。此 Chain 以 Interview 開始——未開啟任何東西。請開啟 interview 或 experiment。",
   "start.world_first_unavailable": "此建置沒有「世界優先」附加功能——不能使用 begin_with survey。未建立任何東西。",
   "start.begin_with_unknown": "begin_with 只能是 interview 或 survey。未建立任何東西。",
+  "start_prep.begin_with_open": "尚未選擇 begin_with:專案將以 Interview 開始。如果使用者選擇了 Survey 附加功能，請在開始獲准之前用 begin_with survey 再次呼叫 gil_start。選擇一經記錄便不會更改。",
   "start.begin_with_differs": "此資料夾的開始準備已記錄了不同的 begin_with 選擇，記錄後不會更改。未做任何更改。請寫同一選擇或省略 begin_with 以繼續此準備。",
   "ctx.next.survey_question": "開啟 Question（調查）：問的是世界是什麼樣，而不是想要什麼。在一則訊息裡問使用者知道的事：給了哪些資料、程式碼和工具，怎樣執行；交付物實際會收到的輸入（誰產生、有哪些種類和規模）；什麼會執行交付物並判定結果，用什麼度量；可以對照或作為基礎的東西（函式庫及版本、工具、以前的結果）以及從哪裡取得；先看哪裡；陷阱和不可觸碰的東西。第一個問題也按使用者原話記錄請求。答覆已到就用原文 gil_close；否則提問、結束本輪並等待。不要更改專案檔案。 ",
   "ctx.next.survey_noting": "開啟 Interpretation（調查）：把使用者說的分開寫：told_given（有什麼）、real_input（交付物實際會收到的輸入）、judged_by（什麼執行它並以什麼度量判定）、reference（對照或作為基礎的東西及從哪裡取得）、look_first、keep_out、user_unknown；沒有說到的寫 none。其中有沒問過的，不要寫 none，而是再開一個 Question 去問。聽到的是指向而不是事實，由探索來核對。問題、風險和邊界輸入不寫在這裡；帶有這些內容的調查會被拒絕。然後 gil_close。不要更改專案檔案。 ",

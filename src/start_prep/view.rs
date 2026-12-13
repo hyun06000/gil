@@ -58,6 +58,9 @@ pub(super) fn status(root: &Path, ledger: &Ledger, started: Option<&StartedRecor
         "project_root": root.display().to_string(),
     });
     if let Some(chosen) = &ledger.begin_with { out["begin_with"] = json!(chosen); }
+    // 고를 수 있는 빌드에서 아직 고르지 않았고 시작 전이면, 아직 고를 수 있다고 알린다.
+    #[cfg(feature = "world-cycles")]
+    if ledger.begin_with.is_none() && started.is_none() { out["begin_with_open"] = json!(tr("start_prep.begin_with_open")); }
     if let Some(latest) = ledger.latest() {
         out["revision"] = json!(latest.revision);
         out["proposal_digest"] = json!(latest.digest);

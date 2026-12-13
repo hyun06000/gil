@@ -130,9 +130,11 @@ impl Grants {
 fn structured(value: Value) -> CallToolResult {
     let said = value["said"].as_str().unwrap_or_default().to_owned();
     let next = value["next"].as_str().unwrap_or_default().to_owned();
+    let open = value["begin_with_open"].as_str().unwrap_or_default().to_owned();
     let mut out = CallToolResult::structured(value);
     let mut text = said;
     if !next.is_empty() { text = format!("{text}\n{next}"); }
+    if !open.is_empty() { text = format!("{text}\n{open}"); }
     out.content.insert(0, ContentBlock::text(text));
     out
 }

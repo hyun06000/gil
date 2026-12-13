@@ -470,8 +470,11 @@ Monitor 는 Survey 와 Explore 를 제 종류로 구분해 그린다. Windows �
   Cycle 은 Survey 를 질문 색, Explore 를 검증 색의 점선으로 그리고, 경계 이름에 종류를 함께 적는다.
 - **추적 범위 시작.** `start_kind: tracked_scope` 와 함께 온 `begin_with: survey` 는 시작 준비 기록
   (`.gil/start/preparation.json` 의 `begin_with`)에 한 번 남고, 승인된 범위로 프로젝트를 만들 때 첫 Cycle 을 Survey 로 연다.
-  선택하지 않은 준비의 기록은 예전과 바이트까지 같다. 이미 기록된 준비에 다른 선택을 적으면 아무것도 바꾸지 않고 거절한다
-  (`start.begin_with_differs`). (2026-12-13, 처음에는 거절했다 — `start.world_first_not_tracked`.)
+  선택하지 않은 준비의 기록은 예전과 바이트까지 같다. 기록이 없는 것은 "아직 고르지 않음"이다: 준비 상태가
+  `begin_with_open` 으로 아직 고를 수 있다고 알리고, 프로젝트가 만들어지기 전(범위를 제안한 뒤에도)의 `gil_start` 가
+  `begin_with` 를 적으면 그때 한 번 기록한다(`interview` 도 적힌 그대로 남는다). 이미 기록된 준비에 다른 선택을 적으면
+  아무것도 바꾸지 않고 거절한다(`start.begin_with_differs`). (2026-12-13, 처음에는 거절했다 — `start.world_first_not_tracked`.
+  같은 날 벤치마크 9회 중 6회에서 에이전트가 첫 `gil_start` 에 `begin_with` 를 빠뜨려, 뒤늦은 선택을 받도록 고쳤다.)
 - **벤치마크 빌드.** 이전에는 `world-cycles` 빌드의 모든 Chain 이 Survey 로 시작했다. 이제는 시작할 때 `begin_with: survey` 를
   넘겨야 한다.
 
