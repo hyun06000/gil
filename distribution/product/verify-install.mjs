@@ -17,9 +17,9 @@ import {fileURLToPath} from 'node:url';
 import {deflateSync} from 'node:zlib';
 import {checkCore, compatibility} from '../codex/compatibility.mjs';
 import {checkVersionAgreement} from '../codex/build-version.mjs';
-import {checkProductTools, withoutRecoveryTools} from '../codex/tool-contract.mjs';
+import {checkExplorationTools, checkProductTools, withoutRecoveryTools} from '../codex/tool-contract.mjs';
 import {CORE as DARWIN_CORE, MANIFEST as DARWIN_MANIFEST, PREFIX as DARWIN_PREFIX, verifyTree as verifyDarwinTree} from '../codex/artifact.mjs';
-import {DARWIN, LINUX, PROFILE, verifyLinuxTree} from './artifact.mjs';
+import {DARWIN, LINUX, LINUX_PREVIEW_PROFILE, PROFILE, verifyLinuxTree} from './artifact.mjs';
 import {Mcp, mustRefuse, mustSucceed, said, succeeded} from './mcp-client.mjs';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -397,6 +397,28 @@ async function trackedScope(binary, state, home) {
   } finally { await p.mcp.close(); }
 }
 
+// The preview's one kind of new project through `binary`: started in an empty folder, its graph
+// shown, and an opening Interview carried to an approved plan under the exploration contract.
+export async function verifyPreviewStart(binary, {home} = {}) {
+  const state = await realpath(await mkdtemp(join(tmpdir(), 'gil-preview-start-')));
+  if (!home) await mkdir(join(state, 'home'));
+  try {
+    const p = await new Project(resolve(binary), state, 'preview', home).create({'data/dates.csv': 'id,date\n1,2026-01-02\n'});
+    try {
+      const started = mustSucceed(await p.model('gil_start'), 'preview start');
+      assert.equal(started.structuredContent.next_call?.name, 'show_gil_monitor', 'the start hands the Monitor over');
+      p.scope = started.structuredContent.next_call.arguments.scope_id;
+      const format = Number(/^format: (\d+)\n/.exec((await p.record()).toString('utf8'))?.[1]);
+      assert.ok(format >= 4 && format <= compatibility(LINUX_PREVIEW_PROFILE).storage_format.max, `a preview project of this build (format ${format})`);
+      await assert.rejects(lstat(join(p.root, '.gilignore')), 'no tracking policy file was written');
+      assert.ok(mustSucceed(await p.mcp.call('show_gil_monitor', {scope_id: p.scope}), 'show monitor').structuredContent.view, 'a started project shows its graph');
+      const plan = await p.interview(['R1']);
+      return {started_format: format, plan: plan.contract,
+        scope: 'a synthetic project and harness App input; not a person\'s approval or a Host screen'};
+    } finally { await p.mcp.close(); }
+  } finally { await rm(state, {recursive: true, force: true}); } // Exactly the directory this check created.
+}
+
 // Both kinds of new project through `binary`. Returns a small summary for a receipt.
 // `home`, when given, is the HOME the child runs with (an install check passes the isolated home it
 // compares afterwards); otherwise a fresh one inside this check's own directory.
@@ -412,7 +434,7 @@ export async function verifyStartKinds(binary, {home} = {}) {
 // Protocol identity of `binary`: version agreement, probe, catalog contract, the embedded Monitor.
 // `htmlOut`, when given, receives the exact HTML bytes this binary returned (a new file), so a
 // separate synthetic Monitor check can load what was served rather than a file from the source tree.
-export async function verifyProtocol(binary, {platform, expectedVersion, expectedHtml, home, htmlOut}) {
+export async function verifyProtocol(binary, {platform, expectedVersion, expectedHtml, home, htmlOut, profile = PROFILE}) {
   const state = await realpath(await mkdtemp(join(tmpdir(), 'gil-product-protocol-')));
   const env = {PATH: '/usr/bin:/bin', HOME: home ?? state, GIL_MONITOR_STATE_DIR: join(state, 'bindings')};
   let mcp;
@@ -425,13 +447,13 @@ export async function verifyProtocol(binary, {platform, expectedVersion, expecte
     assert.equal(probed.status, 0, 'native challenge failed');
     const {core, challenge: echoed} = JSON.parse(probed.stdout);
     assert.equal(echoed, challenge);
-    checkCore(core, PROFILE, platform);
+    checkCore(core, profile, platform);
     mcp = new Mcp(binary, {cwd: state, env});
     const initialized = await mcp.initialize();
     checkVersionAgreement(expectedVersion, version.stdout, core.core_version, initialized.serverInfo.version);
     const {tools} = await mcp.request('tools/list', {});
     // The checks count the surface of one platform; a Linux binary has the macOS-sized catalog.
-    checkProductTools(withoutRecoveryTools(tools), 'linux');
+    (profile === PROFILE ? checkProductTools : checkExplorationTools)(withoutRecoveryTools(tools), 'linux');
     const show = tools.find(t => t.name === 'show_gil_monitor');
     const uri = show?._meta?.ui?.resourceUri;
     assert.match(uri, /^ui:\/\/gil-monitor\/[a-f0-9]{20}\.html$/);
@@ -445,7 +467,7 @@ export async function verifyProtocol(binary, {platform, expectedVersion, expecte
     if (expectedHtml) assert.ok(htmlBytes.equals(await readFile(expectedHtml)), 'the embedded Monitor differs from the packaged asset');
     if (htmlOut) await writeFile(htmlOut, htmlBytes, {flag: 'wx'});
     return {version: core.core_version, core, tools: tools.length, ui: {uri, mime: html.mimeType, bytes: htmlBytes.length, sha256: uiHash},
-      compatibility: compatibility(PROFILE)};
+      compatibility: compatibility(profile)};
   } finally {
     if (mcp) await mcp.close();
     await rm(state, {recursive: true, force: true});
@@ -590,8 +612,8 @@ export async function verifyLinuxArchive({archive, sums, expectedHtml, expectedV
     assert.deepEqual([recorded.sha256, recorded.previous_sha256, recorded.made_dirs], [sha256(await readFile(packaged)), undefined, ['gil', 'gil/bin']]);
     assert.deepEqual((await readdir(join(home, '.local/share/gil/bin'))).sort(), ['gil', 'install.json'], 'an update left a staged or parked name');
 
-    const protocol = await verifyProtocol(installed, {platform: LINUX.platform, expectedVersion: receipt.version, expectedHtml, home, htmlOut});
-    const kinds = await verifyStartKinds(installed, {home});
+    const protocol = await verifyProtocol(installed, {platform: LINUX.platform, expectedVersion: receipt.version, expectedHtml, home, htmlOut, profile: receipt.profile});
+    const kinds = receipt.profile === PROFILE ? await verifyStartKinds(installed, {home}) : {preview: await verifyPreviewStart(installed, {home})};
 
     // The documented removal: the installed executable removes its own recorded files.
     const removed = run(installed, ['uninstall', '--remove-binary'], env);
