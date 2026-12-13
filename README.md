@@ -25,7 +25,9 @@
 
 </div>
 
-<!-- TODO: 30-second Monitor recording — a failed attempt, the agent going back, the second try. -->
+![GIL with Codex: a square poster crop cuts off the event details and fails; GIL goes back to the last step before the crop, the files are restored, and a new layout passes. Both attempts stay on the graph.](docs/assets/demo/revisit-en.gif)
+
+<p align="center"><sub>Going back after a failed attempt — the files are restored, the lesson stays (85 s, no sound).</sub></p>
 
 ---
 
@@ -45,6 +47,10 @@ The Journey (the self) only moves forward.
 ```
 
 ## See it in action
+
+![GIL with Codex: April is missing from a sales chart. Codex asks a question, proposes a plan, waits for approval, tests it, saves the charts as evidence and compares before and after.](docs/assets/demo/basic-en.gif)
+
+<p align="center"><sub>Basic use in Codex — question, plan, approval, test, evidence (68 s, no sound).</sub></p>
 
 An illustrative session (shortened):
 
