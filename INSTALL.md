@@ -5,7 +5,7 @@
 
 | 환경 | 설치 경로 |
 |---|---|
-| macOS Apple Silicon (M 계열) | **[Mac 시험판 설치 안내](distribution/codex/INSTALL.md)** — `0.2.1-preview.33`, Codex 플러그인 또는 Claude Desktop 직접 등록 |
+| macOS Apple Silicon (M 계열) | **[Mac 시험판 설치 안내](distribution/codex/INSTALL.md)** — `0.2.1-preview.34`, Codex 플러그인 또는 Claude Desktop 직접 등록 |
 | Linux x86-64 (glibc 2.39 이상) | 아래 **Linux** 절 — `0.2.1-preview.33`, Codex 자동 등록 |
 | Windows | 별도 MSIX 앱으로 배포할 예정이다. 이 문서로 설치하지 않는다 |
 | Intel Mac, Linux ARM | 지원하지 않는다 |

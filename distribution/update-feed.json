@@ -4,10 +4,10 @@
   "note": "Metadata only. The installed GIL Core reads this file at most once a day to show update guidance in the Monitor; it never downloads or installs from it. Update this file in the same pull request that records a publication ledger.",
   "platforms": {
     "darwin-arm64": {
-      "version": "0.2.1-preview.33",
-      "release_url": "https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33",
+      "version": "0.2.1-preview.34",
+      "release_url": "https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.34",
       "install_doc": "https://github.com/hyun06000/gil/blob/main/INSTALL.md",
-      "notes": "실패한 시도를 닫은 뒤 모델이 gil_revisit으로 직접 되돌아가며 사람의 승인을 기다리지 않습니다. 바뀌는 파일은 먼저 보존하고 Monitor는 읽기 전용으로 보여 줍니다. 탐색형 체인과 저장 형식 범위는 그대로이며 기존 체인은 자동 전환하지 않습니다. 종료는 근거·한계 제시와 사용자 승인을 따릅니다. 실제 앱 필드 테스트는 사용자 확인 대기입니다."
+      "notes": "Step 수준의 실패 뒤에는 반성에서 세계를 되돌리지 않고 유지한 채 새 가설로 나아갈 수도 있습니다. 사용자가 요청하면 새 프로젝트를 Survey와 Explore로 시작할 수 있고 Monitor가 둘을 구분해 그립니다. 승인 화면으로 버튼은 승인을 기다리는 노드를 먼저 보여 줍니다. 이런 기록은 preview.34이 열지 못할 수 있습니다. 실제 앱 필드 테스트는 사용자 확인 대기입니다."
     }
   }
 }
