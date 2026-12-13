@@ -262,6 +262,11 @@ test('exploration candidate is explicit, preserves bytes and warns against recor
   assert.match(notice, /gil_revisit/);
   assert.match(notice, /waits for no approval/);
   assert.doesNotMatch(notice, /preservation-and-recovery button/);
+  // The Mac preview also carries the world-first add-on and going forward after a Step-level failure.
+  assert.match(notice, /exploration-flow \+ world-cycles \+ visual-authoring/);
+  assert.match(notice, /carry_forward/);
+  assert.match(notice, /only when the user asks/);
+  assert.match(notice, /begin_with: survey/);
   await verifyUnsignedTree(f.output);
   await rewriteReceipt(f.output,r=>r.runtime_profile='approved-plan');
   await assert.rejects(verifyUnsignedTree(f.output));
