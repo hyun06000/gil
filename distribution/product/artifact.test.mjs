@@ -8,7 +8,7 @@ import {ARCHIVE_FLAGS} from '../codex/artifact.mjs';
 import {PLATFORMS, PROFILES, cargoFeatures, checkCore, compatibility, developmentFeatures, profileFromFeatures, startKinds} from '../codex/compatibility.mjs';
 import {checkDefaultTools, checkProductTools} from '../codex/tool-contract.mjs';
 import {TARGETS, assertCoverage, collect, loadBundle, repository} from '../compliance/notices.mjs';
-import {DARWIN, LINUX, LINUX_ARCHIVE_FLAGS, LINUX_FILES, PROFILE, createLinuxTree, verifyLinuxTree} from './artifact.mjs';
+import {DARWIN, LINUX, LINUX_ARCHIVE_FLAGS, LINUX_FILES, LINUX_PREVIEW_PROFILE, LINUX_PROFILES, PROFILE, createLinuxTree, linuxChannel, verifyLinuxTree} from './artifact.mjs';
 import {image} from './elf-fixture.mjs';
 import {archiveMembers, png} from './verify-install.mjs';
 
@@ -147,6 +147,42 @@ test('the Linux tree assembles from the real inventory with exact members and mo
     await rm(join(output, 'unreviewed.txt'));
     await writeFile(join(output, 'INSTALL.md'), install + '\nedited\n');
     await assert.rejects(verifyLinuxTree(output), 'an edited file verified');
+  } finally { await rm(scratch, {recursive: true, force: true}); }
+});
+
+test('the Linux preview is the macOS preview feature set, never the development product', () => {
+  assert.equal(LINUX_PREVIEW_PROFILE, 'exploration-flow', 'the profile the macOS preview is built with');
+  assert.deepEqual(LINUX_PROFILES, [PROFILE, LINUX_PREVIEW_PROFILE]);
+  assert.equal(cargoFeatures(LINUX_PREVIEW_PROFILE), 'exploration-flow,world-cycles,visual-authoring,product-safety');
+  assert.ok(!cargoFeatures(LINUX_PREVIEW_PROFILE).includes('tracking-policy'), 'no start-kind choice in the preview');
+  assert.equal(startKinds(LINUX_PREVIEW_PROFILE), undefined);
+  assert.deepEqual(linuxChannel(PROFILE), {channel: 'development_unsigned', publishable: false, guide: 'distribution/linux/INSTALL.md'});
+  assert.deepEqual(linuxChannel(LINUX_PREVIEW_PROFILE), {channel: 'unsigned_preview', publishable: true, guide: 'distribution/linux/INSTALL-preview.md'});
+  for (const other of ['default', 'visual-authoring', 'approved-plan', 'all-features']) assert.throws(() => linuxChannel(other), /Linux profile/);
+});
+
+test('the Linux preview tree carries its own install guide and receipt, and is not taken for the product', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'gil-product-artifact-'));
+  try {
+    await writeFile(join(scratch, 'gil'), image());
+    const output = join(scratch, 'out');
+    const receipt = await createLinuxTree({binary: join(scratch, 'gil'), output, version: '0.2.1-preview.33', profile: LINUX_PREVIEW_PROFILE});
+    assert.deepEqual([receipt.profile, receipt.channel, receipt.publishable], [LINUX_PREVIEW_PROFILE, 'unsigned_preview', true]);
+    assert.equal(receipt.cargo_features, cargoFeatures(LINUX_PREVIEW_PROFILE));
+    assert.deepEqual(receipt.compatibility, compatibility(LINUX_PREVIEW_PROFILE));
+    assert.equal(receipt.start_kinds, undefined);
+    assert.equal((await verifyLinuxTree(output)).profile, LINUX_PREVIEW_PROFILE);
+    const install = await readFile(join(output, 'INSTALL.md'), 'utf8');
+    assert.equal(install, await readFile(join(repository, 'distribution/linux/INSTALL-preview.md'), 'utf8'), 'the preview guide, not the product one');
+    assert.match(install, /unsigned preview/);
+    for (const product of [/Tracked scope/, /start_kind/, /\.gilignore/, /development build/]) assert.doesNotMatch(install, product);
+    for (const untrue of [/Claude Desktop is registered/i, /notari[sz]ed/i]) assert.doesNotMatch(install, untrue);
+    // A receipt edited to name another profile, or to drop the preview channel, no longer verifies.
+    const path = join(output, 'release.json'), original = await readFile(path, 'utf8');
+    for (const edit of [{profile: 'approved-plan'}, {profile: PROFILE}, {publishable: false}, {channel: 'development_unsigned'}]) {
+      await writeFile(path, JSON.stringify({...JSON.parse(original), ...edit}, null, 2) + '\n');
+      await assert.rejects(verifyLinuxTree(output), `a receipt with ${JSON.stringify(edit)} verified`);
+    }
   } finally { await rm(scratch, {recursive: true, force: true}); }
 });
 

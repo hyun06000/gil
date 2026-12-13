@@ -18,14 +18,17 @@
 <div align="center">
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![macOS preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=macOS%20preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
+[![preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
 [![MCP: Codex | Claude Desktop](https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20Desktop-2563C9)](#install)
+[![Glama: MCP server listing](https://img.shields.io/badge/Glama-MCP%20server-0E1618)](https://glama.ai/mcp/servers/hyun06000/gil)
 
 [Install](#install) · [See it in action](#see-it-in-action) · [How it works](#how-it-works) · [한⁠국⁠어](README.ko.md)
 
 </div>
 
-<!-- TODO: 30-second Monitor recording — a failed attempt, the agent going back, the second try. -->
+![GIL with Codex: a square poster crop cuts off the event details and fails; GIL goes back to the last step before the crop, the files are restored, and a new layout passes. Both attempts stay on the graph.](docs/assets/demo/revisit-en.gif)
+
+<p align="center"><sub>Going back after a failed attempt — the files are restored, the lesson stays (85 s, no sound).</sub></p>
 
 ---
 
@@ -45,6 +48,10 @@ The Journey (the self) only moves forward.
 ```
 
 ## See it in action
+
+![GIL with Codex: April is missing from a sales chart. Codex asks a question, proposes a plan, waits for approval, tests it, saves the charts as evidence and compares before and after.](docs/assets/demo/basic-en.gif)
+
+<p align="center"><sub>Basic use in Codex — question, plan, approval, test, evidence (68 s, no sound).</sub></p>
 
 An illustrative session (shortened):
 
@@ -109,6 +116,7 @@ you are using. It does not change your OS security settings.
 | Platform | Status | Manual install |
 |---|---|---|
 | macOS, Apple Silicon | [0.2.1-preview.33](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33) | [Mac guide](distribution/codex/INSTALL.md) (Korean) — Codex plugin or Claude Desktop |
+| Linux, x86-64 (glibc 2.39+) | [0.2.1-preview.33](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33) | [Linux guide](distribution/linux/INSTALL-preview.md) — Codex |
 
 Then open a **new, empty folder** and tell your agent:
 
@@ -144,7 +152,7 @@ It is guidance plus checks, not a sandbox: GIL does not block other tools from w
 
 GIL is an **unsigned preview**, and we say so up front:
 
-- macOS on Apple Silicon only for now. A Windows app will be released separately; no Intel Mac.
+- macOS on Apple Silicon and Linux on x86-64 (glibc 2.39+, Codex only) for now. A Windows app will be released separately; no Intel Mac.
 - No Apple notarization yet. macOS may block it. Do not disable its security checks to get around that.
 - Start in a new, empty test folder. GIL records made with earlier previews are not converted
   automatically.
