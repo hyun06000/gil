@@ -62,7 +62,7 @@ test('product recovery offers one strict App-only read and no approval tool', ()
   assert.throws(()=>withoutRecoveryTools([...tools, recovery(true)]));
 });
 
-import {checkExplorationTools} from './tool-contract.mjs';
+import {checkExplorationTools, checkWorldFirstExplorationTools} from './tool-contract.mjs';
 test('exploration keeps approval boundaries and requires exactly two read-only original-record tools', () => {
   const schemas=JSON.parse(readFileSync(new URL('../../src/mcp/authoring-schema.json', import.meta.url)));
   const tools=structuredClone(catalog);
@@ -86,4 +86,16 @@ test('exploration keeps approval boundaries and requires exactly two read-only o
     const bad=structuredClone(tools); mutate(bad.at(-1)); assert.throws(()=>checkExplorationTools(bad));
   }
   const bad=structuredClone(tools);bad.find(t=>t.name==='gil_plan_decide')._meta.ui.visibility=['model'];assert.throws(()=>checkExplorationTools(bad));
+
+  // The Mac preview adds the world-first input to gil_start and nothing else.
+  const world=structuredClone(tools);
+  world.find(t=>t.name==='gil_start').inputSchema.properties.begin_with={type:'string',enum:['interview','survey'],description:'Optional add-on, only when the user chose it: survey begins the project with a Survey. Never chosen by the agent alone.'};
+  checkWorldFirstExplorationTools(world);
+  assert.throws(()=>checkExplorationTools(world), /gil_start: input contract/);
+  assert.throws(()=>checkWorldFirstExplorationTools(tools), /begin_with/);
+  for(const mutate of [f=>f.enum=['survey'],f=>f.type='boolean',f=>f.default='survey',f=>f.description='Start with a survey.']) {
+    const bad=structuredClone(world); mutate(bad.find(t=>t.name==='gil_start').inputSchema.properties.begin_with); assert.throws(()=>checkWorldFirstExplorationTools(bad));
+  }
+  const required=structuredClone(world); required.find(t=>t.name==='gil_start').inputSchema.required.push('begin_with'); assert.throws(()=>checkWorldFirstExplorationTools(required));
+  const extra=structuredClone(world); extra.at(-1).inputSchema.properties.extra={type:'string'}; assert.throws(()=>checkWorldFirstExplorationTools(extra));
 });
