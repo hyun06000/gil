@@ -115,7 +115,7 @@ you are using. It does not change your OS security settings.
 
 | Platform | Status | Manual install |
 |---|---|---|
-| macOS, Apple Silicon | [0.2.1-preview.33](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33) | [Mac guide](distribution/codex/INSTALL.md) (Korean) — Codex plugin or Claude Desktop |
+| macOS, Apple Silicon | [0.2.1-preview.34](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.34) | [Mac guide](distribution/codex/INSTALL.md) (Korean) — Codex plugin or Claude Desktop |
 | Linux, x86-64 (glibc 2.39+) | [0.2.1-preview.33](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33) | [Linux guide](distribution/linux/INSTALL-preview.md) — Codex |
 
 Then open a **new, empty folder** and tell your agent:
