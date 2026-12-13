@@ -48,6 +48,8 @@ struct Begin {
     #[allow(dead_code)] locale: Option<String>,
     /// The explicit new-start selection. Its value is judged in `start_kind`, before this tool runs.
     #[allow(dead_code)] start_kind: Option<String>,
+    /// The world-first add-on (`interview` | `survey`), recorded with the preparation.
+    begin_with: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -154,7 +156,8 @@ pub(super) fn call(monitor: &Monitor, grants: &Grants, name: &str, input: Value)
         if monitor.headless {
             match value["phase"].as_str() {
                 Some("preparing") => value["next"] = json!(crate::locale::text("start_tool.headless_prepare")),
-                Some("started") => value["next"] = json!(crate::locale::text("ctx.next.new_interview")),
+                Some("started") => value["next"] = json!(crate::locale::text(
+                    if value["begin_with"] == "survey" { "ctx.next.new_survey" } else { "ctx.next.new_interview" })),
                 _ => {}
             }
         }
@@ -172,7 +175,14 @@ pub(super) fn call(monitor: &Monitor, grants: &Grants, name: &str, input: Value)
     match name {
         "gil_start" => {
             let Ok(r) = serde_json::from_value::<Begin>(input) else { return bad() };
-            match sp::begin(&r.project_root) {
+            let survey = match r.begin_with.as_deref() {
+                None => None,
+                Some("interview") => Some(false),
+                Some("survey") if cfg!(feature = "world-cycles") => Some(true),
+                Some("survey") => return super::actions::refusal(crate::locale::text("start.world_first_unavailable")),
+                Some(_) => return super::actions::refusal(crate::locale::text("start.begin_with_unknown")),
+            };
+            match sp::begin_choosing(&r.project_root, survey) {
                 Ok(value) => structured(with_scope(value, &r.project_root)),
                 Err(e) => refused(e),
             }

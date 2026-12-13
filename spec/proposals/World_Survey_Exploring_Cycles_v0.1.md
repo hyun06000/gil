@@ -468,8 +468,10 @@ Monitor 는 Survey 와 Explore 를 제 종류로 구분해 그린다. Windows �
   예전 규칙 그대로이고, Survey·Explore 를 열 수 없다(`cycle.err.world_first_only`).
 - **Monitor (D5 결정).** `CycleKindV1` 에 `survey`·`explore` 를 더했다(v1 에 값만 더함, 판 번호는 그대로). Cycle 경계와 접힌
   Cycle 은 Survey 를 질문 색, Explore 를 검증 색의 점선으로 그리고, 경계 이름에 종류를 함께 적는다.
-- **추적 범위 시작.** `start_kind: tracked_scope` 의 시작 준비는 아직 이 선택을 지니지 않아 `begin_with: survey` 와 함께 오면
-  거절한다(`start.world_first_not_tracked`). 이미지 보고서 시작에서만 쓴다.
+- **추적 범위 시작.** `start_kind: tracked_scope` 와 함께 온 `begin_with: survey` 는 시작 준비 기록
+  (`.gil/start/preparation.json` 의 `begin_with`)에 한 번 남고, 승인된 범위로 프로젝트를 만들 때 첫 Cycle 을 Survey 로 연다.
+  선택하지 않은 준비의 기록은 예전과 바이트까지 같다. 이미 기록된 준비에 다른 선택을 적으면 아무것도 바꾸지 않고 거절한다
+  (`start.begin_with_differs`). (2026-12-13, 처음에는 거절했다 — `start.world_first_not_tracked`.)
 - **벤치마크 빌드.** 이전에는 `world-cycles` 빌드의 모든 Chain 이 Survey 로 시작했다. 이제는 시작할 때 `begin_with: survey` 를
   넘겨야 한다.
 

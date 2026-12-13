@@ -141,14 +141,10 @@ impl GilServer {
         if let (Some(chosen), Some(start_kind::Route::Preparation), Some(root)) = (explicit, start_route, root_named.as_ref()) {
             if let Ok(mut kept) = self.start_locales.lock() { kept.insert(root.clone(), chosen); }
         }
-        // The world-first add-on starts a whole-folder image-report project; a tracked-scope
-        // preparation does not carry the choice yet, so it is refused instead of dropped.
+        // The world-first add-on: a direct start creates the Survey at once; a tracked-scope preparation
+        // records the choice and the approved scope creates the Survey (`start_prep::begin_choosing`).
         let survey_first = name == "gil_start" && input.get(actions::BEGIN_WITH).and_then(serde_json::Value::as_str) == Some("survey");
-        let mut result = if survey_first && start_route == Some(start_kind::Route::Preparation) {
-            locale::with(locale, || actions::refusal(crate::locale::text("start.world_first_not_tracked")))
-        } else {
-            self.dispatch(name.clone(), input.clone(), locale, start_route).await
-        };
+        let mut result = self.dispatch(name.clone(), input.clone(), locale, start_route).await;
         let succeeded = result.is_error != Some(true)
             && result.structured_content.as_ref().is_none_or(|v| v["ok"] != false);
         // A tracked-scope start is a preparation: its own tool prepares the Monitor scope (no Project yet).

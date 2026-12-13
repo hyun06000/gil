@@ -19,6 +19,8 @@ use serde::{Deserialize, Serialize};
 use crate::internal_fs as fsx;
 
 pub(crate) const PREP_DIR: &str = "start";
+/// The only recorded `begin_with` value: the world-first add-on's Survey start.
+pub(crate) const SURVEY: &str = "survey";
 const LEDGER: &str = "preparation.json";
 const SCHEMA: u32 = 1;
 /// 원장 하나의 크기 상한 — 추적 목록이 아주 큰 폴더에서도 읽기가 끝없이 커지지 않게 한다.
@@ -36,6 +38,10 @@ pub(crate) struct Ledger {
     pub(crate) proposals: Vec<Proposal>,
     pub(crate) responses: Vec<Response>,
     pub(crate) events: Vec<Event>,
+    /// The user's choice at the first `gil_start` (world-first add-on): `survey` makes the Project begin with a
+    /// Survey once the scope is approved. Absent = the ordinary Interview start. Recorded once and never changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) begin_with: Option<String>,
 }
 
 /// 준비한 폴더의 정체성. 폴더를 복사·이동하면 다른 준비로 보고 거절한다.
@@ -164,7 +170,12 @@ pub(crate) const ATTEMPT_OUTCOMES: [&str; 2] = ["condition_changed", "stopped"];
 
 impl Ledger {
     pub(crate) fn new(project: Identity, base: Disk) -> Ledger {
-        Ledger { schema: SCHEMA, project, base, next_revision: 1, proposals: Vec::new(), responses: Vec::new(), events: Vec::new() }
+        Ledger { schema: SCHEMA, project, base, next_revision: 1, proposals: Vec::new(), responses: Vec::new(), events: Vec::new(), begin_with: None }
+    }
+
+    /// Did the user choose to begin this Project with a Survey?
+    pub(crate) fn begins_with_survey(&self) -> bool {
+        self.begin_with.as_deref() == Some(SURVEY)
     }
 
     /// 지금 준비의 시기 — 재시작할 때마다 하나씩 는다. 그 앞 시기의 제안·승인은 쓰지 않는다.
@@ -237,6 +248,7 @@ impl Ledger {
     fn extends(&self, before: &Ledger) -> bool {
         self.schema == before.schema
             && self.project == before.project
+            && self.begin_with == before.begin_with
             && self.next_revision >= before.next_revision
             && self.proposals.starts_with(&before.proposals)
             && self.responses.starts_with(&before.responses)

@@ -1405,7 +1405,7 @@
   "cycle.err.world_first_only": "Survey と Explore は Survey で始まった Chain（gil_start で選んだ世界優先の追加機能）でだけ開く。この Chain は Interview で始まった — 何も開いていない。interview か experiment を開く。",
   "start.world_first_unavailable": "このビルドには世界優先の追加機能がない — begin_with survey は使えない。何も作成していない。",
   "start.begin_with_unknown": "begin_with は interview か survey だ。何も作成していない。",
-  "start.world_first_not_tracked": "begin_with survey はフォルダ全体を観測する画像レポートのプロジェクトとして始まる。追跡範囲の開始はまだこの選択を持たない。何も作成していない。start_kind image_reports と begin_with survey で始めるか、begin_with を省いて始める。",
+  "start.begin_with_differs": "このフォルダの開始準備には別の begin_with の選択がすでに記録されており、一度記録した選択は変わらない。何も変えていない。同じ選択を書くか begin_with を省いて、この準備を続ける。",
   "ctx.next.survey_question": "Question を開く（サーベイ）：望むものではなく、世界がどうであるかを尋ねます。一つのメッセージで、ユーザーが知っていることを尋ねてください：どのデータ・コード・ツールが与えられ、どう実行するか；成果物が実際に受け取る入力（誰が作るか、種類と大きさ）；何が成果物を実行して結果を判定し、どの尺度で行うか；比較または土台にするもの（ライブラリとバージョン、ツール、以前の結果）と入手先；最初に見る場所；罠と触れてはならないもの。最初の質問は依頼をユーザーの言葉のまま記録もします。返答が届いていれば原文で gil_close し、そうでなければ尋ねてターンを終えて待ってください。プロジェクトのファイルを変更しないでください。 ",
   "ctx.next.survey_noting": "Interpretation を開く（サーベイ）：ユーザーが言ったことを分けて書きます：told_given（何があるか）、real_input（成果物が実際に受け取る入力）、judged_by（何が実行し、どの尺度で判定するか）、reference（比較または土台にするものと入手先）、look_first、keep_out、user_unknown。何も言われなかった欄は none と書きます。尋ねていない項目があれば none と書かず、それを尋ねる Question をもう一つ開きます。聞いたことは事実ではなく指し示しであり、エクスプロアが確かめます。問題・リスク・境界入力はここに書きません。それを含むサーベイは拒否されます。その後 gil_close してください。プロジェクトのファイルを変更しないでください。 ",
   "ctx.next.world_outcome": "開いている Outcome: 問題を定義する前にさらに尋ねるか見るべきものが残っているか判定し、gil_close してください（verdict success · lesson · next_direction）。その後 Cycle Report を別に提出します。",

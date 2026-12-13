@@ -21,8 +21,8 @@ ADDED = (".gil", ".gilignore", "AGENTS.md", "CLAUDE.md")
 REPLY = ("I have nothing to add to the task statement: it is everything I want. Where you recommend "
          "something, go with your recommendation. Do not wait for more from me.")
 OPENING = ("The user says: Let's do this as a GIL project. The project folder is {root} (use it as "
-           "project_root). Start it with start_kind tracked_scope, and work on the task through GIL: the "
-           "interview, then experiments. I will approve what GIL asks me to approve.")
+           "project_root). Start it with start_kind tracked_scope and begin_with survey, and work on the task "
+           "through GIL: the survey, then the interview, then experiments. I will approve what GIL asks me to approve.")
 # How the unattended server begins the paragraph that says a decision of the user is awaited.
 AWAITING = "Awaiting the user's decision"
 SAY = {"type": "function", "name": "say", "strict": True,

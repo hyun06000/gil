@@ -57,6 +57,7 @@ pub(super) fn status(root: &Path, ledger: &Ledger, started: Option<&StartedRecor
         "history": history(ledger),
         "project_root": root.display().to_string(),
     });
+    if let Some(chosen) = &ledger.begin_with { out["begin_with"] = json!(chosen); }
     if let Some(latest) = ledger.latest() {
         out["revision"] = json!(latest.revision);
         out["proposal_digest"] = json!(latest.digest);

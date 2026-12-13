@@ -14,6 +14,8 @@
 //! - a tracked-scope project goes back inside its approved scope: tracked files return to the target
 //!   Cycle's world while excluded paths, a link inside an excluded folder and the policy file stay
 //!   as they are, and a recovery cut by process death rolls back and resumes.
+//! - (tracked-scope builds with the world-first add-on) a tracked-scope start the user chose to begin
+//!   with a Survey keeps that choice through the preparation and opens a Survey once approved.
 //!
 //! Not covered: a recovery after the tracked scope changed (refused by the Core; no test here).
 //!
@@ -279,6 +281,33 @@ fn a_tracked_scope_start_is_approved_by_the_runner_and_recorded_as_unattended() 
     assert!(exit.success() && noise.is_empty(), "{exit:?} {noise:?}");
     let context = r.context();
     assert!(context.contains("cycle:C1") && !hangul(&context), "{context}");
+}
+
+/// The world-first add-on in a tracked-scope start: the user's `begin_with: survey` is recorded with
+/// the preparation, a later start naming a different choice changes nothing, and the scope the runner
+/// approves (a dependency folder with a link in it excluded) creates a Project whose first Cycle is a
+/// Survey.
+#[cfg(all(feature = "tracking-policy", feature = "world-cycles", unix))]
+#[test]
+fn a_tracked_scope_start_the_user_chose_to_begin_with_a_survey_opens_a_survey() {
+    let mut r = rig("unattended-survey", &[("app.py", "print('hi')\n"), ("node_modules/pkg/cli.js", "x\n")],
+        json!({"start_kind":"tracked_scope", "begin_with":"survey", "locale":"en"}));
+    fs::create_dir_all(r.root.join("node_modules/.bin")).unwrap();
+    std::os::unix::fs::symlink("../pkg/cli.js", r.root.join("node_modules/.bin/pkg")).unwrap();
+    let status = ok(r.model("gil_start_status", json!({})), "status");
+    assert_eq!((structured(&status)["phase"].as_str(), structured(&status)["begin_with"].as_str()), (Some("preparing"), Some("survey")), "{status}");
+    let ledger = fs::read(r.root.join(".gil/start/preparation.json")).unwrap();
+    refused(r.model("gil_start", json!({"start_kind":"tracked_scope", "begin_with":"interview"})), "a different choice after it was recorded");
+    assert_eq!(fs::read(r.root.join(".gil/start/preparation.json")).unwrap(), ledger, "a refused choice changed the preparation");
+    ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+    let waits = pending(&mut r);
+    let done = ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    assert_eq!(structured(&done)["result"]["phase"], "started", "{done}");
+    let status = ok(r.model("gil_start_status", json!({})), "status after the start");
+    assert!(structured(&status)["next"].as_str().is_some_and(|next| next.starts_with("New Survey")), "{status}");
+    let context = r.context();
+    assert!(context.contains("cycle:C1 · survey"), "{context}");
+    assert!(r.root.join("node_modules/.bin/pkg").symlink_metadata().unwrap().file_type().is_symlink(), "the excluded link is left alone");
 }
 
 /// A tracked-scope project goes back inside its approved scope: the tracked files return to the
