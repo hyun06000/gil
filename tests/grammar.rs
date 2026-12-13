@@ -122,6 +122,10 @@ fn a_spec_that_cannot_close_a_cycle_it_declares_is_refused() {
     //
     // 한 Kind 씩 빼 보며 **빠진 그것을 이름으로 말하는지** 잰다.
     for missing in CycleKind::ALL {
+        // `world-cycles` 빌드는 Survey 와 Explore 의 규칙을 제 파일에서 언제나 채운다. 그 둘은 빠질 수 없다.
+        if cfg!(feature = "world-cycles") && matches!(missing, CycleKind::Survey | CycleKind::Explore) {
+            continue;
+        }
         let mut yaml = String::from("cycle_kinds:\n");
         for kind in CycleKind::ALL.into_iter().filter(|kind| *kind != missing) {
             yaml.push_str(&format!(

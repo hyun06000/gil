@@ -249,7 +249,7 @@ test('approved-plan candidate requires explicit matching profile and preserves t
 test('exploration candidate is explicit, preserves bytes and warns against record downgrade', async t => {
   const f = await fixture(t, false, 'exploration-flow');
   const before = await verifyTree(f.input);
-  assert.deepEqual(before.development_features, ['approved-plan','visual-authoring','exploration-flow']);
+  assert.deepEqual(before.development_features, ['approved-plan','visual-authoring','exploration-flow','world-cycles']);
   await assert.rejects(stageUnsigned({...f,version:'0.2.1-preview.32',profile:'approved-plan'}), /explicitly match/);
   const result = await stageUnsigned({...f,version:'0.2.1-preview.32',profile:'exploration-flow'});
   assert.equal(result.runtime_profile, 'exploration-flow');

@@ -1,7 +1,10 @@
-//! World-first order over the real `gil mcp --serve` process (`world-cycles` development profile).
+//! World-first order over the real `gil mcp --serve` process (`world-cycles` add-on).
 //!
 //! What this file fixes:
 //!
+//! - the add-on is the user's choice at start: `gil_start(begin_with: survey)` opens a Survey, and a
+//!   start without it keeps the ordinary Interview-first Chain with none of the add-on's rules —
+//!   no Survey or Explore can be opened in it and its plan needs no Explore;
 //! - a Chain opens with a Survey; its Interpretation takes what the user said about the world
 //!   (told_given · look_first · keep_out · user_unknown) and it closes without any approval;
 //! - no Interview opens before an Explore has closed;
@@ -38,6 +41,9 @@ use support::*;
 const UNATTENDED: &[(&str, &str)] = &[("GIL_MCP_DISPLAY", "headless"), ("GIL_MCP_APPROVAL", "unattended")];
 
 fn rig(label: &str, seed: &[(&str, &str)]) -> Rig {
+    rig_with(label, seed, true)
+}
+fn rig_with(label: &str, seed: &[(&str, &str)], survey_first: bool) -> Rig {
     let root = scratch(label);
     let settings = scratch(&format!("{label}-settings"));
     for (path, bytes) in seed {
@@ -48,7 +54,9 @@ fn rig(label: &str, seed: &[(&str, &str)]) -> Rig {
     let c = Client::serve_with_env(&settings, UNATTENDED);
     let record = product_state_path(&root, &private_local_app_data(&settings));
     let mut r = Rig { root, record, settings, scope: String::new(), c, last_close: String::new() };
-    ok(r.model("gil_start", direct_start()), "start");
+    let mut start = direct_start();
+    if survey_first { start["begin_with"] = json!("survey"); }
+    ok(r.model("gil_start", start), "start");
     r
 }
 fn everything(frame: &Value) -> String { frame["result"]["content"].to_string() }
@@ -308,4 +316,59 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let context = r.context();
     assert!(context.contains("survey") && context.contains("explore"), "{context}");
     assert!(context.contains("이후 모든 단계에서 지킬 것") && context.contains("평균으로 판정하지 않습니다"), "{context}");
+}
+
+/// The add-on is chosen, not built in: in the same build a start without `begin_with` opens the
+/// ordinary Interview, offers no Survey or Explore, refuses to open them, and approves a plan with
+/// requirements without any Explore.
+#[test]
+fn a_start_without_the_choice_keeps_the_interview_first_chain() {
+    let mut r = rig_with("world-first-not-chosen", &[("data/in.txt", "input\n")], false);
+    let context = r.context();
+    assert!(context.contains("cycle:C1") && context.contains("interview") && !context.contains("survey"), "{context}");
+    let mut basis = Vec::new();
+    for (kind, report) in [("question", QUESTION), ("interpretation", INTERPRETATION)] {
+        let opened = ok(r.model("gil_open", json!({"kind":kind,"contract":CONTRACT})), kind);
+        // None of the add-on's fields is asked in an ordinary Chain.
+        assert!(!everything(&opened).contains("needs_running"), "{opened}");
+        basis.push(step_ref(&opened, kind));
+        ok(r.model("gil_close", json!({"report":report})), kind);
+    }
+    let opened = ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    let synthesis = step_ref(&opened, "synthesis");
+    ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[])})), "a plan with requirements and no Explore");
+    let review = ok(r.model("gil_unattended_review", json!({})), "runner review");
+    let waits = structured(&review)["pending"].as_array().unwrap().clone();
+    ok(r.model("gil_unattended_decide", json!({"subject":"plan","digest":waits[0]["digest"],"decision":"approve"})), "runner approves the plan");
+    let read = r.read();
+    ok(r.model("gil_close", json!({"report":read["close_report"]})), "close synthesis");
+    let outcome = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "open outcome");
+    let outcome_ref = step_ref(&outcome, "outcome");
+    ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 합의한 요구를 기록했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 승인된 요구를 탐색한다\n")})), "close outcome");
+    let closed = ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome_ref}\nhandoff_summary: 합성 요구를 승인받았다\nnext_direction.action: open_child\nnext_direction.reason: 다음 단계로 간다\n")})), "close interview cycle");
+    assert!(!said(&closed).contains("survey") && !said(&closed).contains("explore"), "the closed Interview offers the add-on's kinds: {closed}");
+    let refused = r.model("gil_open", json!({"kind":"explore","contract":CONTRACT}));
+    assert!(everything(&refused).contains("Survey"), "{refused}");
+    assert_eq!(r.open_experiment("R1"), 2);
+    // An ordinary Verify takes no changed_unplanned: that field belongs to the add-on.
+    let verify = r.open_verify("R1", "입력 파일이 있는가?");
+    assert!(!verify.is_empty());
+}
+
+/// The schema offers the choice with the two values and calls it the user's choice; a value
+/// outside them creates nothing.
+#[test]
+fn the_start_choice_is_offered_and_an_unknown_value_creates_nothing() {
+    let root = scratch("world-first-unknown");
+    let settings = scratch("world-first-unknown-settings");
+    let mut c = Client::serve_with_env(&settings, UNATTENDED);
+    let list = c.request("tools/list", json!({}));
+    let start = list["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "gil_start").unwrap().clone();
+    assert_eq!(start["inputSchema"]["properties"]["begin_with"]["enum"], json!(["interview", "survey"]), "{start}");
+    let mut args = direct_start();
+    args["project_root"] = json!(root);
+    args["begin_with"] = json!("explore");
+    let answer = c.request("tools/call", json!({"name":"gil_start","arguments":args}));
+    assert!(answer.to_string().contains("begin_with"), "{answer}");
+    assert!(!root.join(".gil").exists(), "a refused start left a record");
 }

@@ -300,6 +300,8 @@ export default {
   "ui.working.disconnecting": "正在中斷 Host 連線",
   "ui.cycle.interview": "訪談",
   "ui.cycle.experiment": "實驗",
+  "ui.cycle.survey": "調查",
+  "ui.cycle.explore": "探索",
   "ui.step.question": "問題",
   "ui.step.interpretation": "解讀",
   "ui.step.synthesis": "提案",

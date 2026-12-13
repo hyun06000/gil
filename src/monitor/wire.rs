@@ -225,7 +225,7 @@ mod tests {
         let checks: Vec<(Vec<String>, Vec<String>)> = vec![
             (
                 CycleKindV1::ALL.iter().map(|v| format!("\"{}\"", v.as_wire())).collect(),
-                words(&["interview", "experiment"]),
+                words(&["interview", "experiment", "survey", "explore"]),
             ),
             (
                 StepKindV1::ALL.iter().map(|v| format!("\"{}\"", v.as_wire())).collect(),

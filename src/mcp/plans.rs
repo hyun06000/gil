@@ -95,6 +95,7 @@ pub(super) fn accept(name: &str, input: &mut Value) -> Result<(), String> {
     #[cfg(feature = "world-cycles")]
     if approved.is_some() && input.pointer("/draft/items").is_none() && input.get("draft").is_some_and(Value::is_object) {
         let kept = (|| { let s = session(input.get("project_root")?.as_str()?).ok()?; let p = s.project();
+            if !p.world_first() { return None; }
             Some(p.approved_plan()?.active(p.current_chain()?)?.draft.clone()) })();
         if let (Some(kept), Some(draft)) = (kept, input.get_mut("draft").and_then(Value::as_object_mut)) {
             draft.insert("items".into(), serde_json::to_value(&kept.items).map_err(|e| e.to_string())?);

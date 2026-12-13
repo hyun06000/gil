@@ -141,7 +141,14 @@ impl GilServer {
         if let (Some(chosen), Some(start_kind::Route::Preparation), Some(root)) = (explicit, start_route, root_named.as_ref()) {
             if let Ok(mut kept) = self.start_locales.lock() { kept.insert(root.clone(), chosen); }
         }
-        let mut result = self.dispatch(name.clone(), input.clone(), locale, start_route).await;
+        // The world-first add-on starts a whole-folder image-report project; a tracked-scope
+        // preparation does not carry the choice yet, so it is refused instead of dropped.
+        let survey_first = name == "gil_start" && input.get(actions::BEGIN_WITH).and_then(serde_json::Value::as_str) == Some("survey");
+        let mut result = if survey_first && start_route == Some(start_kind::Route::Preparation) {
+            locale::with(locale, || actions::refusal(crate::locale::text("start.world_first_not_tracked")))
+        } else {
+            self.dispatch(name.clone(), input.clone(), locale, start_route).await
+        };
         let succeeded = result.is_error != Some(true)
             && result.structured_content.as_ref().is_none_or(|v| v["ok"] != false);
         // A tracked-scope start is a preparation: its own tool prepares the Monitor scope (no Project yet).
@@ -158,7 +165,7 @@ impl GilServer {
                 let _ = tokio::task::spawn_blocking(move || locale::remember_start(std::path::Path::new(&at), chosen)).await;
             }
             if self.monitor.headless {
-                let next = crate::locale::text_in(locale, "ctx.next.new_interview");
+                let next = crate::locale::text_in(locale, if survey_first { "ctx.next.new_survey" } else { "ctx.next.new_interview" });
                 if let Some(fields) = result.structured_content.as_mut() {
                     fields["next_action"] = serde_json::json!(next);
                 }

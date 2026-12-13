@@ -300,6 +300,8 @@ export default {
   "ui.working.disconnecting": "Disconnecting from the Host",
   "ui.cycle.interview": "Interview",
   "ui.cycle.experiment": "Experiment",
+  "ui.cycle.survey": "Survey",
+  "ui.cycle.explore": "Explore",
   "ui.step.question": "Question",
   "ui.step.interpretation": "Interpretation",
   "ui.step.synthesis": "Proposal",
