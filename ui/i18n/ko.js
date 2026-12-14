@@ -323,6 +323,7 @@ export default {
   "ui.world_warning.unknown": "파일 상태를 확인하지 못했습니다{reason}",
   "ui.verdict.success": "성공",
   "ui.verdict.failure": "성공 미확인",
+  "ui.verdict.inconclusive": "판정 불가",
   "ui.cycle_report_aria": "{cycle} 사이클 보고서",
   "ui.fold_aria": "{cycle} 접기 — Step {n}개를 감춘다",
   "ui.collapsed_aria": "{cycle} — 접혀 있다. Step {n}개. 펼치려면 누른다",

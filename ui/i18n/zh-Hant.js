@@ -322,6 +322,7 @@ export default {
   "ui.world_warning.unknown": "無法確認檔案狀態{reason}",
   "ui.verdict.success": "成功",
   "ui.verdict.failure": "成功未確認",
+  "ui.verdict.inconclusive": "無法判定",
   "ui.cycle_report_aria": "{cycle} 循環報告",
   "ui.fold_aria": "摺疊 {cycle} — 隱藏 {n} 個 Step",
   "ui.collapsed_aria": "{cycle} — 已摺疊。{n} 個 Step。按下可展開",

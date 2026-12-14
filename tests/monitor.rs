@@ -3613,3 +3613,96 @@ fn every_renderer_says_the_question_the_read_model_carries() {
     assert_eq!(asked.question.as_deref(), Some("무엇을 만들고 싶은가"));
     assert_eq!(asked.response.as_deref(), Some("설치 검증"));
 }
+
+// ── 판정할 수 없었던 Experiment ─────────────────────────────────────────────
+
+/// Chain 안의 Experiment 가 쓰는 셋째 판정을 담은 문법.
+///
+/// Core 는 Chain 안에서 `RuleSet::for_chain` 으로 Experiment 의 Cycle·Outcome 판정에
+/// `inconclusive` 를 더한다. 기본 기능 빌드에는 Chain 이 없으므로 같은 낱말을 같은 자리에
+/// 더한 문법으로 기록을 짓는다 — 판정할 수 없었던 Cycle 은 실패가 아니고, 다음 방향은
+/// 되돌아감이 아니라 후속 Cycle 이다.
+fn grammar_with_inconclusive() -> gil::RuleSet {
+    let yaml = fs::read_to_string(common::SPEC_PATH).expect("명세를 읽는다");
+    let edits = [
+        // Cycle 계층의 판정과 그 판정이 고르는 다음 방향.
+        (
+            "          failure: 이 Cycle 이 제 Define 의 성공 조건을 충족하지 못했다 (Cycle 계층의 판정)\n",
+            "          failure: 이 Cycle 이 제 Define 의 성공 조건을 충족하지 못했다 (Cycle 계층의 판정)\n          inconclusive: 판정할 것을 관측하지 못했다 (Cycle 계층의 판정)\n",
+        ),
+        (
+            "      verdict:\n        allowed_values:\n          - success\n          - failure\n",
+            "      verdict:\n        allowed_values:\n          - success\n          - failure\n          - inconclusive\n",
+        ),
+        (
+            "            failure:\n              - revisit\n      next_direction.reason:",
+            "            failure:\n              - revisit\n            inconclusive:\n              - open_child\n      next_direction.reason:",
+        ),
+        // Step 계층(Outcome)의 판정.
+        (
+            "              failure: 미리 정한 성공 조건이 충족되지 않았다 (Step 계층의 관측 판정)\n",
+            "              failure: 미리 정한 성공 조건이 충족되지 않았다 (Step 계층의 관측 판정)\n              inconclusive: 확인도 반증도 하지 못했다 (Step 계층의 관측 판정)\n",
+        ),
+        (
+            "          verdict:\n            allowed_values:\n              - success\n              - failure\n",
+            "          verdict:\n            allowed_values:\n              - success\n              - failure\n              - inconclusive\n",
+        ),
+        (
+            "                  - carry_forward\n",
+            "                  - carry_forward\n                inconclusive:\n                  - close_cycle\n",
+        ),
+    ];
+    let mut text = yaml;
+    for (from, to) in edits {
+        assert_eq!(text.matches(from).count(), 1, "명세에서 고칠 자리가 하나가 아니다: {from}");
+        text = text.replacen(from, to, 1);
+    }
+    gil::RuleSet::from_yaml_str(&text).expect("셋째 판정을 담은 문법")
+}
+
+#[test]
+fn an_inconclusive_experiment_can_still_be_shown() {
+    // 벤치마크 기록 셋 중 하나꼴로 Monitor 가 통째로 열리지 않았다(2026-12-15): 판정할 수
+    // 없었던 Experiment 가 하나만 있어도 View 가 `inconclusive` 를 모르는 낱말로 거절했다.
+    let dir = bare("inconclusive");
+    write(&dir, "work.txt", "처음");
+    let grammar = grammar_with_inconclusive();
+    let mut session = ProjectSession::start(grammar.clone(), state_in(&dir)).expect("시작한다");
+    *session.project_mut() = bootstrap_from(session.project().clone());
+    session.commit().expect("눕힌다");
+    walk_exit(&mut session, "inconclusive");
+    close_cycle_toward(&mut session, "inconclusive", None);
+    let closed = session.project().cycles().current().id().to_ref().to_string();
+    session.open_child_cycle(CycleKind::Experiment).expect("후속 Cycle 을 연다");
+    session.commit().expect("눕힌다");
+    drop(session);
+
+    let seen = ProjectSession::open(grammar, state_in(&dir))
+        .expect("되살린다")
+        .monitor()
+        .expect("Snapshot 을 만든다");
+    let view = gil::monitor_view_v1(&seen).expect("판정할 수 없었던 Cycle 이 있어도 View 를 짓는다");
+
+    let one = view
+        .timeline
+        .iter()
+        .find(|cycle| cycle.cycle_ref == closed)
+        .unwrap_or_else(|| panic!("{closed} 이 시간선에 없다"));
+    let report = one.report.as_ref().expect("닫힌 Cycle 의 Report");
+    assert_eq!(report.verdict, gil::VerdictV1::Inconclusive, "실패로도 성공으로도 바꾸지 않는다");
+    assert_eq!(
+        report.next_direction.as_ref().map(|at| at.action),
+        Some(gil::DirectionActionV1::OpenChild),
+        "판정할 수 없었던 Cycle 은 후속 Cycle 로 넘긴다"
+    );
+    assert_ne!(view.current.cycle_ref, closed, "지금 자리는 후속 Cycle 이다");
+
+    // App 이 받는 글자에도 그 낱말 그대로 실리고, 되읽어도 같다.
+    let text = gil::encode_view_v1(&view).expect("옮긴다");
+    assert!(text.contains("\"verdict\":\"inconclusive\""), "{text}");
+    assert_eq!(gil::decode_view_v1(&text).expect("되읽는다"), view);
+
+    // 다른 두 화면도 열린다 — 저장된 낱말 그대로 말한다.
+    assert!(render_monitor_text(&seen).contains("inconclusive"));
+    assert!(render_monitor_html(&seen).contains("inconclusive"));
+}

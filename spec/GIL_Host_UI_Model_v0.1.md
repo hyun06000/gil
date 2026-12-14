@@ -215,6 +215,11 @@ Report를 `null`로 숨기거나 `other`로 바꾸지 않고 **View 전체를 �
 해당 `cycle_ref`와 읽지 못한 원문을 보존한다. 새 어휘를 Host UI가 지원하기로 결정할 때는 View의
 호환성 규칙에 따라 enum과 schema version을 함께 검토한다.
 
+Cycle verdict `inconclusive`(2026-12-15)는 이 경우가 아니다. Core가 실제 Chain 안의 Experiment에
+함께 실린 Grammar로 적는 값(판정할 것을 관측하지 못함, 다음 방향은 `open_child`)이므로 `VerdictV1`에
+더했다. 같은 Core 바이너리가 App bundle을 함께 싣고 App은 모르는 verdict를 저장된 글자 그대로
+보이므로 schema version은 1로 둔다. 그 밖의 모르는 verdict는 여전히 View 전체를 거절한다.
+
 `MonitorSnapshot → MonitorViewV1` 투영은 순수 함수다. 파일·Project·clock을 다시 읽거나 잠금을
 추가로 잡지 않는다. `captured_at_unix_ms`도 Snapshot이 이미 가진 관측 시각에서 만든다.
 

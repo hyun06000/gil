@@ -249,7 +249,7 @@ mod tests {
             ),
             (
                 VerdictV1::ALL.iter().map(|v| format!("\"{}\"", v.as_wire())).collect(),
-                words(&["success", "failure"]),
+                words(&["success", "failure", "inconclusive"]),
             ),
             (
                 DirectionActionV1::ALL.iter().map(|v| format!("\"{}\"", v.as_wire())).collect(),
@@ -338,7 +338,7 @@ mod tests {
         for (from, to) in [
             ("\"active_path\"", "\"main_line\""),
             ("\"verify\"", "\"validate\""),
-            ("\"failure\"", "\"inconclusive\""),
+            ("\"failure\"", "\"undecided\""),
             ("\"close_step\"", "\"finish_step\""),
         ] {
             let twisted = text.replacen(from, to, 1);
