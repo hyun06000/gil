@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {snapshot} from './scenario.mjs'
+import {snapshot,position,handoff} from './scenario.mjs'
 import {place} from '../ui/layout.js'
 test('replay preserves the failed branch and its evidence',()=>{
  const first=snapshot(0)
@@ -19,7 +19,6 @@ test('replay preserves the failed branch and its evidence',()=>{
  }
 })
 
-import {position} from './scenario.mjs'
 test('plan, failure, recovery and retry expose only their own history',()=>{
  for(let count=3;count<=19;count++){
   const {view,details}=position(count)
@@ -45,4 +44,15 @@ test('the completed replay retains both verification reports for comparison',()=
    const verification=result.view.timeline.find(c=>c.cycle_ref===cycle).steps[2]
    assert.deepEqual(verification.visuals,{state:'attached',count:1})
  }
+})
+
+test('a fresh session uses only the two existing verification reports',()=>{
+ const restored=position(14)
+ const before=structuredClone(restored)
+ const records=handoff(restored.details)
+ assert.deepEqual(records.map(r=>r.ref),['step:C2/S3','step:C3/S3'])
+ assert.match(records[0].summary,/None of the four/)
+ assert.match(records[1].summary,/matches the original/)
+ assert.deepEqual(restored,before)
+ assert.deepEqual(handoff(position(19).details),records)
 })

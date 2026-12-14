@@ -102,9 +102,9 @@ body[data-step="0"] .sendicon:after{content:'→';font-size:19px}
 #intro div{margin-left:auto;display:flex;gap:16px;white-space:nowrap;font-weight:550}
 #intro a{color:#204f95}
 #intro a:hover{text-decoration:underline}
-body[data-step="3"] .node[data-step="step:C2/S3"]{outline:2px solid #2463cb;outline-offset:4px}
-body:is([data-step="3"],[data-step="4"]) .sendicon{font-size:0}
-body:is([data-step="3"],[data-step="4"]) .sendicon:after{content:'→';font-size:19px}
+body[data-step="4"] .node[data-step="step:C2/S3"]{outline:2px solid #2463cb;outline-offset:4px}
+body:is([data-step="2"],[data-step="4"],[data-step="5"],:has(.records)) .sendicon{font-size:0}
+body:is([data-step="2"],[data-step="4"],[data-step="5"],:has(.records)) .sendicon:after{content:'→';font-size:19px}
 @media(max-width:970px){
  #intro{flex-wrap:wrap;gap:5px 8px;padding:8px 12px;font-size:12px}
  #intro div{gap:10px}
@@ -122,4 +122,19 @@ body:is([data-step="3"],[data-step="4"]) .sendicon:after{content:'→';font-size
  #intro span:after{content:'· Replay';font-size:11px}
  #seek button{font-size:10px}
 }
-body[data-step="4"] .next-node{display:none}
+body[data-step="5"] .next-node{display:none}
+
+#messages:empty{display:grid;place-content:center;text-align:center}
+#messages:empty:before{content:'New session';font-size:22px;font-weight:600;letter-spacing:-.5px}
+#messages:empty:after{content:'Night Waves · No chat history';color:#646970;margin-top:5px}
+.records{border-left:2px solid #9ab7db;padding-left:14px}
+.records button{font-weight:600;color:#205aa2;margin-bottom:4px}
+.records button:hover{text-decoration:underline}
+@media(max-width:430px){
+ #seek button{padding:7px 1px;font-size:10px}
+ #chat .chrome{font-size:12px}
+ #chat .badge{padding:3px 5px;white-space:nowrap}
+}
+@media(max-width:360px){
+ #seek{display:grid;grid-template-columns:repeat(3,1fr)}
+}
