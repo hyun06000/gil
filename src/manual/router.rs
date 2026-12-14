@@ -248,7 +248,7 @@ pub fn more_about(refusal: &Refusal<'_>, said: &str) -> Option<String> {
     let line = format!("gil help {topic}");
     match said.contains(&line) {
         true => None,
-        false => Some(format!("\n더 알아보기\n  {line}\n")),
+        false => Some(format!("\n{}\n  {line}\n", crate::locale::text("help.more"))),
     }
 }
 

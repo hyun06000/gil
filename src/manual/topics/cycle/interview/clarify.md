@@ -28,9 +28,10 @@ related:
 
   Synthesis — 짧은 명제로 제안한다.
       합의할 목표 · 이번 범위 · 중요 제약 · 확인할 결정
-      실행 항목: 문제 하나 → 기대 결과 → 관측 가능한 완료 판단 (입력·선행 조건·첫 행동·검증 방법은 옆에)
-  승인 계획 프로필이면 같은 내용이 draft.scope · draft.items(question/done_when) · draft.synthesis 에 들어간다.
-  입력 모양은 그대로다 — 새 필드를 만들지 않는다.
+      실행 항목: 문제 하나 → 그것을 판정할 관측 하나 → 그 관측을 여기서 내는 명령 (입력·선행 조건·첫 행동은 옆에)
+  승인 계획 프로필이면 같은 내용이 draft.scope · draft.items · draft.synthesis 에 들어간다. 새 필드를 만들지 않는다.
+  항목은 id · question · observation · command · source 이고, Interpretation 이 major_problems(M1: … 줄)를
+  적었으면 첫 계획에서 part_of 에 속한 큰 문제를 적는다 (done_when 은 항목 필드가 아니다).
 
 [탐색과 현재 구현]
   탐색적 데이터 분석에서 발견할 패턴·원인을 미리 정답으로 상정하지 않는다. 목적·자료 범위·
@@ -52,10 +53,10 @@ related:
 
 [올바른 예]
   요청 「매출 자료로 개선안을 만들어 줘」
-      Question: 어떤 표(열·기간)를 쓰는지, 개선안이 쓰일 자리와 원하지 않는 결과의 예, 이번에 뺄 범위
-      항목 A  제공된 표의 날짜·금액 열이 월별 집계에 쓸 수 있는가 — done_when: 필요한 날짜·금액 열이 존재하며 모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다
-      항목 B  (A 의 결과를 받아) 월별 추이에서 매출이 꺾인 구간과 원인 후보 — done_when: 구간과 근거 수치가 저장된다
-      항목 C  (B 의 결과를 받아) 개선안 초안 — done_when: 원인 후보별 개선안과 검토 요청 사항이 문서로 남는다
+      Question: 어떤 표(열·기간)를 쓰는지, 개선안이 쓰일 자리와 원하지 않는 결과의 예, 이번에 뺄 범위, 자료를 점검할 방법(사용자의 check_sales.py)
+      항목 A  제공된 표의 날짜·금액 열이 월별 집계에 쓸 수 있는가 — observation: 필요한 날짜·금액 열이 존재하며 모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다 — part_of: M1 > 자료 점검 — command: python3 check_sales.py sales.csv — source: 매출 자료로 개선안을 만들어 줘
+      항목 B  (A 의 결과를 받아) 월별 추이에서 매출이 꺾인 구간과 원인 후보 — observation: 구간과 근거 수치가 out/decline.md 에 저장된다 — part_of: M1 > 추이 — command: cat out/decline.md — source: 매출 자료로 개선안을 만들어 줘
+      항목 C  (B 의 결과를 받아) 개선안 초안 — observation: 원인 후보별 개선안과 검토 요청 사항이 out/proposal.md 에 남는다 — part_of: M1 > 개선안 — command: cat out/proposal.md — source: 매출 자료로 개선안을 만들어 줘
 
 [흔한 실패]
   「자료 점검·원인 분석·차트·개선안 작성」을 항목 하나에 묶는다 — 어느 결과를 보고 끝났다고 할지 없다.
