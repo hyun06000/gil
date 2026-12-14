@@ -33,7 +33,7 @@ function proposal(extra = {}) {
       items: [{ id: 'A', question: 'Question A', done_when: 'File A' }, { id: 'B', question: 'Question B', done_when: 'File B' }],
       synthesis: { statement: 'Proposed scope', basis_refs: 'step:C1/S1\nstep:C1/S2', exploration_checklist: 'A\nB' } }, ...extra };
 }
-function rig({ withBanner = true, value: initial } = {}) {
+function rig({ withBanner = true, value: initial, reveal = null } = {}) {
   const doc = { activeElement: null };
   doc.createElement = tag => new Element(tag, doc);
   const panel = new Element('section', doc), banner = withBanner ? new Element('section', doc) : null, calls = [], messages = [];
@@ -58,7 +58,7 @@ function rig({ withBanner = true, value: initial } = {}) {
       return { structuredContent: structuredClone(state.value), _meta: { 'gil/planApprovalToken': token } };
     },
   };
-  const review = makePlanReview({ app, scope: 'project:one', panel, banner, document: doc, changed: () => change++ });
+  const review = makePlanReview({ app, scope: 'project:one', panel, banner, document: doc, changed: () => change++, reveal });
   const decisions = () => panel.querySelectorAll('button').filter(b => b.dataset.decision);
   const actions = (name) => panel.querySelectorAll('button').filter(b => b.dataset.action === name);
   const decides = () => calls.filter(c => c.name === 'gil_plan_decide').length;
@@ -293,6 +293,37 @@ test('the top banner names the waiting decision and jumps to the panel only on t
   r.state.tokenMissing = false;
   await r.review.refresh();
   assert.equal(r.doc.activeElement, elsewhere);
+});
+
+test('the jump first moves the graph to the Cycle the server named, then opens the panel', async () => {
+  const revealed = [];
+  const waiting = (cycle) => ({ supported: true, active_revision: null, pending: [], executed_cycles: [], reinterview_requests: [],
+    current_item: null, current_cycle: cycle, proposal: proposal() });
+  const r = rig({ value: waiting({ ref: 'cycle:C1', state: 'open' }),
+    reveal: (ref) => revealed.push([ref, r.panel.scrolled]) });
+  await r.review.refresh();
+  await r.review.refresh();
+  assert.deepEqual(revealed, [], 'reading and polling never move the graph');
+  const jump = r.banner.querySelectorAll('button')[0];
+  const before = r.panel.scrolled;
+  await jump.click(true);
+  assert.deepEqual(revealed, [['cycle:C1', before]], 'the graph moves to that Cycle before the panel scrolls');
+  assert.equal(r.panel.scrolled, before + 1);
+  assert.equal(r.doc.activeElement.dataset.decision, 'approve');
+
+  // No Cycle named by the server: nothing is guessed, the panel still opens.
+  const unnamed = [];
+  const plain = rig({ reveal: (ref) => unnamed.push(ref) });
+  await plain.review.refresh();
+  await plain.banner.querySelectorAll('button')[0].click(true);
+  assert.deepEqual(unnamed, []);
+  assert.equal(plain.doc.activeElement.dataset.decision, 'approve');
+
+  // A graph that cannot move does not keep the panel shut.
+  const broken = rig({ value: waiting({ ref: 'cycle:C2', state: 'closed' }), reveal: () => { throw new Error('no graph'); } });
+  await broken.review.refresh();
+  await broken.banner.querySelectorAll('button')[0].click(true);
+  assert.equal(broken.doc.activeElement.dataset.decision, 'approve');
 });
 
 test('a revised proposal says that the earlier approval does not carry over', async () => {
@@ -836,7 +867,8 @@ test('real Core, a new proposal: the rows are the exact proposal under review, n
 
 test('an incomplete exploration response gets no invented, borrowed or remembered requirement text', async () => {
   const blank = { id: 'R1', question: null, done_when: null, status: 'executed', cycle_ref: 'cycle:C3' };
-  const r2 = core('moved-to-r2-open').current_item;
+  // The panel shows an item's id, question and deciding observation; the record's `source`, `command` and `part_of` are not shown.
+  const { source: _source, command: _command, part_of: _partOf, ...r2 } = core('moved-to-r2-open').current_item;
   const cases = {
     'no requirements field': v => { delete v.requirements; },
     'requirements is not a list': v => { v.requirements = { R1: v.requirements[0] }; },

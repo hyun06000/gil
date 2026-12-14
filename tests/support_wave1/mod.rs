@@ -8,6 +8,8 @@
 //! Windows fixture helper tests/mcp.rs::product_state_path; nothing hard-codes `.gil/state.yaml`
 //! at the project root.
 #![allow(dead_code)]
+#[path = "../body_shim.rs"]
+pub mod body_shim;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -18,9 +20,32 @@ use std::time::Duration;
 /// Per-request wait for one JSON-RPC frame; a hung Core fails the test instead of blocking forever.
 pub const FRAME_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The binary Cargo built for this very test run; never PATH or an installed Core.
+/// The binary Cargo built for this very test run; never PATH or a Core found by search.
+///
+/// `GIL_INSTALLED_BINARY` (an absolute path, set explicitly by the person running the suite) puts
+/// an installed product binary under the same stdio checks instead. Suites that need a debug
+/// failpoint cannot pass against a release binary and are not evidence for it; a success of the
+/// Cargo-built binary is likewise not a success of the installed one.
 pub fn gil() -> PathBuf {
-    PathBuf::from(env!("CARGO_BIN_EXE_gil"))
+    match std::env::var_os("GIL_INSTALLED_BINARY") {
+        Some(path) => {
+            let path = PathBuf::from(path);
+            assert!(path.is_absolute() && path.is_file(), "GIL_INSTALLED_BINARY must be the absolute path of an existing file");
+            path
+        }
+        None => PathBuf::from(env!("CARGO_BIN_EXE_gil")),
+    }
+}
+
+/// `gil_start` arguments of a direct start (image reports where built, otherwise the plain start).
+/// A build that also holds the tracked-scope preparation has two kinds of new project and takes the
+/// explicit selection; every other build keeps the bare call it always had.
+pub fn direct_start() -> Value {
+    if cfg!(all(feature = "tracking-policy", feature = "visual-authoring", unix)) {
+        json!({"start_kind": "image_reports"})
+    } else {
+        json!({})
+    }
 }
 
 /// Isolated private roots below a settings folder: HOME/USERPROFILE and LOCALAPPDATA for the child.
@@ -90,7 +115,7 @@ pub struct Client {
 }
 
 /// Build the isolated child environment. Only system essentials come from the parent.
-fn isolated_command(settings: &Path) -> Command {
+pub fn isolated_command(settings: &Path) -> Command {
     let home = private_home(settings);
     let local = private_local_app_data(settings);
     std::fs::create_dir_all(&home).expect("isolated home");
@@ -167,6 +192,7 @@ impl Client {
         }
     }
     pub fn request(&mut self, method: &str, params: Value) -> Value {
+        let params = body_shim::tool_call(method, params);
         let id = self.next;
         self.next += 1;
         self.send(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}));
@@ -174,11 +200,24 @@ impl Client {
         assert_eq!(got["id"], json!(id), "id mismatch: {got}");
         got
     }
+    /// Sends one request **without waiting** for its response and returns its id. For the cases
+    /// where a second request must reach the server while the first is still being handled.
+    pub fn post(&mut self, method: &str, params: Value) -> Value {
+        let id = self.next;
+        self.next += 1;
+        self.send(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}));
+        json!(id)
+    }
+    /// The next response frame, whichever posted request it answers.
+    pub fn next_frame(&mut self) -> Value {
+        self.read()
+    }
     /// tools/call → whole frame (result or error).
     pub fn call(&mut self, name: &str, arguments: Value) -> Value {
         self.request("tools/call", json!({"name":name,"arguments":arguments}))
     }
     pub fn call_expecting_crash(&mut self, name: &str, arguments: Value) {
+        let arguments = body_shim::objects(name, arguments);
         let id = self.next; self.next += 1;
         self.send(&json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":name,"arguments":arguments}}));
         let deadline = std::time::Instant::now() + FRAME_TIMEOUT;
@@ -285,4 +324,18 @@ pub fn verify_args(root: &Path, step: &str, report: &str) -> Value {
     } else {
         json!({"project_root":root,"report":report})
     }
+}
+
+/// The agent's `gil_revisit` after a closed failure: nobody approves it. The recovery's own result
+/// (state, changes, archive, approval_source) is printed in the receipt; it is lifted into
+/// `structuredContent` here so a test reads it as one value. A refusal is returned as it came.
+pub fn revisit(c: &mut Client, root: &Path) -> Value {
+    let mut frame = c.call("gil_revisit", json!({"project_root": root}));
+    if is_ok(&frame) {
+        let said = frame["result"]["structuredContent"]["said"].as_str().unwrap_or_default().to_owned();
+        if let Some(result) = said.lines().find(|line| line.starts_with('{')).and_then(|line| serde_json::from_str::<Value>(line).ok()) {
+            frame["result"]["structuredContent"] = result;
+        }
+    }
+    frame
 }

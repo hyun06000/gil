@@ -1,14 +1,15 @@
-<!-- GIL PROJECT RESUME v1 -->
+<!-- GIL PROJECT RESUME v2 -->
 ## GIL project continuity
 
 This folder is a GIL-managed project. This guidance concerns work on this project's
 artifacts only, not unrelated conversation, file-free research or other projects.
 A new chat does not end that management, and the user need not say "GIL" again.
 
-Before creating, editing, deleting, moving or importing a project file (including
-adding charts/images to an existing report), call `gil_context` with this project's
-actual absolute root. Read the recorded position and current contract before any
-file-producing tool. Do not use `gil_start` for an existing project.
+At the start of a session, before creating, editing, deleting, moving or importing a
+project file (including adding charts/images to an existing report), call `gil_context`
+once with this project's actual absolute root and read the recorded position and current
+contract. Within the session each receipt names the next call; call `gil_context` again
+only when unsure where you stand. Do not use `gil_start` for an existing project.
 Follow the receipt's next call or approval wait to reach an actually open Experiment
 Verify. An old open Verify permits only its unfinished contracted work: a new request
 outside that scope needs the legal plan/Cycle/Step transition first. A new session
@@ -22,4 +23,4 @@ never redirect to the original project's records or copy `.gil` to make it work.
 User cancellation, ordinary questions and unrelated outside work need no GIL Steps.
 Do not install hooks, alter global instructions, or enforce chat completion gates.
 These are project instructions, not an OS file lock. Preserve all other instructions.
-<!-- END GIL PROJECT RESUME v1 -->
+<!-- END GIL PROJECT RESUME v2 -->

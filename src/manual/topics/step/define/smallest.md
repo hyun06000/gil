@@ -44,7 +44,7 @@ related:
 
 [올바른 예]
   Chain 목표 「매출 자료로 개선안을 만든다」. 현재 항목은 cycle/interview/clarify 의 예에서 승인된 그대로다.
-      항목 A  제공된 표의 날짜·금액 열이 월별 집계에 쓸 수 있는가 — done_when: 필요한 날짜·금액 열이 존재하며 모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다
+      항목 A  제공된 표의 날짜·금액 열이 월별 집계에 쓸 수 있는가 — observation: 필요한 날짜·금액 열이 존재하며 모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다 — part_of: M1 > 자료 점검 — command: python3 check_sales.py sales.csv — source: 매출 자료로 개선안을 만들어 줘
   Define 은 이 항목의 문제와 완료 범위를 좁히거나 넓히지 않고, 확보한 입력(sales.csv)만 구체적으로 적는다.
       problem: 제공된 표 sales.csv 의 날짜·금액 열이 월별 집계에 쓸 수 있는가?
       success_condition: 필요한 날짜·금액 열이 존재하며 sales.csv 의 모든 대상 행이 합의한 형식·누락 허용 기준을 충족한다

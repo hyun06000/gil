@@ -51,6 +51,7 @@ export const LAYER_EXPECTATIONS = {
   prev_chain_inner: { context: 'absent', why: '이전 Chain 내부 Cycle·Step은 기본 context에 펼치지 않는다' },
   prev_cycle_projection: { context: 'present', why: '이전 Cycle의 Define 목적·Outcome 교훈·Cycle Report 인계' },
   prev_cycle_inner: { context: 'absent', why: '이전 Cycle의 Hypothesis·Verify·Analysis 등 내부 Step은 펼치지 않는다' },
+  prev_interview_answers: { context: 'present', why: '이 Chain의 이전 Interview는 사용자가 답한 것과 에이전트의 해석을 보인다(Interview 자기 틀)' },
   failure_projection: { context: 'present', why: '누적 실패 Cycle은 Cycle 해상도로 모두 전달된다(Context Model §5 반복 실패)' },
   failure_inner: { context: 'absent', why: '실패 Cycle의 내부 Step은 펼치지 않는다' },
   current_step: { context: 'present', why: '현재 Cycle은 Step Report 해상도로 전달된다' },
@@ -123,10 +124,10 @@ export async function generate(g, scale) {
   }
 
   /** Question → Interpretation → Synthesis (proposal, synthetic approval) → Outcome → Cycle close. */
-  async function interview(label, { items, constraintTag, chainVerdict = null, innerLayer, projLayer, prefix }) {
+  async function interview(label, { items, constraintTag, chainVerdict = null, innerLayer, answersLayer = innerLayer, projLayer, prefix }) {
     const basis = [];
-    basis.push(await step('question', `question: ${tags.add(innerLayer, prefix, 'question')} 어떤 합성 작업인가\nchoices: 항목별 확인 / 비교\nresponse: 합성 자료로 항목별 확인 기록을 남긴다\n`, label));
-    basis.push(await step('interpretation', `interpretation: ${tags.add(innerLayer, prefix, 'interpretation')} 항목마다 파일 증거를 남긴다\nunresolved: 없음\n`, label));
+    basis.push(await step('question', `question: ${tags.add(answersLayer, prefix, 'question')} 어떤 합성 작업인가\nchoices: 항목별 확인 / 비교\nresponse: 합성 자료로 항목별 확인 기록을 남긴다\n`, label));
+    basis.push(await step('interpretation', `interpretation: ${tags.add(answersLayer, prefix, 'interpretation')} 항목마다 파일 증거를 남긴다\nunresolved: 없음\n`, label));
     const synRef = await step('synthesis', null, label);
     const draft = {
       scope: { goal: '합성 벤치 기록의 항목별 확인', in_scope: '제공된 합성 자료', out_of_scope: '실제 데이터·개인정보', constraints: `${constraintTag} 외부 네트워크를 쓰지 않는다`, success_criteria: '항목마다 파일 증거가 남는다' },
@@ -136,7 +137,7 @@ export async function generate(g, scale) {
     await call(`${label}: plan propose`, 'gil_plan_propose', { draft });
     await approve(label);
     const read = await call(`${label}: plan read`, 'gil_plan_read', {});
-    if (typeof read.structured?.close_report !== 'string') throw new GenerationError(`${label}: plan read`, 'no close_report after approval');
+    if (!read.structured?.close_report || typeof read.structured.close_report !== 'object') throw new GenerationError(`${label}: plan read`, 'no close_report after approval');
     await call(`${label}: close synthesis`, 'gil_close', { report: read.structured.close_report });
     const action = chainVerdict ? 'close_chain' : 'open_child';
     const outcomeRef = await step('outcome', `verdict: success\nlesson: ${tags.add(projLayer, prefix, 'lesson')} 합의한 범위를 기록했다\nsynthesis_ref: ${synRef}\nnext_direction.action: close_cycle\nnext_direction.reason: 승인된 범위로 진행한다\n`, label);
@@ -254,7 +255,7 @@ export async function generate(g, scale) {
   for (let p = 1; p <= scale.chains; p += 1) {
     const label = `previous chain ${p}`;
     const pre = `pc${p}`;
-    const items = [{ id: `P${p}`, question: `이전 Chain ${p}의 합성 항목을 확인한다`, done_when: `evidence 파일에 이전 Chain ${p} 결과가 저장된다` }];
+    const items = [{ id: `P${p}`, part_of: 'M1', question: `이전 Chain ${p}의 합성 항목을 확인한다`, observation: `evidence 파일에 이전 Chain ${p} 결과가 저장된다`, command: 'cat evidence/result.md', source: '합성 벤치의 요청' }];
     const constraint = tags.add('prev_chain_inner', pre, 'constraint');
     await interview(`${label} opening`, { items, constraintTag: constraint, innerLayer: 'prev_chain_inner', projLayer: 'prev_chain_inner', prefix: `${pre}-open` });
     await experiment(`${label} experiment`, { prefix: `${pre}-e1`, projLayer: 'prev_chain_inner', innerLayer: 'prev_chain_inner' });
@@ -272,9 +273,9 @@ export async function generate(g, scale) {
     const id = `I${i + 1}`;
     const isCurrent = i === scale.cycles;
     const layer = i < scale.cycles ? 'prev_cycle_inner' : isCurrent ? 'plan_current_item' : 'plan_pending_item';
-    return { id, question: `${tags.add(layer, 'item', id)} 합성 항목 ${id}을 확인한다`, done_when: `evidence 파일에 항목 ${id} 결과가 저장된다` };
+    return { id, part_of: 'M1', question: `${tags.add(layer, 'item', id)} 합성 항목 ${id}을 확인한다`, observation: `evidence 파일에 항목 ${id} 결과가 저장된다`, command: 'cat evidence/result.md', source: '합성 벤치의 요청' };
   });
-  const opening = await interview('current chain opening', { items, constraintTag: tags.add('plan_constraint', 'plan', 'constraint'), innerLayer: 'prev_cycle_inner', projLayer: 'prev_cycle_projection', prefix: 'cur-open' });
+  const opening = await interview('current chain opening', { items, constraintTag: tags.add('plan_constraint', 'plan', 'constraint'), innerLayer: 'prev_cycle_inner', answersLayer: 'prev_interview_answers', projLayer: 'prev_cycle_projection', prefix: 'cur-open' });
 
   // ── 4. Closed successful Experiments of the current Chain. ───────────────────────────────
   let branchPoint = null;
