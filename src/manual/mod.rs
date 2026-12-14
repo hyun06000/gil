@@ -85,6 +85,44 @@ const INTERVIEW_CLARIFY: &str = if cfg!(feature = "exploration-flow") {
     include_str!("topics/cycle/interview/clarify.md")
 };
 
+/// The same Topics in English, for every session that is not Korean (English is the fallback
+/// of the i18n tables too). Same addresses, same front matter, the body translated. English
+/// sessions read the Korean manual on every gil_help until 2026-11-30.
+const DIRTY_NON_VERIFY_EN: &str = if cfg!(feature = "product-safety") {
+    include_str!("topics.en/artifact/dirty/non-verify.product-safety.md")
+} else {
+    include_str!("topics.en/artifact/dirty/non-verify.md")
+};
+const RESTORE_EN: &str = if cfg!(feature = "product-safety") {
+    include_str!("topics.en/artifact/restore.product-safety.md")
+} else {
+    include_str!("topics.en/artifact/restore.md")
+};
+const DEFINE_SMALLEST_EN: &str = if cfg!(feature = "exploration-flow") {
+    include_str!("topics.en/step/define/smallest.exploration-flow.md")
+} else {
+    include_str!("topics.en/step/define/smallest.md")
+};
+const INTERVIEW_CLARIFY_EN: &str = if cfg!(feature = "exploration-flow") {
+    include_str!("topics.en/cycle/interview/clarify.exploration-flow.md")
+} else {
+    include_str!("topics.en/cycle/interview/clarify.md")
+};
+const SOURCES_EN: &[&str] = &[
+    include_str!("topics.en/current.md"),
+    include_str!("topics.en/step/verify/close.md"),
+    RESTORE_EN,
+    DIRTY_NON_VERIFY_EN,
+    include_str!("topics.en/action/open-contract.md"),
+    include_str!("topics.en/cycle/experiment/close.md"),
+    include_str!("topics.en/cycle/revisit.md"),
+    include_str!("topics.en/cycle/revisit/target.md"),
+    include_str!("topics.en/monitor/serve.md"),
+    include_str!("topics.en/report/visuals.md"),
+    INTERVIEW_CLARIFY_EN,
+    DEFINE_SMALLEST_EN,
+];
+
 const SOURCES: &[&str] = &[
     include_str!("topics/current.md"),
     include_str!("topics/step/verify/close.md"),
@@ -324,7 +362,10 @@ impl Manual {
     /// **본문을 여기서 펼치지 않는다.** index 를 세우는 것과 LLM context 에 본문을 싣는
     /// 것은 다른 일이다(§3.2).
     pub(crate) fn bundled() -> Result<Manual, ManualError> {
-        Manual::from_sources(SOURCES)
+        Manual::from_sources(match crate::locale::current() {
+            crate::locale::Locale::Ko => SOURCES,
+            _ => SOURCES_EN,
+        })
     }
 
     pub(crate) fn from_sources(sources: &[&str]) -> Result<Manual, ManualError> {
@@ -614,7 +655,7 @@ pub fn help_outside() -> Result<String, HelpError> {
     })?;
     let chosen = select(&manual, &ManualContext::outside());
 
-    let mut out = String::from("GIL 도움말\n\n현재 프로젝트가 없다.\n\n시작\n");
+    let mut out = crate::locale::text("help.outside_head").to_owned();
     for topic in &chosen.topics {
         out.push_str(&format!("  gil help {}\n", topic.id));
     }
@@ -627,23 +668,21 @@ pub fn help_outside() -> Result<String, HelpError> {
 /// 되고, 그것이 이 Manual 이 피하려던 바로 그것이다.
 fn index(chosen: &Selection<'_>, world: Option<WorldMark>) -> String {
     if chosen.topics.is_empty() {
-        return String::from(
-            "지금 상태에 특별히 관련된 도움말이 없다.\n\n읽기\n  gil help <주제>\n",
-        );
+        return crate::locale::text("help.index_none").to_owned();
     }
 
-    let mut out = String::from("현재 상태에 관련된 도움말\n\n");
+    let mut out = crate::locale::text("help.index_head").to_owned();
     for topic in &chosen.topics {
         out.push_str(&format!("{}\n  {}\n\n", topic.id, topic.summary));
     }
     if chosen.hidden > 0 {
-        out.push_str(&format!("… 그리고 {} 개 더\n\n", chosen.hidden));
+        out.push_str(&crate::tr!("help.index_more", n = chosen.hidden));
     }
     // 세계를 못 본 것은 **짧게** 말한다. 까닭 전체는 `gil status` 가 이미 말한다.
     if world == Some(WorldMark::Unknown) {
-        out.push_str("세계를 확인하지 못해 일부 주제를 고르지 못했다 — 까닭은 `gil status`.\n\n");
+        out.push_str(crate::locale::text("help.index_world_unknown"));
     }
-    out.push_str("읽기\n  gil help <주제>\n");
+    out.push_str(crate::locale::text("help.index_read"));
     out
 }
 
@@ -686,19 +725,13 @@ pub enum HelpError {
 impl fmt::Display for HelpError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            HelpError::NotAnAddress { input, why } => {
-                write!(f, "{input:?} 는 도움말 주제의 주소가 아니다 — {why}")
-            }
-            // 무관한 전체 목록을 늘어놓지 않는다. 여기서 필요한 것은 그 주제가 없다는 사실뿐이다.
-            HelpError::NoSuchTopic { input } => {
-                write!(f, "그 도움말 주제는 없다: {input}")
-            }
-            HelpError::Broken { said } => {
-                write!(f, "함께 실린 도움말이 온전하지 않다 — {said}")
-            }
-            HelpError::NoGrammar(source) => {
-                write!(f, "함께 실린 명세를 읽지 못했다 — {source}")
-            }
+            // 세션의 말로 한다 — en 세션의 모델이 한국어 거절을 받고 같은 주제를 거듭 물었다(2026-11-29).
+            HelpError::NotAnAddress { input, why } => f.write_str(&crate::locale::text("help.err.not_an_address")
+                .replace("{input}", &format!("{input:?}")).replace("{why}", why)),
+            // 무관한 전체 목록을 늘어놓지 않는다. 그 주제가 없다는 사실과, 지금 위치의 주제를 찾는 길만 말한다.
+            HelpError::NoSuchTopic { input } => f.write_str(&crate::locale::text("help.err.no_such_topic").replace("{input}", input)),
+            HelpError::Broken { said } => f.write_str(&crate::locale::text("help.err.broken").replace("{said}", said)),
+            HelpError::NoGrammar(source) => f.write_str(&crate::locale::text("help.err.no_grammar").replace("{said}", &source.to_string())),
             HelpError::State { said } => write!(f, "{said}"),
         }
     }
@@ -825,6 +858,36 @@ mod tests {
     fn the_bundled_manual_is_whole() {
         let manual = Manual::bundled().expect("함께 실린 Manual 은 언제나 온전하다");
         assert_eq!(manual.topics().len(), SOURCES.len());
+    }
+
+    /// An English session read every help topic in Korean, and a trial stopped on one (2026-11-30).
+    /// The English manual is the same Topics: the same addresses, conditions and links, every file
+    /// of `topics/` beside it in `topics.en/`, and no Korean in what it renders.
+    #[test]
+    fn an_english_session_reads_the_same_manual_in_english() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/manual");
+        let (mut ko_files, mut en_files) = (Vec::new(), Vec::new());
+        collect(&root.join("topics"), &mut ko_files);
+        collect(&root.join("topics.en"), &mut en_files);
+        let relative = |files: &[String], base: &str| -> Vec<String> {
+            let mut out: Vec<String> = files.iter().map(|f| f.split(base).nth(1).unwrap().to_owned()).collect();
+            out.sort();
+            out
+        };
+        assert_eq!(relative(&ko_files, "/topics/"), relative(&en_files, "/topics.en/"), "every Korean topic file has its English file");
+        let ko = Manual::bundled().unwrap();
+        let en = crate::locale::with(crate::locale::Locale::En, Manual::bundled).expect("the English manual is whole");
+        let rules = RuleSet::builtin().unwrap();
+        assert_eq!(ko.topics().len(), en.topics().len());
+        for (k, e) in ko.topics().iter().zip(en.topics()) {
+            assert_eq!((&k.id, &k.applies_when, k.offered, &k.related, &k.examples, &k.aliases),
+                (&e.id, &e.applies_when, e.offered, &e.related, &e.examples, &e.aliases), "front matter of {}", k.id);
+            assert_eq!(k.sections.len(), e.sections.len(), "sections of {}", k.id);
+            let said = crate::locale::with(crate::locale::Locale::En, || render(e, &rules));
+            assert!(!said.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c)), "Korean left in {}:\n{said}", e.id);
+        }
+        let index = crate::locale::with(crate::locale::Locale::En, help_outside).unwrap();
+        assert!(!index.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c)), "{index}");
     }
 
     #[test]
@@ -1343,9 +1406,9 @@ mod tests {
         let todo = topic.section("지금 할 일").expect("지금 할 일");
         let example = topic.section("올바른 예").expect("올바른 예");
         if cfg!(feature = "product-safety") {
-            for text in [todo, example, topic.summary()] {
-                assert!(!text.contains("gil restore"), "거부되는 명령을 권한다:\n{text}");
-            }
+            // 제품 구성은 추적 범위를 승인받은 프로젝트에서만 복원한다. 그 길과, 복원이 거절되는 프로젝트의 길을 둘 다 적는다.
+            assert!(todo.contains("추적 범위를 승인받은 프로젝트") && todo.contains("gil restore") && example.contains("gil restore"), "{todo}");
+            assert!(!todo.contains("사용자에게 확인") && !todo.contains("사람이 정리"), "오염된 세계의 복원에 사람은 개입하지 않는다:\n{todo}");
             for must in ["프로젝트 밖의 새 보존 위치로 옮긴다", "다음 Experiment 의 Verify", "evidence_files", "기준 내용으로 되돌린다", "gil close"] {
                 assert!(todo.contains(must), "{must} 가 없다:\n{todo}");
             }

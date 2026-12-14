@@ -1,5 +1,6 @@
 // Maintainer-only SDK acceptance. Never runs in, or modifies, a user's project.
 import assert from 'node:assert/strict';
+import {wireArguments} from '../../tools/ci/mcp-body.mjs';
 import {spawnSync} from 'node:child_process';
 import {mkdtemp, mkdir, realpath, rm, readFile, writeFile, readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -7,7 +8,9 @@ import {join, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 
-export async function checkNativeOutputContract(binary, expectedVersion) {
+// `start` is merged into the one call that creates the project: a build with two kinds of new project
+// takes the explicit selection ({start_kind: 'image_reports'}); every other build keeps the bare call.
+export async function checkNativeOutputContract(binary, expectedVersion, start = {}) {
   const scratch = await realpath(await mkdtemp(join(tmpdir(), 'gil-sdk-output-')));
   const root = join(scratch, 'project');
   const home = join(scratch, 'home');
@@ -40,7 +43,7 @@ export async function checkNativeOutputContract(binary, expectedVersion) {
     // listTools installs the SDK's real output-schema validators. Raw JSON-RPC misses this boundary.
     await client.listTools();
   };
-  const call = (name, args) => client.callTool({name, arguments:args}, undefined, {timeout:30000});
+  const call = (name, args) => client.callTool({name, arguments:wireArguments(name, args)}, undefined, {timeout:30000});
   try {
     await connect();
     const ordinary = join(scratch, 'ordinary'); await mkdir(ordinary);
@@ -49,11 +52,11 @@ export async function checkNativeOutputContract(binary, expectedVersion) {
     assert.deepEqual(await readdir(ordinary), [], 'a plain project was enrolled by discovery');
     const custom = 'Existing project conventions\r\n';
     await writeFile(join(root, 'CLAUDE.md'), custom);
-    const started = await call('gil_start', {project_root:root});
+    const started = await call('gil_start', {project_root:root, ...start});
     assert.equal(started.structuredContent.ok, true);
     const guides = await Promise.all(['AGENTS.md','CLAUDE.md'].map(name => readFile(join(root,name),'utf8')));
     assert.ok(guides[1].startsWith(custom), 'existing Claude guidance was overwritten');
-    for (const guide of guides) assert.ok(guide.includes('GIL PROJECT RESUME v1') && guide.includes('`gil_context`'));
+    for (const guide of guides) assert.ok(guide.includes('GIL PROJECT RESUME v2') && guide.includes('`gil_context`'));
 
     hook({hook_event_name:'PostToolUse',tool_name:'mcp__gil__gil_start',tool_input:{project_root:root},tool_response:started});
     assert.deepEqual(hook({hook_event_name:'Stop',last_assistant_message:'report complete'}),{});

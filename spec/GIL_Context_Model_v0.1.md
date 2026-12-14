@@ -377,6 +377,30 @@ Hypothesis, Verify, Analysis와 내부 전환 과정을 펼치지 않으므로 S
 `handoff_summary`는 다음 Cycle이 반드시 받아야 할 지식에 집중하며, 실험 목적·성공 기준·판정
 이유를 모두 다시 서술할 책임을 지지 않는다.
 
+**Interview의 투영 (2026-12-07).** Interview에는 Define이 없다. Interview를 대표하는 것은
+사용자가 답한 것과 그것을 읽은 해석이므로, 이전 Interview는 자기 틀로 투영한다.
+
+```text
+사용자가 답한 것 → 그 Interview의 각 Question (question → response)
+에이전트의 해석  → 마지막 Interpretation.interpretation
+아직 열린 것     → 마지막 Interpretation.unresolved
+계획·방향 칸     → 마지막 Interpretation에 있으면 칸 이름 그대로
+                   (major_problems, anti_goals, edge_cases, hardest, not_observable_here,
+                    untried, why_nothing_more, whole_check)
+판정의 교훈·판정·인수인계 → Experiment와 같다
+```
+
+모두 기록된 칸을 그대로 읽으며 새 요약을 만들지 않는다. 승인된 계획 항목은 계획 구역이
+싣고 여기서 되풀이하지 않는다. Synthesis와 Step의 시간순 전개는 펼치지 않는다.
+
+**지난 Interview 이전은 한 줄로 접는다 (2026-12-07).** 현재 위치로 오는 경로에서 첫 Cycle이
+아닌 마지막 닫힌 Interview가 있으면, 그보다 먼저 만들어진 Cycle(조상과, 되돌아오며 버린
+실패 모두)은 Cycle마다 한 줄(`판정 — handoff_summary`)로 투영한다. 그 Interview가 이전을
+읽고 이후의 방향을 정했고, 위 Interview 투영이 그 해석을 전한다. 접는 경계는 횟수가 아니라
+그 Interview이며, 원문은 `gil_report_read`로 읽는다. 한 줄도 투영 하나이므로 아래 불변식은
+그대로다. 근거: 닫힌 Cycle 66개에서 `gil context` 한 번이 2만 자에서 9만 3천 자로 자랐고
+한 세션이 받은 글자의 절반을 넘었다.
+
 ### 7.2 M3 Artifact Context
 
 M3의 `gil context`는 전체 Snapshot registry나 파일 목록을 반복하지 않는다. 새 Agent가 지금

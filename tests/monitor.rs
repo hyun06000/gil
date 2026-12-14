@@ -2089,6 +2089,7 @@ fn fresh(label: &str) -> PathBuf {
 /// `gil monitor --serve` 를 띄우고 적어 낸 주소를 받는다.
 ///
 /// 끝낼 책임은 부르는 쪽에 있다 — [`stop`] 을 쓴다.
+#[cfg(unix)]
 fn start_serving(dir: &Path) -> (std::process::Child, String) {
     let mut child = Command::new(GIL)
         .args(["monitor", "--serve"])
@@ -2117,6 +2118,7 @@ fn start_serving(dir: &Path) -> (std::process::Child, String) {
 }
 
 /// 신호 하나로 끝내고, 끝났는지 확인한다.
+#[cfg(unix)]
 fn stop(child: &mut std::process::Child) -> bool {
     let pid = child.id().to_string();
     let _ = Command::new("kill").args(["-INT", &pid]).status();
@@ -2131,6 +2133,7 @@ fn stop(child: &mut std::process::Child) -> bool {
 }
 
 /// 날 것 그대로 한 통 보내고 받는다.
+#[cfg(unix)]
 fn fetch(url: &str) -> Option<String> {
     let rest = url.strip_prefix("http://")?;
     let (host, path) = rest.split_once('/')?;
@@ -2148,6 +2151,7 @@ fn fetch(url: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&got).into_owned())
 }
 
+#[cfg(unix)]
 #[test]
 fn serving_says_the_address_once_and_nothing_more() {
     let dir = fresh("serve-says-address");
@@ -2188,6 +2192,7 @@ fn serving_says_the_address_once_and_nothing_more() {
     assert!(stop(&mut child), "Ctrl-C 로 끝나지 않았다");
 }
 
+#[cfg(unix)]
 #[test]
 fn serving_does_not_open_a_browser() {
     let dir = fresh("serve-no-browser");
@@ -2214,6 +2219,7 @@ fn serving_does_not_open_a_browser() {
     assert!(stop(&mut child), "Ctrl-C 로 끝나지 않았다");
 }
 
+#[cfg(unix)]
 #[test]
 fn after_ctrl_c_nothing_is_left_behind() {
     let dir = fresh("serve-leaves-nothing");
@@ -2258,6 +2264,24 @@ fn after_ctrl_c_nothing_is_left_behind() {
         .output()
         .expect("부른다");
     assert!(after.status.success(), "잠금이 남았다: {after:?}");
+}
+
+// The legacy browser loopback server has a Unix signal lifetime. Windows uses MCP stdio;
+// verify the explicit refusal/cleanup instead of invoking Unix kill/pgrep there.
+#[cfg(not(unix))]
+#[test]
+fn legacy_loopback_monitor_refuses_unsupported_signal_wait_and_preserves_records() {
+    let dir = fresh("serve-signal-unsupported");
+    let before = fs::read(state_in(&dir)).unwrap();
+    let world = fs::read(dir.join("a.txt")).unwrap();
+    let result = Command::new(GIL).args(["monitor", "--serve"]).current_dir(&dir)
+        .stdin(Stdio::null()).output().unwrap();
+    assert!(!result.status.success());
+    let error = String::from_utf8_lossy(&result.stderr);
+    assert!(error.contains("신호 대기는 아직 지원하지 않는다"), "{error}");
+    assert_eq!(fs::read(state_in(&dir)).unwrap(), before);
+    assert_eq!(fs::read(dir.join("a.txt")).unwrap(), world);
+    assert!(Command::new(GIL).arg("status").current_dir(&dir).output().unwrap().status.success());
 }
 
 fn every_file(root: &Path) -> Vec<PathBuf> {

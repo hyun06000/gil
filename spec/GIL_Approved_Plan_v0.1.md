@@ -12,7 +12,7 @@ Cycle Model §12, §16–17, §21의 미정 저장 계약을 이 문서로 한�
 승인 계약은 아직 미결이며 아래 개발 구현에 이미 포함된 것으로 해석하지 않는다.
 
 - 새 Chain의 `approved_plan`은 제안 이력과 실행 바인딩을 보존한다. 기존 format 4/5/6/7 프로젝트는 자동 변환하지 않는다. format 6/7의 선택적 확장 필드이며 이 확장을 모르는 기존 writer는 unknown-field 오류로 거절한다. 기능을 끈 새 writer도 거절한다.
-- 열린 Interview Synthesis에서만 제안한다. 제안은 Synthesis 주소, 순번, 기준 승인 판, 범위(goal/in_scope/out_of_scope/constraints/success_criteria), 순서 있는 항목(id/question/done_when), approved를 제외한 전체 Synthesis Report를 묶는다. SHA-256은 이 정규 JSON 전체를 묶는다.
+- 열린 Interview Synthesis에서만 제안한다. 제안은 Synthesis 주소, 순번, 기준 승인 판, 범위(goal/in_scope/out_of_scope/constraints/success_criteria), 순서 있는 항목(id/question/done_when과, 있으면 source/command/part_of — 기록은 판정 관측을 `done_when`으로 저장하고 MCP에서는 `observation`으로 주고받는다), approved를 제외한 전체 Synthesis Report를 묶는다. SHA-256은 이 정규 JSON 전체를 묶는다.
 - 같은 내용 재전송은 같은 제안을 돌려준다. 열린 Synthesis의 편집은 새 제안이며 이전 판의 승인은 재사용하지 않는다. 이전 제안과 응답은 이력에 그대로 보존하고, 새 제안에 다시 응답하기 전에는 Synthesis를 닫을 수 없다. 수정 요청을 그대로 닫으면 다음 Question으로 간다.
 - Monitor는 전체 제안과 판·digest를 표시하고 실제 버튼 클릭으로 승인/수정 요청을 전송한다. 승인 데이터는 정확한 scope·판·digest에 묶인다. 수정 요청은 approved:no로만 닫을 수 있다. 에이전트가 approved:yes만 제출해서 닫을 수 없다.
 - App 전용 도구의 visibility는 인증이 아니다. 앱에만 전달되는 `_meta`의 256-bit 임시 capability를 추가로 검증한다. 토큰은 모델 응답/Context/저장소에 넣지 않는다. 서버 재시작 시 재발급한다. 이것은 정상 MCP Host에서의 입력 경로 구분이지 물리적 개인 신원 인증이나 악성 로컬 프로세스 방어가 아니다.
@@ -32,8 +32,8 @@ Cycle Model §12, §16–17, §21의 미정 저장 계약을 이 문서로 한�
 - `[A,B,C]` 승인 후 A 실행, 다음 Interview에서 `[A,D,B,C]` 승인 시 pending은 `[D,B,C]`다. executed는 열렸다는 뜻이며 성공/실패는 연결된 Cycle Report가 진실원이다.
 - 읽기 응답(`gil_plan_read`/`gil_plan_review`)의 `supported:true`에는 read-only `current_cycle {ref, state}`가 있다. `ref`는 실제 현재 Cycle의 typed ref, `state`는 실제 닫힘 여부에 따른 `open`/`closed`다. `current_item`은 Cycle이 닫혀도 남는 바인딩이므로 열림의 증거가 아니다. 이 필드가 없는 응답(옛 Core, `supported:false`)에서 Monitor는 열림을 추정하지 않고 미확인으로 표시한다. 이 필드는 저장·승인·입력 의미를 바꾸지 않는다.
 - 열린 Experiment 중 `gil_plan_request_interview`로 범위 변경 이유를 보존한다. 열린 Step/Cycle은 그대로 두며, 현재 Cycle을 사실대로 닫고 다음 Interview에서 승인하기 전에는 추가 Experiment를 열지 않는다.
-- 일반 destructive restore와 승인 없는 제품 revisit는 차단한다. 닫힌 실패의 재시도는 [M4-R 승인 복구](GIL_Revisit_Recovery_v0.1.md)를 따른다. 이전 실행 바인딩은 보존하고 직전 실패의 revisit 계보에서만 같은 항목을 다시 바인딩한다. 최신 실패 항목은 pending으로 돌아오며 읽기 응답의 retry_pending에 표시한다. 취소·abort는 여전히 M6-E 별도 계약이다.
-- 2026-11-15 복구 계약에 수동/자동 승인 모드를 명세화했다(자동 모드 구현 대기). 사용자가 설정한
+- 일반 destructive restore는 차단한다. 닫힌 실패의 재시도는 모델이 선언한 `gil_revisit` 으로 하며, 2026-12-11 부터 사람의 승인을 기다리지 않는다([M4-R 머리말](GIL_Revisit_Recovery_v0.1.md)). 이전 실행 바인딩은 보존하고 직전 실패의 revisit 계보에서만 같은 항목을 다시 바인딩한다. 최신 실패 항목은 pending으로 돌아오며 읽기 응답의 retry_pending에 표시한다. 취소·abort는 여전히 M6-E 별도 계약이다.
+- (2026-12-11 결정 이전의 기록) 2026-11-15 복구 계약에 수동/자동 승인 모드를 명세화했다(자동 모드 구현 대기). 사용자가 설정한
   자동 모드는 닫힌 실패의 복구 승인에만 적용한다. 이 문서의 계획 제안·수정·종료 승인과
   추적 범위 변경을 자동 승인하지 않으며, 자동 복구를 실제 사람의 버튼 클릭으로 기록하지 않는다.
 
@@ -98,7 +98,7 @@ Cycle Model §12, §16–17, §21의 미정 저장 계약을 이 문서로 한�
 현재 세계의 일부를 남기는 기본 경로를 만들지 않는다. 실패의 관측·증거·분석·반성은 보존하고,
 그 배움을 근거로 복원된 세계에서 다음 작은 Define을 정한다. 부분 성공률은 고정된 완료 조건을
 대체하지 않으며 확인되지 않은 실패 원인은 가설로 남긴다. 상세는 Cycle Model의
-「세계 전체 복원과 배움의 보존」을 따른다. 요구 변경 시 재인터뷰 원칙과 기존 복구 승인 경계는 유지한다.
+「세계 전체 복원과 배움의 보존」을 따른다. 요구 변경 시 재인터뷰 원칙과 선언된 revisit 경계는 유지한다.
 
 **질문 충족·인계 후속 합의:** 승인 질문별 현재 답·근거·반대 근거와 한계·남은 질문을 종합한다.
 실험 성공 수로 충족을 계산하지 않는다. 이번 Chain에서 답이 부족하면 종료 인터뷰에서 그 한계와
@@ -160,7 +160,7 @@ Define의 세분화·가설 변경·관측에 따른 실험 순서 변경만을 
 승인 판이 아직 실행 가능하지 않으면 null이다. 열린 제안(`proposal`)·Experiment 바인딩 문서(`document`)와
 구분한다. 이 읽기 투영은 저장 형식·승인·기록·Snapshot을 변경하지 않는다.
 
-항목 추가 시 `active_plan.items` 전체를 복사해 새 ID를 넣는다. 기존 항목 누락과 question/done_when
+항목 추가 시 `active_plan.items` 전체를 복사해 새 ID를 넣는다. 기존 항목 누락과 question/observation
 변경은 각각 id·필드 경로로 거절한다. 불일치는 저장·받은 값을 escape한 미리보기(120자)로 보여 주고
 최대 8개 차이와 나머지 개수를 표시한다. 전체 원문은 `active_plan`에서 읽는다. scope·순서 변경은
 기존 계약대로 새 승인 대상이다. 거절문은 구체적 원인부터 보여 주고 실패한 제안을 저장하지 않는다.
@@ -312,7 +312,7 @@ success/failure 외의 새 verdict를 만들지 않는다. 실패 복원 후에�
 ### 승인 요구와 실험의 연결
 
 - 제안의 입력 모양(`scope`/`items`/`synthesis`)과 판·digest 결속, Monitor 버튼 승인은 그대로다.
-  탐색 계약에서 `items`는 실행 순서가 아니라 **승인된 요구**(답할 질문 `question`, 판단 기준 `done_when`)다.
+  탐색 계약에서 `items`는 실행 순서가 아니라 **승인된 요구**(답할 질문 `question`, 판단 기준 `observation`)다.
 - Experiment는 열 때 요구 하나에 명시적으로 연결된다. `gil open experiment`(MCP `gil_open`의
   `contract`)의 본문에 여섯 칸을 적는다. 첫 미실행 항목을 자동으로 고르지 않는다.
 
@@ -352,7 +352,7 @@ success/failure 외의 새 verdict를 만들지 않는다. 실패 복원 후에�
 ### 읽기 투영
 
 - `gil_plan_read`/`gil_plan_review`는 탐색 Chain에서만 다음을 더한다. 항목 큐 Chain의 응답은 그대로다.
-  `contract: "exploration"`, `requirements[{id, question, done_when, experiments[{cycle_ref, state,
+  `contract: "exploration"`, `requirements[{id, question, observation, experiments[{cycle_ref, state,
   verdict, revisit_from, plan_revision, selection}]}]`, `current_experiment`, `experiment_link`(위 본문의
   골격), `requirement_resolution: "user_approved_closing_interview_only"`.
 - `pending`은 아직 실험이 연결되지 않은 요구, `current_item`은 현재 Cycle이 연결된 요구다.

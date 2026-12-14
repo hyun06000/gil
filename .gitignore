@@ -3,6 +3,9 @@
 .codex/
 .gil/
 .DS_Store
+# Python writes bytecode beside imported modules (the benchmark adapter tests run tools/benchmark scripts).
+__pycache__/
+*.pyc
 .env
 .env.*
 !.env.example

@@ -516,7 +516,9 @@ pub fn walk_to_the_exit(project: &mut Project, verdict: &str) -> NodeId {
         ACTION,
         &report,
     );
-    report.insert(ACTION, allowed.last().expect("갈 곳이 하나는 있다").clone());
+    // 끝 경계로 가는 방향을 고른다 — `carry_forward` 는 같은 Cycle 안에서 새 가설로 나아가는 방향이다.
+    let to_exit = allowed.iter().rev().find(|action| action.as_str() != "carry_forward");
+    report.insert(ACTION, to_exit.expect("갈 곳이 하나는 있다").clone());
     if report.get(ACTION) == Some("revisit") {
         let target = cycle
             .steps()
