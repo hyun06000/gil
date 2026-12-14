@@ -3,6 +3,9 @@
 상태: **제안(2026-12-14). 2026-12-14 사용자 결정 17개와 §11의 O1·O2·O3·O4·O6 결정을 본문으로 삼았다. 코드·규범 명세는
 바꾸지 않았다.** 「가칭」으로 적은 저장 칸·도구 이름과 §11의 남은 미결 항목(O5·O7·O8)은 결정이 아니다.
 
+두 벤치마크 run에서 본 관리 행동과 그 보완 제안은 [자아 기억 관리 보완안 v0.1](Self_Memory_Use_And_Confirmation_v0.1.md)에
+있다(2026-12-15, 제안).
+
 이 문서는 [v0.1](Self_Knowledge_Memory_Objects_v0.1.md)을 대체한다. 결정의 원문과 그에 이른 검토는
 [자아 중심 Step 검토](Self_Centered_Step_Audit_v0.1.md) 맨 앞 「2026-12-14 사용자 결정」 절에 있다. 이 문서에서
 「결정 n」은 그 절의 번호를 가리킨다.
@@ -513,7 +516,7 @@ Snapshot 나무를 따로 그리는 세계 보기와 Journey 판을 따로 그�
 knowledge_source_snapshot_exists_and_path_in_manifest
 knowledge_source_at_is_line_range_of_text_file_only
 memory_source_is_relation_or_reflection_of_same_existence
-every_short_item_is_answered_exactly_once_per_step_close
+every_short_item_is_named_at_most_once_per_step_close
 long_item_never_forgotten_in_the_step_it_is_demoted
 user_sourced_memory_forget_has_closed_question_basis
 replaces_and_recall_point_to_earlier_items_of_same_existence
@@ -579,7 +582,7 @@ pool_state_is_derived_from_manage_records_only
 |---|---|---|
 | V1 | Survey에서 U1이 「data/에 매출 파일이 있다」고 답했다 | M·claim(출처 R1, said_in 그 Question). Knowledge는 생기지 않는다 |
 | V2 | Explore가 `data/sales.csv`를 열어 증거 파일로 남겼다 | K(출처 그 판·그 파일·줄 범위). V1의 M과 「확인함」으로 연결된다 |
-| V3 | 단기 항목 K11을 `manage`의 어디에도 적지 않고 닫았다 | 거절. 아무것도 저장되지 않는다 |
+| V3 | 단기 항목 K11을 `manage`의 어디에도 적지 않고 닫았다 | 닫힌다. K11은 단기로 남는다(§5.2, 2026-12-15 개정). 한 닫기에서 두 번 적으면 거절 |
 | V4 | 장기 K4를 같은 Step에서 `demote`하고 `forget`했다 | 거절 |
 | V5 | 실험이 실패해 장기 K4의 해석이 틀렸음을 알았다 | `demote: K4, revise: …` → K4′ 단기, K4는 대체됨. 다음 Step들에서 K4′를 승격할 수 있다 |
 | V6 | revisit으로 세계가 A3으로 돌아갔다. 단기 K11은 A6에서 본 것이다 | K11은 객관 항목으로 남는다. 다음 Step 닫기에서 에이전트가 망각을 고를 수 있다. 자동으로 사라지지 않는다 |

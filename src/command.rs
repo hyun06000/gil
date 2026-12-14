@@ -1000,7 +1000,7 @@ fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<cr
     let mut said = closed_step(session, &closed);
     // The self pool's short-term items are what the next Step close must answer: the receipt names them.
     #[cfg(feature = "self-model")]
-    if let Some(receipt) = crate::context::self_receipt(session.project()) {
+    if let Some(receipt) = crate::context::self_receipt(session.project(), failed_outcome(session.project(), &closed)) {
         said.push('\n');
         said.push_str(&receipt);
     }
@@ -1793,9 +1793,28 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
             }
         }
     }
+    // What the self holds long-term, where it can change the next check (decided 2026-12-15).
+    #[cfg(feature = "self-model")]
+    if let Some(said) = crate::context::self_open(session.project(), opened.kind) {
+        out.push_str(&said);
+    }
     // **`실행` 블록을 두지 않는다.** 여기서 `gil close` 를 강조하면 실제 작업 전에 Node 부터
     // 닫는 오류가 난다(Agent UX Model §4.2) — 다음 수는 CLI 가 아니라 실제 세계에 있다.
     out
+}
+
+/// Whether the Step just closed is an Outcome whose verdict is failure.
+#[cfg(feature = "self-model")]
+fn failed_outcome(project: &crate::Project, closed: &crate::Closed) -> bool {
+    if closed.kind != NodeKind::Outcome {
+        return false;
+    }
+    let Some(cycle) = project.all_cycles().find(|cycle| cycle.id().to_ref() == closed.step.cycle()) else { return false };
+    cycle.steps().nodes().iter()
+        .find(|node| cycle.step_ref(node.id) == closed.step)
+        .and_then(|node| node.report.as_ref())
+        .and_then(|report| report.get("verdict"))
+        .is_some_and(|verdict| verdict.trim().starts_with("failure"))
 }
 
 fn opened_cycle(session: &Session) -> String {

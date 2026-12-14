@@ -215,6 +215,17 @@ pub struct Change {
     pub demote: Vec<ItemId>,
     /// Forgotten or replaced → short.
     pub recall: Vec<ItemId>,
+    /// The result a promote, demote or revise rests on: a later closed Step (decided 2026-12-15).
+    pub by: Vec<By>,
+}
+
+/// The Step whose result a decision on an item rests on — it bore the item out (promote) or went
+/// against it (demote, revise). The Core checks that it is a closed Step after the item formed; whether
+/// the result really confirms or contradicts the item is read by the model and the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct By {
+    pub id: ItemId,
+    pub step: StepRef,
 }
 
 impl Change {
@@ -308,6 +319,24 @@ impl SelfRecord {
         }
     }
 
+    /// The result that confirmed a long-term item: the `by` of the promote that made it long, if that
+    /// promote named one. `None` for an item that is not long or was promoted without `by`.
+    pub fn confirmed_by(&self, id: ItemId) -> Option<StepRef> {
+        let mut confirmed = None;
+        for change in self.changes.values() {
+            if change.demote.contains(&id) {
+                confirmed = None;
+            }
+            if change.promote.contains(&id) {
+                confirmed = change.by.iter().find(|by| by.id == id).map(|by| by.step);
+            }
+        }
+        match self.pool().get(&id) {
+            Some(Tier::Long) => confirmed,
+            _ => None,
+        }
+    }
+
     /// Whether a forget of that item needs a basis: Memory sourced to a participant.
     pub fn is_user_sourced(&self, id: ItemId) -> bool {
         match self.item(id).map(|item| &item.source) {
@@ -362,6 +391,12 @@ impl SelfRecord {
             // A user-sourced memory is forgotten only with a basis (the Question it rests on is checked at close).
             if let Some(forget) = change.forget.iter().find(|f| f.basis.is_none() && self.is_user_sourced(f.id)) {
                 return Err(format!("J{revision}: {}", SelfError::UserSourcedNeedsBasis(forget.id)));
+            }
+            for by in &change.by {
+                let formed = self.items.iter().find(|item| item.id == by.id).map(|item| item.formed_at);
+                if formed.is_none_or(|formed| by.step <= formed || by.step > at) {
+                    return Err(format!("J{revision}: {} rests on {}, which is not after the item formed and at or before this close", by.id, by.step));
+                }
             }
             let before = pool.clone();
             check_change(&before, change, &self.items).map_err(|e| format!("J{revision}: {e}"))?;
@@ -488,6 +523,17 @@ fn check_change(before: &BTreeMap<ItemId, Tier>, change: &Change, items: &[SelfI
         }
         once(id)?;
     }
+    // `by` belongs to a promote, demote or revise of this close, once per item.
+    let mut rested = BTreeSet::new();
+    for by in &change.by {
+        let decided = change.promote.contains(&by.id) || demoted.contains(&by.id) || revised.contains(&by.id);
+        if !decided {
+            return Err(SelfError::ByWithoutDecision(by.id));
+        }
+        if !rested.insert(by.id) {
+            return Err(SelfError::Repeated(by.id));
+        }
+    }
     // A short item this close does not name stays short: `keep` is the default, not a duty
     // (decided 2026-12-15 after the benchmark run 49300871992, where answering every item at every
     // close became 98–155 keep-only closes and a dozen refusals per trial).
@@ -562,17 +608,38 @@ pub struct SourceInput {
 #[serde(deny_unknown_fields)]
 pub struct Manage {
     #[serde(default)]
-    pub promote: Vec<String>,
+    pub promote: Vec<NameInput>,
     #[serde(default)]
     pub keep: Vec<String>,
     #[serde(default)]
     pub forget: Vec<ForgetInput>,
     #[serde(default)]
-    pub demote: Vec<String>,
+    pub demote: Vec<NameInput>,
     #[serde(default)]
     pub recall: Vec<String>,
     #[serde(default)]
     pub revise: Vec<ReviseInput>,
+}
+
+/// `memory:M3`, or `{id: memory:M3, by: step:C7/S3}`: the decision with the result it rests on.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum NameInput {
+    Bare(String),
+    WithBy {
+        id: String,
+        #[serde(default)]
+        by: Option<String>,
+    },
+}
+
+impl NameInput {
+    fn parts(&self) -> (&str, Option<&str>) {
+        match self {
+            NameInput::Bare(id) => (id, None),
+            NameInput::WithBy { id, by } => (id, by.as_deref()),
+        }
+    }
 }
 
 /// `K3`, or `{id: M7, basis: step:C6/S2}`.
@@ -598,6 +665,9 @@ pub struct ReviseInput {
     pub when: Option<String>,
     #[serde(default)]
     pub source: Option<SourceInput>,
+    /// The result that showed the old item wrong.
+    #[serde(default)]
+    pub by: Option<String>,
 }
 
 impl SelfUpdate {
@@ -614,6 +684,10 @@ impl SelfUpdate {
 pub trait Lookup {
     /// The Snapshot is recorded in this project.
     fn snapshot_exists(&self, snapshot: SnapshotRef) -> bool;
+    /// The world as it stands at this close: in a Verify close, the Snapshot that close records; at
+    /// any other Step, the newest one recorded on the way here. A Knowledge source without
+    /// `snapshot` cites it (decided 2026-12-15).
+    fn world_now(&self) -> SnapshotRef;
     /// The Step is closed (or is the Step being closed).
     fn step_closed(&self, step: StepRef) -> bool;
     /// The Step is a closed Question (or the Question being closed): where a user's answer is kept.
@@ -622,8 +696,10 @@ pub trait Lookup {
     fn check_world(&self, snapshot: SnapshotRef, path: &str, at: Option<Lines>) -> Result<(), SelfError>;
 }
 
-/// Answers whether a Knowledge source's path is in its Snapshot and whether its line range fits.
-pub type WorldCheck<'a> = dyn Fn(SnapshotRef, &str, Option<Lines>) -> Result<(), SelfError> + 'a;
+/// Answers whether a Knowledge source's path is in its Snapshot and whether its line range fits. The
+/// Snapshot comes with the manifest it names in the project being closed — a Verify close's own new
+/// Snapshot is named only there.
+pub type WorldCheck<'a> = dyn Fn(SnapshotRef, &crate::ManifestAddress, &str, Option<Lines>) -> Result<(), SelfError> + 'a;
 
 /// Numbers issued so far, project-wide.
 #[derive(Debug, Clone, Copy, Default)]
@@ -675,6 +751,7 @@ impl SelfRecord {
 
         let mut promote_new = Vec::new();
         let mut items = Vec::new();
+        let mut rests: Vec<(ItemId, StepRef)> = Vec::new();
         for (index, new) in update.new.iter().enumerate() {
             let form = match (new.kind, new.form) {
                 (NewKind::Knowledge, None) => None,
@@ -711,6 +788,9 @@ impl SelfRecord {
                 None => old.source.clone(),
             };
             let text = nonblank(&revise.text, "manage.revise.text")?.to_owned();
+            if let Some(by) = revise.by.as_deref() {
+                rests.push((old_id, step(by, "manage.revise.by")?));
+            }
             let id = issue(old_id.is_knowledge(), issued);
             items.push(SelfItem { id, form: old.form, when, text, source, formed_at: here, replaces: Some(old_id) });
         }
@@ -722,10 +802,22 @@ impl SelfRecord {
         let parse_all = |list: &[String], field: &'static str| -> Result<Vec<ItemId>, SelfError> {
             list.iter().map(|text| item_id(text, field)).collect()
         };
+        let mut named = |list: &[NameInput], field: &'static str, by_field: &'static str| -> Result<Vec<ItemId>, SelfError> {
+            let mut ids = Vec::new();
+            for input in list {
+                let (id, by) = input.parts();
+                let id = item_id(id, field)?;
+                if let Some(by) = by {
+                    rests.push((id, step(by, by_field)?));
+                }
+                ids.push(id);
+            }
+            Ok(ids)
+        };
         change.promote = promote_new;
-        change.promote.extend(parse_all(&update.manage.promote, "manage.promote")?);
+        change.promote.extend(named(&update.manage.promote, "manage.promote", "manage.promote.by")?);
         change.keep = parse_all(&update.manage.keep, "manage.keep")?;
-        change.demote = parse_all(&update.manage.demote, "manage.demote")?;
+        change.demote = named(&update.manage.demote, "manage.demote", "manage.demote.by")?;
         change.recall = parse_all(&update.manage.recall, "manage.recall")?;
         for forget in &update.manage.forget {
             let (id, basis) = match forget {
@@ -749,6 +841,19 @@ impl SelfRecord {
         {
             if self.item(*id).is_none() {
                 return Err(SelfError::Unknown(*id));
+            }
+        }
+        // A result an item rests on comes after the item formed: an item promoted where it formed has
+        // nothing yet to rest on. A demote and a revise of the same item may name one result, not two.
+        for (id, step) in rests {
+            let formed = self.item(id).ok_or(SelfError::Unknown(id))?.formed_at;
+            if step <= formed {
+                return Err(SelfError::ByNotAfter { id, by: step, formed });
+            }
+            match change.by.iter().find(|by| by.id == id) {
+                Some(by) if by.step == step => {}
+                Some(_) => return Err(SelfError::Repeated(id)),
+                None => change.by.push(By { id, step }),
             }
         }
 
@@ -782,9 +887,13 @@ impl SelfRecord {
         let reflection = input.reflected_in.is_some();
         let source = match (world, relation, reflection) {
             (true, false, false) => {
-                let snapshot_text = input.snapshot.as_deref().ok_or(SelfError::Shape { at: index, why: "a world source needs snapshot" })?;
-                let snapshot = snapshot_text.trim().parse::<SnapshotRef>()
-                    .map_err(|_| SelfError::BadRef { field: "source.snapshot", value: snapshot_text.to_owned() })?;
+                // Without `snapshot`, the world as it stands at this close (decided 2026-12-15): what was
+                // read from a file is Knowledge without first finding which Snapshot holds it.
+                let snapshot = match input.snapshot.as_deref() {
+                    None => lookup.world_now(),
+                    Some(text) => text.trim().parse::<SnapshotRef>()
+                        .map_err(|_| SelfError::BadRef { field: "source.snapshot", value: text.to_owned() })?,
+                };
                 if !lookup.snapshot_exists(snapshot) {
                     return Err(SelfError::UnknownSnapshot(snapshot));
                 }
@@ -805,7 +914,7 @@ impl SelfRecord {
             (false, false, true) => Source::Reflection {
                 reflected_in: step(input.reflected_in.as_deref().unwrap_or_default(), "source.reflected_in")?,
             },
-            _ => return Err(SelfError::Shape { at: index, why: "a source is exactly one of {snapshot, path, at}, {relation, said_in} or {reflected_in}" }),
+            _ => return Err(SelfError::Shape { at: index, why: "a source is exactly one of {path, at} (with snapshot if not the current one), {relation, said_in} or {reflected_in}" }),
         };
         match (kind, form, &source) {
             (NewKind::Knowledge, _, Source::World { .. }) => Ok(source),
@@ -880,6 +989,10 @@ pub enum SelfError {
     ForgetDemoted(ItemId),
     UserSourcedNeedsBasis(ItemId),
     BasisNotQuestion { id: ItemId, basis: StepRef },
+    /// `by` on an item this close does not promote, demote or revise.
+    ByWithoutDecision(ItemId),
+    /// `by` names a Step at or before the one where the item formed.
+    ByNotAfter { id: ItemId, by: StepRef, formed: StepRef },
 }
 
 impl fmt::Display for SelfError {
@@ -909,6 +1022,8 @@ impl fmt::Display for SelfError {
             SelfError::ForgetDemoted(id) => tr!("self.forget_demoted", id = id),
             SelfError::UserSourcedNeedsBasis(id) => tr!("self.user_sourced_basis", id = id),
             SelfError::BasisNotQuestion { id, basis } => tr!("self.basis_not_question", id = id, basis = basis),
+            SelfError::ByWithoutDecision(id) => tr!("self.by_without_decision", id = id),
+            SelfError::ByNotAfter { id, by, formed } => tr!("self.by_not_after", id = id, by = by, formed = formed),
         };
         f.write_str(&said)
     }
@@ -930,6 +1045,9 @@ mod tests {
         }
         fn is_question(&self, step: StepRef) -> bool {
             step.to_string() == "step:C1/S1"
+        }
+        fn world_now(&self) -> SnapshotRef {
+            "snapshot:A3".parse().unwrap()
         }
         fn check_world(&self, _: SnapshotRef, path: &str, at: Option<Lines>) -> Result<(), SelfError> {
             let snapshot = "snapshot:A1".parse().unwrap();
@@ -1077,6 +1195,64 @@ new:
         let mut orphan = record.clone();
         orphan.items.push(orphan.items[0].clone());
         assert!(orphan.check().is_err());
+    }
+
+    /// A promote, demote or revise may name the result it rests on: a closed Step after the item
+    /// formed. The promote's `by` is what a long item shows as its confirmation (2026-12-15).
+    #[test]
+    fn a_decision_names_the_later_result_it_rests_on() {
+        let (mut record, mut issued) = started();
+        let m1 = ItemId::parse("M1").unwrap();
+        let m2 = ItemId::parse("M2").unwrap();
+        // Promoted at birth: nothing to rest on yet, so `by` is refused there and shows unconfirmed.
+        assert_eq!(record.confirmed_by(m2), None);
+        let refused = apply(&mut record, &mut issued, 2,
+            "new:\n  - { kind: memory, form: rule, text: r, source: { reflected_in: this } }\nmanage:\n  promote: [{ id: memory:M3, by: this }]").unwrap_err();
+        assert!(matches!(refused, SelfError::ByNotAfter { .. }), "{refused:?}");
+        // A later result confirms M1.
+        apply(&mut record, &mut issued, 3, "manage: { promote: [{ id: memory:M1, by: step:C2/S2 }] }").unwrap();
+        assert_eq!(record.confirmed_by(m1), Some(here(2)));
+        assert_eq!(record.change(3).unwrap().by, [By { id: m1, step: here(2) }]);
+        // `by` at or before formation, or on a Step that is not closed, is refused.
+        let mut other = record.clone();
+        assert!(matches!(apply(&mut other, &mut issued, 4, "manage: { promote: [{ id: knowledge:K1, by: step:C2/S1 }] }"),
+            Err(SelfError::ByNotAfter { .. })));
+        assert!(matches!(apply(&mut other, &mut issued, 4, "manage: { promote: [{ id: knowledge:K1, by: step:C9/S9 }] }"),
+            Err(SelfError::StepNotClosed { .. })));
+        // A result went against M2: demoted with it, and a demoted item is no longer confirmed.
+        apply(&mut record, &mut issued, 4, "manage: { demote: [{ id: memory:M2, by: this }] }").unwrap();
+        assert_eq!(record.confirmed_by(m2), None);
+        assert_eq!(record.change(4).unwrap().by, [By { id: m2, step: here(4) }]);
+        // Demote and revise of one item may name one result, not two.
+        let mut twice = record.clone();
+        apply(&mut twice, &mut issued, 5, "manage: { promote: [memory:M2] }").unwrap();
+        assert!(matches!(apply(&mut twice, &mut issued, 6,
+            "manage:\n  demote: [{ id: memory:M2, by: step:C2/S3 }]\n  revise: [{ id: memory:M2, text: t, by: step:C2/S4 }]"),
+            Err(SelfError::Repeated(_))));
+        apply(&mut twice, &mut issued, 6,
+            "manage:\n  demote: [{ id: memory:M2, by: step:C2/S4 }]\n  revise: [{ id: memory:M2, text: t, by: step:C2/S4 }]").unwrap();
+    }
+
+    #[test]
+    fn restore_refuses_a_by_that_is_not_a_later_decision() {
+        let (mut record, mut issued) = started();
+        apply(&mut record, &mut issued, 2, "manage: { promote: [{ id: memory:M1, by: this }] }").unwrap();
+        let mut forged = record.clone();
+        forged.changes.get_mut(&2).unwrap().by[0].step = here(1);
+        assert!(forged.check().unwrap_err().contains("rests on"));
+        let mut forged = record.clone();
+        forged.changes.get_mut(&2).unwrap().promote.clear();
+        forged.changes.get_mut(&2).unwrap().keep.push(ItemId::parse("M1").unwrap());
+        assert!(forged.check().is_err());
+    }
+
+    /// Knowledge without `snapshot` cites the world at this close.
+    #[test]
+    fn a_knowledge_source_without_snapshot_cites_the_world_now() {
+        let (mut record, mut issued) = started();
+        apply(&mut record, &mut issued, 2, "new:\n  - { kind: knowledge, text: t, source: { path: spec.json, at: L1 } }").unwrap();
+        let item = record.item(ItemId::parse("K2").unwrap()).unwrap();
+        assert_eq!(item.source, Source::World { snapshot: "snapshot:A3".parse().unwrap(), path: "spec.json".into(), at: Lines::parse("L1") });
     }
 
     #[test]

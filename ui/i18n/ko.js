@@ -569,6 +569,8 @@ export default {
   "self.formed": "{step}에서 생김",
   "self.when": "{when}일 때",
   "self.replaces": "{id}를 고침",
+  "self.confirmed": "{step}이 확인함",
+  "self.unconfirmed": "확인 없음",
   "self.detail_head": "이 닫기가 자아에 한 일",
   "self.item_released": "{id} — 지금은 들고 있지 않음",
 };

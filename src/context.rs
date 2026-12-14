@@ -822,21 +822,63 @@ fn self_line(record: &crate::self_model::SelfRecord, id: crate::self_model::Item
         }
         other => other.to_string(),
     };
+    // A long-term item says whether a result confirmed it (decided 2026-12-15): promoted one Cycle
+    // later without naming what bore it out is not the same as confirmed.
+    let confirmed = match record.pool().get(&id) {
+        Some(crate::self_model::Tier::Long) => match record.confirmed_by(id) {
+            Some(step) => tr!("ctx.self_confirmed", step = step),
+            None => text("ctx.self_unconfirmed").to_owned(),
+        },
+        _ => String::new(),
+    };
     let when = item.when.as_deref().map_or(String::new(), |when| format!("when {} → ", indent_more(when)));
-    format!("  {}{kind} ({source}) {when}{}\n", item.id, indent_more(&item.text))
+    format!("  {}{kind} ({source}{confirmed}) {when}{}\n", item.id, indent_more(&item.text))
+}
+
+/// The self part of an open receipt (decided 2026-12-15). A Define or Hypothesis decides what to check
+/// or change, so it shows every long-term item as recorded — which bear on it is the model's call, no
+/// score picks them. An Outcome asks which rules its result bore out or went against.
+#[cfg(feature = "self-model")]
+pub(crate) fn self_open(project: &Project, kind: crate::NodeKind) -> Option<String> {
+    use crate::self_model::{MemoryForm, Tier};
+    let record = project.current_existence().journey().self_record()?;
+    let pool = record.pool();
+    match kind {
+        crate::NodeKind::Define | crate::NodeKind::Hypothesis => {
+            let long: Vec<_> = pool.iter().filter(|(_, tier)| **tier == Tier::Long).map(|(id, _)| *id).collect();
+            if long.is_empty() {
+                return None;
+            }
+            let mut out = tr!("receipt.self_long_open", kind = kind);
+            for id in long { out.push_str(&self_line(record, id)); }
+            Some(out)
+        }
+        crate::NodeKind::Outcome => {
+            let rules = pool.iter().any(|(id, tier)| tier.is_held()
+                && record.item(*id).and_then(|item| item.form).is_some_and(|form| matches!(form, MemoryForm::Rule | MemoryForm::When)));
+            rules.then(|| text("receipt.self_outcome_ask").to_owned())
+        }
+        _ => None,
+    }
 }
 
 /// The self part of a Step close receipt: the short-term items the next Step close must answer, or,
 /// with none, one line on what is worth recording. `None` where the project keeps no self pool.
 #[cfg(feature = "self-model")]
-pub(crate) fn self_receipt(project: &Project) -> Option<String> {
+pub(crate) fn self_receipt(project: &Project, failed_outcome: bool) -> Option<String> {
     use crate::self_model::Tier;
     let record = project.current_existence().journey().self_record()?;
+    // A failed Outcome rarely left a rule (1 of 39 in run 49326581963): its receipt asks once.
+    let mut out = match failed_outcome {
+        true => text("receipt.self_failed_outcome").to_owned(),
+        false => String::new(),
+    };
     let short: Vec<_> = record.pool().into_iter().filter(|(_, tier)| *tier == Tier::Short).map(|(id, _)| id).collect();
     if short.is_empty() {
-        return Some(text("receipt.self_empty").to_owned());
+        out.push_str(text("receipt.self_empty"));
+        return Some(out);
     }
-    let mut out = tr!("receipt.self_short", ids = short.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "));
+    out.push_str(&tr!("receipt.self_short", ids = short.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")));
     for id in short { out.push_str(&self_line(record, id)); }
     Some(out)
 }

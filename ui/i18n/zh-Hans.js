@@ -568,6 +568,8 @@ export default {
   "self.formed": "形成于 {step}",
   "self.when": "当 {when}",
   "self.replaces": "修订 {id}",
+  "self.confirmed": "由 {step} 证实",
+  "self.unconfirmed": "未证实",
   "self.detail_head": "这次关闭对自我做了什么",
   "self.item_released": "{id} — 当前未持有",
 };

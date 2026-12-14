@@ -568,6 +568,8 @@ export default {
   "self.formed": "形成於 {step}",
   "self.when": "當 {when}",
   "self.replaces": "修訂 {id}",
+  "self.confirmed": "由 {step} 證實",
+  "self.unconfirmed": "未證實",
   "self.detail_head": "這次關閉對自我做了什麼",
   "self.item_released": "{id} — 目前未持有",
 };

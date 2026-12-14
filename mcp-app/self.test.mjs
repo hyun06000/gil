@@ -18,7 +18,7 @@ function selfView() {
   view.self_pool = {
     existence_ref: 'existence:X1', journey_ref: 'journey:X1@J3',
     long: [{ id: 'K2', kind: 'knowledge', text: 'prices use two currencies', source_kind: 'world',
-      source: 'snapshot:A2 notes.txt L1-L2', formed_at: steps[1].step_ref, replaces: 'K1' }],
+      source: 'snapshot:A2 notes.txt L1-L2', formed_at: steps[1].step_ref, replaces: 'K1', confirmed_by: 'unconfirmed' }],
     short: [{ id: 'M2', kind: 'when', when: 'the grader times out', text: 'time only the slow pairs',
       source_kind: 'reflection', source: `reflected @ ${steps[1].step_ref}`, formed_at: steps[1].step_ref }],
     released: 2,
@@ -65,7 +65,8 @@ test('the panel lists held items by tier, counts released ones and puts the newe
   const { view, steps } = selfView();
   const model = poolModel(view);
   assert.equal(model.empty, false);
-  assert.deepEqual(model.long.map((i) => [i.id, i.kind, i.replaces]), [['K2', 'knowledge', 'K1']]);
+  assert.deepEqual(model.long.map((i) => [i.id, i.kind, i.replaces, i.confirmedBy]), [['K2', 'knowledge', 'K1', 'unconfirmed']]);
+  assert.equal(model.short[0].confirmedBy, null, 'a short item carries no confirmation');
   assert.deepEqual(model.short.map((i) => [i.id, i.kind, i.when]), [['M2', 'when', 'the grader times out']]);
   assert.equal(model.released, 2);
   assert.deepEqual(model.relations.map((r) => r.with), ['participant:U1']);

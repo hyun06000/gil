@@ -1589,7 +1589,7 @@ impl Project {
         #[cfg(feature = "self-model")]
         {
             let empty = crate::self_model::SelfUpdate::default();
-            let accept_all: &crate::self_model::WorldCheck<'_> = &|_, _, _| Ok(());
+            let accept_all: &crate::self_model::WorldCheck<'_> = &|_, _, _, _| Ok(());
             let (update, check) = self_update.unwrap_or((&empty, accept_all));
             if next.records_self() {
                 let (k, m, r) = next.apply_self(owner, target, number, update, check)?;
@@ -1733,6 +1733,10 @@ impl crate::self_model::Lookup for GraphLookup<'_> {
     fn snapshot_exists(&self, snapshot: crate::SnapshotRef) -> bool {
         self.project.world_manifest(snapshot).is_some()
     }
+    /// Runs after the Step is closed on the clone: a Verify's own Snapshot is already the world here.
+    fn world_now(&self) -> crate::SnapshotRef {
+        self.project.world_snapshot()
+    }
     fn step_closed(&self, step: StepRef) -> bool {
         self.closed(step).is_some()
     }
@@ -1741,7 +1745,8 @@ impl crate::self_model::Lookup for GraphLookup<'_> {
     }
     fn check_world(&self, snapshot: crate::SnapshotRef, path: &str, at: Option<crate::self_model::Lines>)
         -> Result<(), crate::self_model::SelfError> {
-        (self.check_world)(snapshot, path, at)
+        let address = self.project.world_manifest(snapshot).ok_or(crate::self_model::SelfError::UnknownSnapshot(snapshot))?;
+        (self.check_world)(snapshot, address, path, at)
     }
 }
 

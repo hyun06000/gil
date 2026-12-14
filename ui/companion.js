@@ -968,7 +968,9 @@ function renderSelf() {
     const meta = document.createElement("small");
     meta.className = "meta";
     meta.textContent = [entry.source, t('self.formed', { step: entry.formedAt }),
-      entry.replaces ? t('self.replaces', { id: entry.replaces }) : null].filter(Boolean).join(" · ");
+      entry.replaces ? t('self.replaces', { id: entry.replaces }) : null,
+      entry.confirmedBy === "unconfirmed" ? t('self.unconfirmed') : entry.confirmedBy ? t('self.confirmed', { step: entry.confirmedBy }) : null,
+    ].filter(Boolean).join(" · ");
     li.append(name, body, meta);
   };
   if (model.empty) {

@@ -68,6 +68,7 @@ export function itemModel(item) {
     sourceKind: item.source_kind,
     formedAt: item.formed_at,
     replaces: item.replaces || null,
+    confirmedBy: typeof item.confirmed_by === 'string' ? item.confirmed_by : null,
   };
 }
 

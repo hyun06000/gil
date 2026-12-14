@@ -45,6 +45,10 @@ pub struct SelfItemV1 {
     pub formed_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaces: Option<String>,
+    /// A long-term item only: the Step whose result its promote rested on (`by`), or `unconfirmed`
+    /// when the promote named none. Absent on short-term items.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed_by: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +126,10 @@ fn item(record: &SelfRecord, item: &SelfItem) -> SelfItemV1 {
         source,
         formed_at: item.formed_at.to_string(),
         replaces: item.replaces.map(|id| id.id()),
+        confirmed_by: match record.pool().get(&item.id) {
+            Some(Tier::Long) => Some(record.confirmed_by(item.id).map_or("unconfirmed".to_owned(), |step| step.to_string())),
+            _ => None,
+        },
     }
 }
 

@@ -6,7 +6,7 @@
     "Cargo.lock": "a520f32de5dbba5fa445b9eeb54b2383a0d27bb363eb90778321aeab97b6c5be",
     "mcp-app/package-lock.json": "e81c74f94d4882f4f9af795959f18bc0ccb598ae58d516c2e728df06db08d8d8",
     "mcp-app/build.mjs": "8ed37ac1768f020e35eca0ff05a1ec5890e7fca45ea6e5fc506abc5c50c13a1c",
-    "plugins/gil-companion-prototype/assets/monitor.html": "c471c7dbc8ae12ed1a6b040de082bac0a30ca4361c8176ddc7accbb72303c308"
+    "plugins/gil-companion-prototype/assets/monitor.html": "9939c17cdd014215a48e414145260c4f4c58e0f519583382648df55b783efa84"
   },
   "toolchain": {
     "release": "1.97.1",

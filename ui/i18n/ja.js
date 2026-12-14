@@ -568,6 +568,8 @@ export default {
   "self.formed": "{step} で形成",
   "self.when": "{when} のとき",
   "self.replaces": "{id} を修正",
+  "self.confirmed": "{step} が確認",
+  "self.unconfirmed": "確認なし",
   "self.detail_head": "このクローズが自己にしたこと",
   "self.item_released": "{id} — 今は保持していない",
 };

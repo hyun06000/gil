@@ -1496,7 +1496,7 @@ mod self_store {
     use serde::{Deserialize, Serialize};
 
     use super::{StoreError, read_ref};
-    use crate::self_model::{Change, Forget, ItemId, Lines, MemoryForm, Relation, SelfItem, SelfRecord, Source};
+    use crate::self_model::{By, Change, Forget, ItemId, Lines, MemoryForm, Relation, SelfItem, SelfRecord, Source};
 
     #[derive(Debug, Serialize, Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -1555,6 +1555,14 @@ mod self_store {
         basis: Option<String>,
     }
 
+    /// The result a promote, demote or revise rests on.
+    #[derive(Debug, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StoredBy {
+        id: String,
+        step: String,
+    }
+
     #[derive(Debug, Serialize, Deserialize)]
     #[serde(deny_unknown_fields)]
     pub(super) struct StoredChange {
@@ -1574,6 +1582,9 @@ mod self_store {
         demote: Vec<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         recall: Vec<String>,
+        /// Added 2026-12-15 within formats 12–15, which no release has written yet.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        by: Vec<StoredBy>,
     }
 
     fn item(text: &str, field: &str) -> Result<ItemId, StoreError> {
@@ -1600,6 +1611,8 @@ mod self_store {
                 })).collect::<Result<_, StoreError>>()?,
                 demote: items(&self.demote, "self.demote")?,
                 recall: items(&self.recall, "self.recall")?,
+                by: self.by.iter().map(|by| Ok(By { id: item(&by.id, "self.by.id")?, step: read_ref(&by.step, "self.by.step")? }))
+                    .collect::<Result<_, StoreError>>()?,
             })
         }
     }
@@ -1616,6 +1629,7 @@ mod self_store {
                 forget: change.forget.iter().map(|f| StoredForget { id: f.id.id(), basis: f.basis.map(|b| b.to_string()) }).collect(),
                 demote: names(&change.demote),
                 recall: names(&change.recall),
+                by: change.by.iter().map(|by| StoredBy { id: by.id.id(), step: by.step.to_string() }).collect(),
             }
         }
     }

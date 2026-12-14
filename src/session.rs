@@ -29,7 +29,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::artifact::{self, Manifest, ObjectStore};
+use crate::artifact::{self, Manifest, ManifestAddress, ObjectStore};
 use crate::cycle::CycleKind;
 use crate::cycles::{CycleId, CycleRevisit, CycleRevisitError, CyclesError, OpenAfterRevisitError};
 use crate::lock::{LOCK_FILE, LockError, ProjectLock};
@@ -565,15 +565,14 @@ impl ProjectSession {
     /// Whether a Knowledge source names a file of that Snapshot, cited the way its content allows.
     #[cfg(feature = "self-model")]
     fn check_knowledge_source(
-        project: &Project,
         store: &ObjectStore,
         snapshot: SnapshotRef,
+        address: &ManifestAddress,
         path: &str,
         at: Option<crate::self_model::Lines>,
     ) -> Result<(), crate::self_model::SelfError> {
         use crate::self_model::SelfError;
         let missing = || SelfError::PathNotInSnapshot { snapshot, path: path.to_owned() };
-        let address = project.world_manifest(snapshot).ok_or(SelfError::UnknownSnapshot(snapshot))?;
         let manifest = store.read_manifest(address).map_err(|_| missing())?;
         let entry = artifact::EntryPath::parse(path).ok_or_else(missing)?;
         let digest = manifest.get(&entry).ok_or_else(missing)?;
@@ -597,8 +596,7 @@ impl ProjectSession {
     #[cfg(feature = "self-model")]
     fn knowledge_check(&self) -> Result<Box<crate::self_model::WorldCheck<'_>>, SessionError> {
         let store = self.store()?;
-        let held = &self.project;
-        Ok(Box::new(move |snapshot, path: &str, at| Self::check_knowledge_source(held, &store, snapshot, path, at)))
+        Ok(Box::new(move |snapshot, address: &ManifestAddress, path: &str, at| Self::check_knowledge_source(&store, snapshot, address, path, at)))
     }
 
     fn close_step_ending(&mut self, report: Report, unachieved: Option<WillRef>) -> Result<Closed, SessionError> {
@@ -638,8 +636,7 @@ impl ProjectSession {
                 if let Some(update) = self_update {
                     let store = self.store()?;
                     let mut next = self.project.clone();
-                    let held = &self.project;
-                    let check = |snapshot, path: &str, at| Self::check_knowledge_source(held, &store, snapshot, path, at);
+                    let check = |snapshot, address: &ManifestAddress, path: &str, at| Self::check_knowledge_source(&store, snapshot, address, path, at);
                     let closed = next.close_step_with_self(report, None, unachieved, update, &check)
                         .map_err(SessionError::Action)?;
                     self.project = next;
@@ -666,8 +663,7 @@ impl ProjectSession {
         let closing = match self_update {
             Some(update) => {
                 let store = self.store()?;
-                let held = &self.project;
-                let check = |snapshot, path: &str, at| Self::check_knowledge_source(held, &store, snapshot, path, at);
+                let check = |snapshot, address: &ManifestAddress, path: &str, at| Self::check_knowledge_source(&store, snapshot, address, path, at);
                 next.close_step_with_self(report.clone(), Some(world.clone()), unachieved, update, &check)
             }
             None => next.close_step_ending(report.clone(), Some(world.clone()), unachieved),

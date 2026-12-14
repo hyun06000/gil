@@ -568,6 +568,8 @@ export default {
   "self.formed": "formed at {step}",
   "self.when": "when {when}",
   "self.replaces": "replaces {id}",
+  "self.confirmed": "confirmed by {step}",
+  "self.unconfirmed": "unconfirmed",
   "self.detail_head": "What this close did to the self",
   "self.item_released": "{id} — no longer held",
 };

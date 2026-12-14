@@ -28,7 +28,7 @@ use gil::{ActionError, CycleKind, NodeKind, Project, ProjectSession, Report, Ses
 use serde_norway::Value;
 
 fn accept_all() -> Box<WorldCheck<'static>> {
-    Box::new(|_, _, _| Ok(()))
+    Box::new(|_, _, _, _| Ok(()))
 }
 
 fn report(project: &Project, kind: NodeKind) -> Report {
@@ -339,6 +339,71 @@ fn the_cli_carries_the_update_and_the_context_shows_the_pool() {
     assert!(said(&answered).contains("gil_close self") && !said(&answered).contains("  knowledge:K1"), "{}", said(&answered));
 }
 
+/// The amendment of 2026-12-15 (`spec/proposals/Self_Memory_Use_And_Confirmation_v0.1.md`): long-term
+/// items are listed where a check is decided, Knowledge cites the world at this close when `snapshot` is
+/// left out (a Verify close: the Snapshot it records), an Outcome asks which rules its result bore out,
+/// a failed one asks for its lesson, and a promote names the result it rests on.
+#[test]
+fn long_items_show_where_a_check_is_decided_and_results_confirm_them() {
+    let root = common::scratch("self-use-confirm");
+    let mut session = ProjectSession::start(common::spec(), root.join(gil::STATE_PATH)).unwrap();
+    *session.project_mut() = common::bootstrap_from(session.project().clone());
+    let define = open(session.project_mut(), NodeKind::Define);
+    session.commit().unwrap();
+    session.close_step_with_self(common::full_report(&common::spec(), CycleKind::Experiment, NodeKind::Define), None, &update(r#"
+new:
+  - { kind: memory, form: rule, text: "check later times too", source: { reflected_in: this } }
+  - { kind: memory, form: rule, text: "convert first", source: { reflected_in: this }, promote: true }
+"#)).expect("the Define closes with two rules");
+    session.commit().unwrap();
+    drop(session);
+
+    // A Hypothesis open lists the long-term item, not the short one.
+    let hypothesis = gil(&root, &["open", "hypothesis"], "objective: change\nnext_action: change\ndone_when: changed\n");
+    assert!(hypothesis.status.success(), "{}", said(&hypothesis));
+    assert!(said(&hypothesis).contains(&format!("memory:M2 rule (reflected @ {define}")), "{}", said(&hypothesis));
+    assert!(!said(&hypothesis).contains("memory:M1 rule"), "{}", said(&hypothesis));
+
+    let mut session = ProjectSession::open(common::spec(), root.join(gil::STATE_PATH)).unwrap();
+    session.close_step(common::full_report(&common::spec(), CycleKind::Experiment, NodeKind::Hypothesis)).unwrap();
+    open(session.project_mut(), NodeKind::Verify);
+    session.commit().unwrap();
+    // A file this Verify wrote is in the Snapshot this close records, not in snapshot:A1.
+    std::fs::write(root.join("run.txt"), "checked\n").unwrap();
+    let old = "new: [{ kind: knowledge, text: checked, source: { snapshot: snapshot:A1, path: run.txt, at: L1 } }]";
+    let err = session.close_step_with_self(verify_report("run.txt"), None, &update(old)).unwrap_err();
+    assert!(err.to_string().contains("run.txt"), "{err}");
+    session.close_step_with_self(verify_report("run.txt"), None,
+        &update("new: [{ kind: knowledge, text: checked, source: { path: run.txt, at: L1 } }]")).expect("cites the new Snapshot");
+    let world = session.project().world_snapshot();
+    assert_ne!(world.to_string(), "snapshot:A1");
+    let record = session.project().current_existence().journey().self_record().unwrap().clone();
+    assert_eq!(record.item(id("K1")).unwrap().source.to_string(), format!("{world} run.txt L1"));
+    open(session.project_mut(), NodeKind::Analysis);
+    session.commit().unwrap();
+    session.close_step(common::full_report(&common::spec(), CycleKind::Experiment, NodeKind::Analysis)).unwrap();
+    session.commit().unwrap();
+    drop(session);
+
+    // The Outcome asks which rules its result bore out; failed, it asks for its lesson.
+    let outcome = gil(&root, &["open", "outcome"], "objective: judge\nnext_action: judge\ndone_when: judged\n");
+    assert!(outcome.status.success() && said(&outcome).contains("by: this"), "{}", said(&outcome));
+    let failed = "verdict: failure\nlesson: later times drift\nnext_direction.action: close_cycle\nnext_direction.reason: done\n";
+    let closed = gil(&root, &["close", "--self", "manage: { promote: [{ id: memory:M1, by: this }] }"], failed);
+    assert!(closed.status.success(), "{}", said(&closed));
+    assert!(said(&closed).contains("(gil_close self → new)"), "{}", said(&closed));
+
+    // The promote's result survives save and load and shows beside the item.
+    let again = ProjectSession::open(common::spec(), root.join(gil::STATE_PATH)).unwrap();
+    let record = again.project().current_existence().journey().self_record().unwrap().clone();
+    let outcome_step = record.changes().last().unwrap().1.at.unwrap();
+    assert_eq!(record.confirmed_by(id("M1")), Some(outcome_step));
+    assert_eq!(record.confirmed_by(id("M2")), None, "promoted at birth: unconfirmed");
+    drop(again);
+    let context = said(&gil(&root, &["context"], ""));
+    assert!(context.contains(&format!("memory:M1 rule (reflected @ {define} · ")) && context.contains(&outcome_step.to_string()), "{context}");
+}
+
 // ── MCP stdio ──────────────────────────────────────────────────────────────
 
 struct Mcp {
@@ -416,6 +481,11 @@ fn the_mcp_close_offers_self_and_refuses_what_core_refuses() {
     assert_eq!(not_text["error"]["code"], -32602, "{not_text}");
     let refused = mcp.call("gil_close", serde_json::json!({"project_root": root, "report": VERIFY, "self": knowledge("missing.txt", Some("L1"))}));
     assert_eq!(refused["result"]["isError"], true, "{refused}");
+    // `self` written inside the report is refused with where it belongs, not kept as a Report field.
+    let inside = serde_json::json!({"execution": "ran the check", "result": "two currencies", "evidence_files": "run.txt",
+        "self": knowledge("notes.txt", Some("L1"))});
+    let misplaced = mcp.call("gil_close", serde_json::json!({"project_root": root, "report": inside}));
+    assert!(misplaced.to_string().contains("'self' is not a Report field") && misplaced.to_string().contains("nothing was closed"), "{misplaced}");
     assert_eq!(std::fs::read(root.join(gil::STATE_PATH)).unwrap(), before);
 
     let closed = mcp.call("gil_close", serde_json::json!({"project_root": root, "report": VERIFY, "self": knowledge("notes.txt", Some("L1"))}));
