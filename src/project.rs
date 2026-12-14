@@ -259,7 +259,12 @@ impl Project {
         let first = parent.cycles().next_name();
         first.checked_add(1).ok_or(ChainError::IdExhausted)?;
         let entry = parent.successor_entry().unwrap();
-        let cycles = Cycles::start_at(parent.cycles().rules().clone(), self.current_existence_ref(), entry, first);
+        // The world-first add-on is chosen at start and kept: a Chain that follows one that began
+        // with a Survey begins with a Survey too.
+        let rules = parent.cycles().rules().clone();
+        #[cfg(feature = "world-cycles")]
+        let rules = if parent.cycles().nodes().first().is_some_and(|c| c.kind() == CycleKind::Survey) { rules.beginning_with_survey() } else { rules };
+        let cycles = Cycles::start_at(rules, self.current_existence_ref(), entry, first);
         let mut chain = crate::Chain::restore(id, self.current_existence_ref(), entry, Some(parent.id()), cycles);
         // The profile is inherited: a Chain without a ledger is followed by one without, and
         // no approval is copied. The execution contract is not inherited — it is this build's
@@ -461,13 +466,35 @@ impl Project {
         self.open_child_cycle_linked(kind, None)
     }
 
+    /// Whether the current Chain began with a Survey (world-first add-on). Every rule the add-on
+    /// brings is keyed on this, never on the build alone: a Chain that began with an Interview
+    /// keeps the ordinary rules in a build that holds the add-on.
+    pub fn world_first(&self) -> bool {
+        cfg!(feature = "world-cycles")
+            && self.current_chain().is_some()
+            && self.cycles().nodes().first().is_some_and(|first| first.kind() == CycleKind::Survey)
+    }
+
+    /// The Cycle kinds that can be offered in the current Chain: Survey and Explore only where the
+    /// Chain began with a Survey.
+    pub fn offered_cycle_kinds(&self) -> Vec<CycleKind> {
+        let world = self.world_first();
+        CycleKind::ALL.into_iter().filter(|kind| world || !kind.reads_world()).collect()
+    }
+
     /// World-first order (`world-cycles`): a Chain that began with a Survey opens no Interview and
     /// no Experiment until an Explore has closed in it. An Interview opened earlier could not
     /// close: its plan proposal would be refused for the same reason.
     fn world_read_first(&self, kind: CycleKind) -> Result<(), String> {
-        if kind.reads_world() { return Ok(()); }
         let cycles = self.cycles().nodes();
         let began_with_survey = cycles.first().is_some_and(|first| first.kind() == CycleKind::Survey);
+        // A Chain that began with an Interview did not choose the add-on: it opens no Survey or Explore.
+        if kind.reads_world() {
+            return match began_with_survey {
+                true => Ok(()),
+                false => Err(crate::locale::text("cycle.err.world_first_only").into()),
+            };
+        }
         if began_with_survey && !cycles.iter().any(|cycle| cycle.kind() == CycleKind::Explore && cycle.is_closed()) {
             return Err(crate::locale::text("plan.err.explore_first").into());
         }

@@ -182,7 +182,7 @@ export function continuation(p, decision) {
 }
 const manualContinue = () => t('plan.manual_continue');
 
-export function makePlanReview({ app, scope, panel, banner = null, document, changed = () => {} }) {
+export function makePlanReview({ app, scope, panel, banner = null, document, changed = () => {}, reveal = null }) {
   let current = null, token = null, busy = false, dead = false, rendered = null, heading = null;
   let last = null, lastState = null; // last value read successfully; named as text when a later read fails
   let uncertain = null;   // a decide call whose reply never arrived: { revision, decision, said }
@@ -225,11 +225,15 @@ export function makePlanReview({ app, scope, panel, banner = null, document, cha
     else target = buttons().find(b => (stood.decision && b.dataset.decision === stood.decision) || (stood.action && b.dataset.action === stood.action)) || heading;
     target?.focus?.({ preventScroll: true });
   }
-  // The only scroll this adapter ever performs, and only on the person's own click: the panel's
-  // top comes into view, then the first decision button takes focus (the browser scrolls further
-  // only if that button is still outside the viewport).
+  // The only scroll this adapter ever performs, and only on the person's own click. The graph first
+  // moves to the last node of the Cycle the decision waits in (`reveal`, given by the screen that
+  // draws the graph), so that node's record opens beside the panel; then the panel's top comes into
+  // view and the first decision button takes focus (the browser scrolls further only if that
+  // button is still outside the viewport). The Cycle is the one the server named, never guessed.
   function jump() {
     if (panel.hidden) return;
+    const { ref } = currentCycle(last);
+    if (ref) { try { reveal?.(ref); } catch { /* the graph is the screen's; the panel still opens */ } }
     panel.scrollIntoView?.({ block: 'start' });
     const target = buttons().find(b => b.dataset.decision) || heading;
     target?.focus?.();

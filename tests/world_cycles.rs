@@ -1,7 +1,10 @@
-//! World-first order over the real `gil mcp --serve` process (`world-cycles` development profile).
+//! World-first order over the real `gil mcp --serve` process (`world-cycles` add-on).
 //!
 //! What this file fixes:
 //!
+//! - every new project begins with a Survey (user decision 2026-12-14): a start without `begin_with`
+//!   opens one, a caller still naming `begin_with: survey` is accepted, and an Interview start or
+//!   any other value is refused and creates nothing;
 //! - a Chain opens with a Survey; its Interpretation takes what the user said about the world
 //!   (told_given · look_first · keep_out · user_unknown) and it closes without any approval;
 //! - no Interview opens before an Explore has closed;
@@ -38,6 +41,9 @@ use support::*;
 const UNATTENDED: &[(&str, &str)] = &[("GIL_MCP_DISPLAY", "headless"), ("GIL_MCP_APPROVAL", "unattended")];
 
 fn rig(label: &str, seed: &[(&str, &str)]) -> Rig {
+    rig_with(label, seed, None)
+}
+fn rig_with(label: &str, seed: &[(&str, &str)], begin_with: Option<&str>) -> Rig {
     let root = scratch(label);
     let settings = scratch(&format!("{label}-settings"));
     for (path, bytes) in seed {
@@ -48,7 +54,9 @@ fn rig(label: &str, seed: &[(&str, &str)]) -> Rig {
     let c = Client::serve_with_env(&settings, UNATTENDED);
     let record = product_state_path(&root, &private_local_app_data(&settings));
     let mut r = Rig { root, record, settings, scope: String::new(), c, last_close: String::new() };
-    ok(r.model("gil_start", direct_start()), "start");
+    let mut start = direct_start();
+    if let Some(chosen) = begin_with { start["begin_with"] = json!(chosen); }
+    ok(r.model("gil_start", start), "start");
     r
 }
 fn everything(frame: &Value) -> String { frame["result"]["content"].to_string() }
@@ -308,4 +316,41 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let context = r.context();
     assert!(context.contains("survey") && context.contains("explore"), "{context}");
     assert!(context.contains("이후 모든 단계에서 지킬 것") && context.contains("평균으로 판정하지 않습니다"), "{context}");
+}
+
+/// A caller that still names `begin_with: survey` starts the same Survey-first Chain; an Interview
+/// start is refused before anything is created, never silently turned into a Survey.
+#[test]
+fn a_caller_naming_survey_still_starts_and_an_interview_start_creates_nothing() {
+    let mut r = rig_with("world-first-named", &[("data/in.txt", "input\n")], Some("survey"));
+    let context = r.context();
+    assert!(context.contains("cycle:C1") && context.contains("survey"), "{context}");
+    let root = scratch("world-first-interview");
+    let settings = scratch("world-first-interview-settings");
+    let mut c = Client::serve_with_env(&settings, UNATTENDED);
+    let mut args = direct_start();
+    args["project_root"] = json!(root);
+    args["begin_with"] = json!("interview");
+    let answer = c.request("tools/call", json!({"name":"gil_start","arguments":args}));
+    assert!(answer.to_string().contains("begin_with") && answer.to_string().contains("Survey"), "{answer}");
+    assert!(!root.join(".gil").exists(), "a refused start left a record");
+}
+
+/// The schema keeps `begin_with` for callers that name it, with survey as its only value and no
+/// choice left to make; a value outside it creates nothing.
+#[test]
+fn the_start_names_survey_only_and_an_unknown_value_creates_nothing() {
+    let root = scratch("world-first-unknown");
+    let settings = scratch("world-first-unknown-settings");
+    let mut c = Client::serve_with_env(&settings, UNATTENDED);
+    let list = c.request("tools/list", json!({}));
+    let start = list["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "gil_start").unwrap().clone();
+    assert_eq!(start["inputSchema"]["properties"]["begin_with"]["enum"], json!(["survey"]), "{start}");
+    assert!(start["inputSchema"]["properties"]["begin_with"]["description"].as_str().unwrap().contains("every new project begins with a Survey"), "{start}");
+    let mut args = direct_start();
+    args["project_root"] = json!(root);
+    args["begin_with"] = json!("explore");
+    let answer = c.request("tools/call", json!({"name":"gil_start","arguments":args}));
+    assert!(answer.to_string().contains("begin_with"), "{answer}");
+    assert!(!root.join(".gil").exists(), "a refused start left a record");
 }

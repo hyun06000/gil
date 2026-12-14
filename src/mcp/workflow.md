@@ -156,6 +156,11 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    more with their choice. Any other `start_kind` refusal changed nothing: report its words, read
    `gil_context` or `gil_start_status` as it says, and do not try the other kind, edit `.gil` or
    delete records to make the start pass. An existing project or preparation keeps its own kind.
+   **Survey first (when the connected `gil_start` schema has a `begin_with` input).** Every new
+   project begins with a Survey: ask the user what they know of the given data and code (that nothing
+   is given, or that they know nothing, is an answer too), then an Explore (read and run the world)
+   before the Interview that draws the plan, and Chains that follow keep that order. `begin_with`
+   needs no value; never pass `interview`. A project that began with an Interview keeps its way.
    **Start preparation (only when `gil_start` answers `phase: preparing`; development tracking-policy
    builds).** No Chain, Cycle or Snapshot exists yet and no project file is archived. Explain, grouped by
    folder, what will be tracked and excluded and the archive/restore impact; keep general and

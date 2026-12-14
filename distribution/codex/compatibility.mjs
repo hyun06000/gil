@@ -22,7 +22,9 @@ export function cargoFeatures(profile) {
   compatibility(profile);
   return {default: 'product-safety', 'visual-authoring': 'visual-authoring,product-safety',
     'approved-plan': 'approved-plan,visual-authoring,product-safety',
-    'exploration-flow': 'exploration-flow,visual-authoring,product-safety',
+    // The Mac preview also holds the world-first add-on (Survey and Explore before the plan); a
+    // project takes it only when the user chooses it at start, so ordinary starts are unchanged.
+    'exploration-flow': 'exploration-flow,world-cycles,visual-authoring,product-safety',
     product: 'tracking-policy,exploration-flow,visual-authoring,product-safety'}[profile];
 }
 // The exact `cargo` arguments of a packaged Core build. One list is both what is run and what the
@@ -44,7 +46,7 @@ export function checkCore(core, profile = 'default', platform = 'darwin-arm64') 
 export function developmentFeatures(profile) {
   compatibility(profile);
   return profile === 'product' ? ['tracking-policy', 'approved-plan', 'visual-authoring', 'exploration-flow']
-    : profile === 'exploration-flow' ? ['approved-plan', 'visual-authoring', 'exploration-flow'] : profile === 'default' ? [] : profile === 'approved-plan'
+    : profile === 'exploration-flow' ? ['approved-plan', 'visual-authoring', 'exploration-flow', 'world-cycles'] : profile === 'default' ? [] : profile === 'approved-plan'
     ? ['approved-plan', 'visual-authoring'] : ['visual-authoring'];
 }
 export function profileFromFeatures(features = []) {

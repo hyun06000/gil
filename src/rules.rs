@@ -175,6 +175,10 @@ pub const WORLD_SPEC: &str = include_str!(concat!(
 pub struct RuleSet {
     #[serde(skip)]
     benchmark: bool,
+    /// World-first add-on: a Chain opened with these rules begins with a Survey. Not part of the
+    /// grammar file and never stored — the Chain's first Cycle records the choice.
+    #[serde(skip)]
+    begins_with_survey: bool,
     cycle_kinds: BTreeMap<CycleKind, CycleRules>,
 }
 
@@ -194,6 +198,18 @@ impl RuleSet {
     }
 
     pub(crate) fn is_benchmark(&self) -> bool { self.benchmark }
+
+    /// The same rules for a Chain the user chose to begin with a Survey (world-first add-on).
+    #[cfg(feature = "world-cycles")]
+    pub(crate) fn beginning_with_survey(mut self) -> Self {
+        self.begins_with_survey = true;
+        self
+    }
+
+    /// The kind a Chain opened with these rules begins with.
+    pub(crate) fn root_kind(&self) -> CycleKind {
+        if self.begins_with_survey { CycleKind::Survey } else { CycleKind::Interview }
+    }
 
     pub(crate) fn synthesis_acceptance(&self) -> &'static str {
         if self.benchmark { "benchmark_accept" } else { "yes" }

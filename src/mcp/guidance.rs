@@ -255,6 +255,7 @@ fn closed(result: &CallToolResult) -> String {
         ("outcome", Some(Next::CloseCycle)) if visual => format!("{} {}", tr!("guide.closed.outcome_cycle"), text("guide.visuals.outcome_cycle")),
         ("outcome", Some(Next::CloseCycle)) => tr!("guide.closed.outcome_cycle"),
         ("outcome", Some(Next::Revisit)) => tr!("guide.closed.outcome_revisit"),
+        ("outcome", Some(Next::Open(k))) if k == "hypothesis" => tr!("guide.closed.outcome_carry_forward"),
         ("interview", Some(Next::OpenCycle)) if exploration => tr!("guide.closed.interview_open_cycle_exploration"),
         ("interview", Some(Next::OpenCycle)) => tr!("guide.closed.interview_open_cycle"),
         ("interview", Some(Next::ChainReport)) | ("experiment", Some(Next::ChainReport)) => tr!("guide.closed.chain_report"),
