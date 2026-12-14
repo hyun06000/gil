@@ -211,7 +211,11 @@ fn a_hand_edited_self_record_is_not_read() {
         let err = forged(&project, label, |file| {
             let revisions = &mut journey(file)["revisions"];
             let last = revisions.as_mapping().unwrap().keys().last().unwrap().clone();
-            revisions[&last]["self"] = serde_norway::from_str(change).unwrap();
+            // Keep the closing Step; replace what the change did.
+            let at = revisions[&last]["self"]["at"].clone();
+            let mut forged: Value = serde_norway::from_str(change).unwrap();
+            forged["at"] = at;
+            revisions[&last]["self"] = forged;
         });
         assert!(matches!(err, gil::StoreError::SelfPool(_)), "{label}: {err}");
     }
@@ -472,4 +476,32 @@ fn ok_open(mcp: &mut Mcp, root: &Path, kind: &str) {
     let opened = mcp.call("gil_open", serde_json::json!({"project_root": root, "kind": kind,
         "contract": "objective: read the run\nnext_action: read\ndone_when: read\n"}));
     assert_eq!(opened["result"]["structuredContent"]["ok"], true, "{opened}");
+}
+
+/// The Monitor view carries the self axis: the pool (long, short, relations, a released count), the
+/// strand of changes by Step, each Step's own change, and the Snapshot a closed Verify recorded.
+#[test]
+fn the_monitor_view_carries_the_pool_the_strand_and_each_steps_halves() {
+    let (root, mut session) = setup("self-monitor");
+    std::fs::write(root.join("run.txt"), "checked").unwrap();
+    session.close_step_with_self(verify_report("run.txt"), None, &update(&knowledge("notes.txt", Some("L1")))).unwrap();
+    session.commit().unwrap();
+    let view = gil::monitor_view_v1(&session.monitor().unwrap()).unwrap();
+    let pool = view.self_pool.as_ref().expect("a format 12 project sends its pool");
+    assert_eq!(pool.short.iter().map(|i| (i.id.as_str(), i.kind.as_str(), i.source_kind.as_str())).collect::<Vec<_>>(),
+        [("K1", "knowledge", "world")]);
+    assert_eq!(pool.short[0].source, "snapshot:A1 notes.txt L1");
+    assert!(pool.long.is_empty() && pool.released == 0);
+    let verify = view.timeline.iter().flat_map(|c| &c.steps).find(|s| s.kind == gil::StepKindV1::Verify).unwrap();
+    assert_eq!(pool.strand.len(), 1);
+    assert_eq!(pool.strand[0].step_ref, verify.step_ref);
+    assert_eq!(verify.self_change.as_ref().unwrap().new, ["K1"]);
+    assert!(verify.world_snapshot_ref.as_deref().is_some_and(|s| s.starts_with("snapshot:A")), "{verify:?}");
+    // A Step that changed neither keeps both halves empty.
+    let question = view.timeline.iter().flat_map(|c| &c.steps).find(|s| s.kind == gil::StepKindV1::Question).unwrap();
+    assert!(question.self_change.is_none() && question.world_snapshot_ref.is_none());
+    // The wire carries it to the App unchanged.
+    let wire = gil::encode_view_v1(&view).unwrap();
+    assert_eq!(gil::decode_view_v1(&wire).unwrap(), view);
+    assert!(wire.contains("\"self_pool\"") && wire.contains("\"world_snapshot_ref\""));
 }

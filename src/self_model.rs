@@ -198,6 +198,8 @@ pub struct Forget {
 /// What one close changed in the pool. Stored inside the Journey revision it made.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Change {
+    /// The Step whose close made this change. Every change is made at a Step close.
+    pub at: Option<StepRef>,
     pub new_items: Vec<ItemId>,
     pub new_relations: Vec<RelationRef>,
     /// Short → long. May name items recorded by this same close.
@@ -212,7 +214,7 @@ pub struct Change {
 
 impl Change {
     pub fn is_empty(&self) -> bool {
-        *self == Change::default()
+        *self == Change { at: self.at, ..Change::default() }
     }
 }
 
@@ -329,10 +331,16 @@ impl SelfRecord {
                 seen_relations.insert(relation.id);
                 recorded_relations += 1;
             }
+            let Some(at) = change.at else {
+                return Err(format!("J{revision}: the change names no Step close"));
+            };
             for id in &change.new_items {
                 let Some(item) = self.items.get(recorded_items).filter(|i| i.id == *id) else {
                     return Err(format!("J{revision}: item {id} is not the next recorded item"));
                 };
+                if item.formed_at != at {
+                    return Err(format!("J{revision}: item {id} was formed at {}, not at the close {at} that recorded it", item.formed_at));
+                }
                 if let Source::Relation { relation, .. } = &item.source {
                     if !seen_relations.contains(relation) {
                         return Err(format!("J{revision}: item {id} cites {relation}, which is not recorded before it"));
@@ -501,6 +509,15 @@ pub struct SelfUpdate {
     pub manage: Manage,
 }
 
+impl SelfUpdate {
+    /// An update that keeps every short-term item of `record` and records nothing new.
+    pub(crate) fn keeping(record: Option<&SelfRecord>) -> SelfUpdate {
+        let keep = record.map(|record| record.pool().into_iter()
+            .filter(|(_, tier)| *tier == Tier::Short).map(|(id, _)| id.id()).collect()).unwrap_or_default();
+        SelfUpdate { manage: Manage { keep, ..Manage::default() }, ..SelfUpdate::default() }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewRelation {
@@ -639,7 +656,7 @@ impl SelfRecord {
         lookup: &dyn Lookup,
     ) -> Result<(), SelfError> {
         let before = self.pool();
-        let mut change = Change::default();
+        let mut change = Change { at: Some(here), ..Change::default() };
 
         // Relations first: items may cite them by their `with`.
         for new in &update.relations {
@@ -1061,7 +1078,8 @@ new:
     fn restore_check_refuses_a_log_that_breaks_the_rules() {
         let (record, _) = started();
         let mut forged = record.clone();
-        forged.changes.insert(2, Change { forget: vec![Forget { id: ItemId::parse("M2").unwrap(), basis: None }], ..Change::default() });
+        let at = record.changes().next().and_then(|(_, change)| change.at);
+        forged.changes.insert(2, Change { at, forget: vec![Forget { id: ItemId::parse("M2").unwrap(), basis: None }], ..Change::default() });
         assert!(forged.check().is_err());
         let mut orphan = record.clone();
         orphan.items.push(orphan.items[0].clone());

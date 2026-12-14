@@ -25,6 +25,7 @@ import { clampZoom, stepZoom, zoomAround, minimapFrame, minimapViewport, scrollT
 import { progressTracker, progressSummary } from './progress.mjs';
 import { chainLine, chainContrast, chainListEntries, chainDetail } from './chain.mjs';
 import { t, setLocale, localeChosen, applyStaticText } from './locale.js';
+import { hasSelf, axisOf, cardLines as selfCardLines, nodeLabel as selfNodeLabel, poolModel, changedItems } from './self.mjs';
 
 const observeProgress = progressTracker();
 
@@ -70,6 +71,18 @@ const chainNow = el(".chain-now");
 const chainContrastLine = el(".chain-contrast");
 const chainList = el(".chain-list");
 const chainEntries = el(".chain-entries");
+// The self axis — shown only for a project that keeps a self pool (formats 12–15).
+const selfAxis = el(".self-axis");
+const axisSelect = el("#axis");
+const selfPool = el(".self-pool");
+const selfBody = el(".self-body");
+// Which versions the graph shows. A presentation choice of this window, like the orientation: it
+// never reaches `.gil` and survives a Project switch.
+let axis = "both";
+axisSelect.addEventListener("change", () => {
+  axis = axisOf(axisSelect.value);
+  if (current) { renderSelf(); renderGraph(); }
+});
 
 // ── presentation state ──────────────────────────────────────────────
 //
@@ -321,10 +334,20 @@ function drawNodes() {
       // verdict: the reason is the Step's Report. Nothing is drawn when the record has none.
       const ended = willEndLabel(node.willEnd);
       if (ended) button.dataset.willEnd = node.willEnd;
+      // The two halves of a Step on a self project: what its close did to the self (top) and
+      // whether the world got a new version (bottom). Only what was recorded is filled.
+      let halves = "";
+      if (hasSelf(current.view)) {
+        const step = stepOf(node.ref, node.cycleRef);
+        button.dataset.selfChanged = String(Boolean(step && step.self_change));
+        button.dataset.worldChanged = String(Boolean(step && step.world_snapshot_ref));
+        const said = step ? selfNodeLabel(step) : "";
+        if (said) halves = ` · ${said}`;
+      }
       button.setAttribute(
         "aria-label",
         `${word(STEP_KIND, node.stepKind)} · ${node.ref}` +
-          `${node.here ? t('ui.here') : ""}${node.summary ? ` · ${node.summary}` : ""}${visuals ? ` · ${visuals.label}` : ""}${ended ? ` · ${ended}` : ""}`,
+          `${node.here ? t('ui.here') : ""}${node.summary ? ` · ${node.summary}` : ""}${visuals ? ` · ${visuals.label}` : ""}${ended ? ` · ${ended}` : ""}${halves}`,
       );
       button.onclick = () => selectStep(node.ref);
     }
@@ -410,6 +433,17 @@ function drawCard() {
     badge = one.report ? visualBadge(one.report.visuals) : null;
   }
   card.append(head, name, said);
+  if (step && !seat.selectedCycle && hasSelf(current.view)) {
+    const [selfLine, worldLine] = selfCardLines(step);
+    const top = document.createElement("p");
+    top.className = "card-self";
+    top.textContent = selfLine;
+    const bottom = document.createElement("p");
+    bottom.className = "card-world";
+    bottom.textContent = worldLine;
+    if (axis !== "world") card.append(top);
+    if (axis !== "self") card.append(bottom);
+  }
   // Only the unachieved end is called out on the card; an achieved one needs no extra line.
   if (step && !seat.selectedCycle && step.will_end === 'unachieved') {
     const ended = document.createElement("p");
@@ -451,15 +485,17 @@ function drawCard() {
   const y = Math.max(4, anchor.y - card.offsetHeight / 2);
   card.style.left = `${x}px`;
   card.style.top = `${y}px`;
-  // 카드가 설 자리까지 무대가 지닌다 — 그래야 잘리지 않고 스크롤로 닿는다.
-  fitStage(Math.max(current.plan.width, x + cardW + 8), current.plan.height);
+  // 카드가 설 자리까지 무대가 지닌다 — 그래야 잘리지 않고 스크롤로 닿는다. 높이도 같다:
+  // 작은 Graph 옆의 긴 카드(자아·세계 줄)가 아래에서 잘리지 않는다.
+  const stageH = Math.max(current.plan.height, y + card.offsetHeight + 8);
+  fitStage(Math.max(current.plan.width, x + cardW + 8), stageH);
 
   // 화살표는 node 중심에서 카드의 가까운 모서리로. **화살촉은 언제나 카드 쪽이다.**
   const arrow = svg("svg", { class: "arrow" });
   const reach = x + cardW + 8;
-  arrow.setAttribute("viewBox", `0 0 ${reach} ${current.plan.height}`);
+  arrow.setAttribute("viewBox", `0 0 ${reach} ${stageH}`);
   arrow.setAttribute("width", reach);
-  arrow.setAttribute("height", current.plan.height);
+  arrow.setAttribute("height", stageH);
   const tipX = x - 5;
   const fromX = anchor.right || anchor.x + anchorRadius;
   const midY = y + card.offsetHeight / 2;
@@ -553,6 +589,7 @@ function revealSelection() {
 
 function renderGraph() {
   const stood = whereTheyStood();
+  if (hasSelf(current.view)) map.dataset.axis = axis; else delete map.dataset.axis;
   current.plan = place(current.view, current.seat.collapsed, orientation);
   map.dataset.orientation = orientation;
   layer.innerHTML = "";
@@ -857,6 +894,7 @@ function renderDetail(node) {
     return;
   }
   attachVisuals();
+  if (!isCycle) renderSelfChange(node.step_ref);
   const list = document.createElement("dl");
   for (const field of node.report.fields) {
     const label = document.createElement("dt");
@@ -866,6 +904,94 @@ function renderDetail(node) {
     list.append(label, value);
   }
   detail.appendChild(list);
+}
+
+/** The detail panel's self block for a Step: the items its close recorded or moved, as held now. */
+function renderSelfChange(stepRef) {
+  if (!current || !hasSelf(current.view)) return;
+  const step = stepOf(stepRef);
+  const items = changedItems(current.view, step);
+  if (!items.length) return;
+  const box = document.createElement("section");
+  box.className = "self-change";
+  const head = document.createElement("h3");
+  head.textContent = `${t('self.detail_head')} — ${selfCardLines(step)[0]}`;
+  const list = document.createElement("ul");
+  for (const item of items) {
+    const li = document.createElement("li");
+    li.textContent = item.released
+      ? t('self.item_released', { id: item.id })
+      : `${item.id} · ${item.kind}${item.when ? ` (${t('self.when', { when: item.when })})` : ""} — ${item.text} [${item.source}]`;
+    list.appendChild(li);
+  }
+  box.append(head, list);
+  detail.appendChild(box);
+}
+
+/** One Step of the current View, by its reference. */
+function stepOf(stepRef, cycleRef = cycleOfStep(stepRef)) {
+  const one = cycleOf(cycleRef);
+  return one ? one.steps.find((s) => s.step_ref === stepRef) || null : null;
+}
+
+/** The self panel: the pool as held now, the relations, and the strand newest first. */
+function renderSelf() {
+  const model = current ? poolModel(current.view) : null;
+  selfAxis.hidden = !model;
+  if (!model) { selfBody.innerHTML = ""; return; }
+  axisSelect.value = axis;
+  selfPool.hidden = axis === "world";
+  selfPool.querySelector("summary").textContent = model.head;
+  selfBody.innerHTML = "";
+  const section = (title, entries, fill) => {
+    if (!entries.length) return;
+    const h = document.createElement("h3");
+    h.textContent = title;
+    const list = document.createElement("ul");
+    for (const entry of entries) {
+      const li = document.createElement("li");
+      fill(li, entry);
+      list.appendChild(li);
+    }
+    const box = document.createElement("div");
+    box.append(h, list);
+    selfBody.appendChild(box);
+    return box;
+  };
+  const item = (tier) => (li, entry) => {
+    li.dataset.tier = tier;
+    li.dataset.source = entry.sourceKind;
+    const name = document.createElement("b");
+    name.textContent = `${entry.id} · ${entry.kind}`;
+    const body = document.createElement("span");
+    body.textContent = entry.when ? `${t('self.when', { when: entry.when })}: ${entry.text}` : entry.text;
+    const meta = document.createElement("small");
+    meta.className = "meta";
+    meta.textContent = [entry.source, t('self.formed', { step: entry.formedAt }),
+      entry.replaces ? t('self.replaces', { id: entry.replaces }) : null].filter(Boolean).join(" · ");
+    li.append(name, body, meta);
+  };
+  if (model.empty) {
+    const none = document.createElement("p");
+    none.className = "empty";
+    none.textContent = t('self.empty');
+    selfBody.appendChild(none);
+  }
+  section(t('self.long', { n: model.long.length }), model.long, item("long"));
+  section(t('self.short', { n: model.short.length }), model.short, item("short"));
+  section(t('self.relations', { n: model.relations.length }), model.relations, (li, r) => {
+    li.textContent = `${r.id} · ${r.with} — ${r.description}`;
+  });
+  if (model.released) {
+    const released = document.createElement("p");
+    released.className = "released";
+    released.textContent = t('self.released', { n: model.released });
+    selfBody.appendChild(released);
+  }
+  const strand = section(t('self.strand', { n: model.strand.length }), model.strand, (li, one) => {
+    li.textContent = `J${one.revision} · ${one.step} — ${one.line}`;
+  });
+  if (strand) strand.classList.add("strand");
 }
 
 /** Chain 상세 — 보고서 원문 칸, 이 Chain 이 가진 사이클 목록, 기록 식별자. 시각 자료 조회는 없다
@@ -1097,6 +1223,7 @@ async function readOnce() {
     current.view = view;
     markFresh();
     renderIntro();
+    renderSelf();
     renderGraph();
 
     // 고른 Chain 의 상세는 **새 View 에서** 다시 만든다. 새 View 에 없으면 선택과 상세를 비운다.
@@ -1165,6 +1292,7 @@ function chooseNothing() {
   wires.innerHTML = "";
   cardLayer.innerHTML = "";
   hideChain();
+  selfAxis.hidden = true;
   renderDetail(null);
   markFresh();
 }
@@ -1228,6 +1356,7 @@ async function showScope(scopeId) {
   detail.hidden = false;
   emptyState.hidden = true;
   renderIntro();
+  renderSelf();
   renderGraph();
   if (current.seat.selectedChain) selectChain(current.seat.selectedChain);
   else if (current.seat.selectedCycle) selectCycle(current.seat.selectedCycle);
@@ -1277,6 +1406,7 @@ async function listScopes() {
   refreshButton.disabled = none;
   introSection.hidden = none;
   mapSection.hidden = none;
+  if (none) selfAxis.hidden = true;
   detail.hidden = none;
   forgetButton.hidden = none || typeof window.GIL_HOST.forgetProject !== "function";
   return scopes;
@@ -1558,6 +1688,8 @@ window.GIL_COMPANION = {
   scopeId: () => current && current.scopeId,
   plan: () => current && current.plan,
   setOrientation,
+  axis: () => axis,
+  setAxis: (next) => { axisSelect.value = axisOf(next); axisSelect.dispatchEvent(new Event("change")); },
   zoom: () => zoom,
   setZoom,
   seats,

@@ -1558,6 +1558,8 @@ mod self_store {
     #[derive(Debug, Serialize, Deserialize)]
     #[serde(deny_unknown_fields)]
     pub(super) struct StoredChange {
+        /// The Step whose close made the change.
+        at: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         new_relations: Vec<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1585,6 +1587,7 @@ mod self_store {
     impl StoredChange {
         pub(super) fn to_change(&self) -> Result<Change, StoreError> {
             Ok(Change {
+                at: Some(read_ref(&self.at, "self.at")?),
                 new_items: items(&self.new, "self.new")?,
                 new_relations: self.new_relations.iter()
                     .map(|text| read_ref(&format!("relation:{text}"), "self.new_relations"))
@@ -1605,6 +1608,7 @@ mod self_store {
         fn from(change: &Change) -> Self {
             let names = |list: &[ItemId]| list.iter().map(|id| id.id()).collect();
             StoredChange {
+                at: change.at.expect("every recorded change names the Step that closed").to_string(),
                 new_relations: change.new_relations.iter().map(|r| r.id()).collect(),
                 new: names(&change.new_items),
                 promote: names(&change.promote),

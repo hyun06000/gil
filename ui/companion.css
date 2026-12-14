@@ -369,3 +369,46 @@ button, select { font: inherit; color: inherit; }
 .notice { display: none; padding: 7px 16px; background: var(--gil-warn-bg);
           font-size: var(--gil-xs); color: var(--gil-warn-fg); }
 .notice[data-shown="true"] { display: block; }
+
+/* ── 자아 축 (형식 12–15) ─────────────────────────────────────────────
+   색은 docs/assets/world-self-versions.svg 를 따른다: 세계 주황, 자아 파랑. 색은 보조 수단이고
+   뜻은 aria-label 과 요약 카드가 진다. Step 점의 위 반쪽은 그 닫기가 자아에 한 일, 아래 반쪽은
+   세계가 새 버전을 얻었는가다. 바뀌지 않은 반쪽은 비워 둔다. */
+#gil-companion { --gil-self: light-dark(#2563c9, #6b9cf0); --gil-world: light-dark(#c8641e, #e08a4a); }
+.self-axis { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--gil-line-soft); border-radius: 8px; background: var(--gil-bg); }
+.self-axis .axis-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--gil-xs); }
+.self-axis select { font: inherit; padding: 2px 6px; }
+.axis-key { display: inline-flex; align-items: center; gap: 4px; color: var(--gil-fg-3); margin-left: auto; }
+.axis-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 6px; }
+.axis-key .key-self { background: var(--gil-self); }
+.axis-key .key-world { background: var(--gil-world); }
+.self-pool { margin-top: 6px; }
+.self-pool > summary { cursor: pointer; font-size: var(--gil-sm, 13px); font-weight: var(--gil-w-semibold, 600); color: var(--gil-self); }
+.self-body { display: grid; gap: 8px; margin-top: 8px; font-size: var(--gil-xs); }
+.self-body h3 { margin: 4px 0 2px; font-size: var(--gil-xs); color: var(--gil-fg-2); }
+.self-body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.self-body li { padding: 4px 6px; border-left: 3px solid var(--gil-self); background: var(--gil-bg-2); border-radius: 0 4px 4px 0; }
+.self-body li[data-tier="short"] { border-left-style: dashed; }
+.self-body li[data-source="world"] { border-left-color: var(--gil-world); }
+.self-body li b { margin-right: 4px; }
+.self-body li .meta { display: block; color: var(--gil-fg-3); word-break: break-all; }
+.self-body .strand li { border-left-color: var(--gil-line); background: none; }
+.self-body .released, .self-body .empty { color: var(--gil-fg-3); margin: 0; }
+.map[data-axis] .node.step { --self-fill: var(--gil-bg); --world-fill: var(--gil-bg); }
+.map[data-axis] .node.step[data-self-changed="true"] { --self-fill: var(--gil-self); }
+.map[data-axis] .node.step[data-world-changed="true"] { --world-fill: var(--gil-world); }
+.map[data-axis="both"] .node.step { background: linear-gradient(to bottom, var(--self-fill) 0 50%, var(--world-fill) 50% 100%); }
+.map[data-axis="self"] .node.step { background: var(--self-fill); }
+.map[data-axis="self"] .node.step[data-self-changed="false"] { opacity: .45; }
+.map[data-axis="world"] .node.step { background: var(--world-fill); }
+.map[data-axis="world"] .node.step[data-world-changed="false"] { opacity: .45; }
+/* 자아는 되돌아가지 않는다 — 되돌아감 선이 자아 보기에서는 끊기지 않고 이어지는 파란 선이다. */
+.map[data-axis="self"] .edge { stroke: var(--gil-self); }
+.map[data-axis="self"] .edge.revisit { stroke: var(--gil-self); stroke-dasharray: none; stroke-width: 2.2; }
+.map[data-axis="self"] .head.revisit { fill: var(--gil-self); }
+.map[data-axis="world"] .edge { stroke: var(--gil-world); }
+.card p.card-self { margin: 4px 0 0; font-size: var(--gil-xs); color: var(--gil-self); font-weight: var(--gil-w-semibold); }
+.card p.card-world { margin: 2px 0 0; font-size: var(--gil-xs); color: var(--gil-world); font-weight: var(--gil-w-semibold); }
+.detail .self-change { margin: 8px 0; padding: 8px; border: 1px solid var(--gil-line-soft); border-left: 3px solid var(--gil-self); border-radius: 4px; }
+.detail .self-change h3 { margin: 0 0 4px; font-size: var(--gil-xs); color: var(--gil-self); }
+.detail .self-change ul { margin: 0; padding-left: 16px; font-size: var(--gil-xs); }

@@ -977,6 +977,14 @@ fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<cr
                 plan_todo(ctx),
                 "gil close",
             ),
+            // Only the self update was refused: the Report is not the thing to rewrite, so no Report
+            // skeleton is shown — it would send the reader to the wrong field.
+            (false, false) if matches!(&err, SessionError::Action(crate::ActionError::SelfModel(_))) => refusal(
+                &tr!("cmd.cannot_close", here = here, kind = kind),
+                &err.to_string(),
+                if matches!(ctx.input, Input::Body(_)) { text("cmd.self.todo_mcp") } else { text("cmd.self.todo") },
+                "gil close",
+            ),
             (false, false) => refusal(
                 &tr!("cmd.cannot_close", here = here, kind = kind),
                 &err.to_string(),
