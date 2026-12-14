@@ -300,6 +300,8 @@ export default {
   "ui.working.disconnecting": "Host 接続を解除しています",
   "ui.cycle.interview": "インタビュー",
   "ui.cycle.experiment": "実験",
+  "ui.cycle.survey": "サーベイ",
+  "ui.cycle.explore": "探索",
   "ui.step.question": "質問",
   "ui.step.interpretation": "解釈",
   "ui.step.synthesis": "提案",

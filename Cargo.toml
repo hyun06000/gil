@@ -21,7 +21,9 @@ exploration-flow = ["approved-plan"]
 # World-first proposal (spec/proposals/World_Survey_Exploring_Cycles_v0.1.md): Chains opened by this
 # build begin with a Survey (what the user knows of the given world) and need a closed Explore
 # (what reading and running the world showed) before a plan with requirements is proposed.
-# Opt-in: benchmark builds only; no storage-format or Monitor decision has been made.
+# Every new project started by this build begins with a Survey (user decision 2026-12-14); the Chain's first
+# Cycle records it, and Chains that began with an Interview keep the ordinary rules. The
+# Monitor draws Survey and Explore as their own kinds. Built into the Mac preview profile and the benchmark build.
 world-cycles = ["exploration-flow"]
 # Implementation order 1a (Storage Transition Contract §3–§4): projects STARTED by this build use
 # format 8 (9 with the visual registry). Their Journey keeps one end history (`ended_wills`) whose

@@ -301,6 +301,8 @@ export default {
   "ui.working.disconnecting": "Host 연결을 해제하는 중",
   "ui.cycle.interview": "인터뷰",
   "ui.cycle.experiment": "실험",
+  "ui.cycle.survey": "설문",
+  "ui.cycle.explore": "탐험",
   "ui.step.question": "질문",
   "ui.step.interpretation": "해석",
   "ui.step.synthesis": "제안",

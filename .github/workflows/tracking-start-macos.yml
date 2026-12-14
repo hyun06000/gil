@@ -159,9 +159,9 @@ jobs:
           test "$head" = "$EVENT_HEAD_SHA"
           test "$(printf '%s\n' "$trees" | grep -c .)" = 1
           test "$trees" = "$(git rev-parse 'HEAD^{tree}')"
-          # This candidate line is a chain of single-parent commits; a merge-commit head would need this
-          # check reconsidered. No particular parent SHA is required here.
-          test "$parent_count" = 1
+          # The parents are recorded above but not required: a PR branch may bring main in with a merge
+          # commit, and that head is still the exact candidate tested here. No parent SHA or count is
+          # required.
           test -z "$(git status --porcelain)"
           test "$(uname -m)" = arm64
           test "$(command -v node)" = "$NODE_BIN_EXPECTED"

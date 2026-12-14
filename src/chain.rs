@@ -1,6 +1,6 @@
 //! Real Chain containment and approval-linked closure. Serial successors retain their parent and immutable handoff.
 //! Cycle lineage lives inside the container; it is not Chain ownership.
-use crate::{ChainRef, CycleKind, CycleRef, Cycles, ExistenceRef, Report, SnapshotRef, StepRef};
+use crate::{ChainRef, CycleRef, Cycles, ExistenceRef, Report, SnapshotRef, StepRef};
 
 /// What an Experiment's Cycle Report and a Chain Report both say beside verdict and direction.
 pub const REFLECTIVE: [&str; 2] = ["analysis", "reflection"];
@@ -253,7 +253,7 @@ impl Chain {
         let Some(first) = cycles.nodes().first() else {
             return Err(ChainError::Invalid("Chain has no opening Interview"));
         };
-        if id.number() == 0 || (first.kind() != CycleKind::Interview && first.kind() != CycleKind::ROOT) || first.parent().is_some() {
+        if id.number() == 0 || !first.kind().can_be_root() || first.parent().is_some() {
             return Err(ChainError::Invalid(
                 "the root Chain must contain its opening Interview",
             ));

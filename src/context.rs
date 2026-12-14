@@ -306,6 +306,7 @@ fn next_call_here(project: &Project) -> String {
             (CycleKind::Experiment, [NodeKind::Define]) => text("ctx.next.new_experiment").into(),
             (CycleKind::Experiment, [NodeKind::Verify]) => text("ctx.next.hypothesis_closed").into(),
             (CycleKind::Experiment, [NodeKind::Analysis]) => text("ctx.next.verify_closed").into(),
+            (CycleKind::Experiment, [NodeKind::Hypothesis]) if walk.carried_forward_here() => text("ctx.next.carried_forward").into(),
             (_, [only]) => tr!("ctx.next.open_only", kind = only.as_str()),
             _ => tr!("ctx.next.open_many", names = names.join(", ")),
         };

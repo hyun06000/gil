@@ -12,6 +12,15 @@ import {OUTPUTS as NOTICE_FILES, loadBundle, validatePolicy} from '../compliance
 import {checkElf} from './elf.mjs';
 
 export const PROFILE = 'product';
+// The Linux unsigned preview: the feature set the macOS preview is built with, for the same
+// GIL on both platforms. It has one kind of new project and its own install guide.
+export const LINUX_PREVIEW_PROFILE = 'exploration-flow';
+export const LINUX_PROFILES = [PROFILE, LINUX_PREVIEW_PROFILE];
+export function linuxChannel(profile) {
+  assert.ok(LINUX_PROFILES.includes(profile), `not a Linux profile: ${profile}`);
+  return profile === PROFILE ? {channel: 'development_unsigned', publishable: false, guide: 'distribution/linux/INSTALL.md'}
+    : {channel: 'unsigned_preview', publishable: true, guide: 'distribution/linux/INSTALL-preview.md'};
+}
 export const LINUX = {platform: 'linux-x64', triple: 'x86_64-unknown-linux-gnu', core: 'bin/gil',
   archive: 'gil-linux-x64.tar.gz', notices: {directory: 'distribution/linux/compliance', target: 'x86_64-unknown-linux-gnu'}};
 export const DARWIN = {platform: 'darwin-arm64', triple: 'aarch64-apple-darwin',
@@ -37,13 +46,14 @@ export function gitIdentity(root = repository) {
   return {head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}')};
 }
 
-export async function createLinuxTree({root = repository, binary, output, version, source}) {
+export async function createLinuxTree({root = repository, binary, output, version, source, profile = PROFILE}) {
+  const {channel, publishable, guide} = linuxChannel(profile);
   assert.match(version ?? '', VERSION, 'the compiled Core version is required');
   const destination = resolve(output);
   await mkdir(destination, {recursive: false, mode: 0o755}); // Existing paths are never replaced.
   const snapshot = source ?? await sourceSnapshot(root);
   const content = new Map();
-  for (const [path, input] of [[LINUX.core, resolve(binary)], ['INSTALL.md', join(root, 'distribution/linux/INSTALL.md')], ['LICENSE', join(root, 'LICENSE')]]) {
+  for (const [path, input] of [[LINUX.core, resolve(binary)], ['INSTALL.md', join(root, guide)], ['LICENSE', join(root, 'LICENSE')]]) {
     const bytes = await regular(input);
     checkNoLocalPaths(bytes);
     content.set(path, bytes);
@@ -60,10 +70,10 @@ export async function createLinuxTree({root = repository, binary, output, versio
     await writeFile(join(destination, path), bytes, {flag: 'wx', mode: path === LINUX.core ? 0o755 : 0o644});
     await chmod(join(destination, path), path === LINUX.core ? 0o755 : 0o644);
   }
-  const receipt = {schema: 1, channel: 'development_unsigned', publishable: false, platform: LINUX.platform,
-    product: 'gil', version, profile: PROFILE, cargo_features: cargoFeatures(PROFILE), target: LINUX.triple,
+  const receipt = {schema: 1, channel, publishable, platform: LINUX.platform,
+    product: 'gil', version, profile, cargo_features: cargoFeatures(profile), target: LINUX.triple,
     source: snapshot, binary_origin: 'supplied_binary; source correspondence requires build pipeline evidence',
-    compatibility: compatibility(PROFILE), development_features: developmentFeatures(PROFILE), start_kinds: startKinds(PROFILE),
+    compatibility: compatibility(profile), development_features: developmentFeatures(profile), start_kinds: startKinds(profile),
     migration: 'requires_review', elf, gates: GATES, files: await inventory(destination)};
   assert.deepEqual(await sourceSnapshot(root), snapshot, 'source changed during packaging');
   await writeFile(join(destination, 'release.json'), json(receipt), {flag: 'wx', mode: 0o644});
@@ -74,17 +84,19 @@ export async function createLinuxTree({root = repository, binary, output, versio
 export async function verifyLinuxTree(root) {
   const receipt = JSON.parse(await regular(join(root, 'release.json')));
   assert.equal(receipt.schema, 1);
-  assert.equal(receipt.channel, 'development_unsigned');
-  assert.equal(receipt.publishable, false, 'a development tree cannot promote itself to a release');
+  // One user build per platform and channel; no other reduced edition. The receipt's profile picks
+  // the channel, and a development tree cannot promote itself to a release.
+  const profile = receipt.profile, {channel, publishable} = linuxChannel(profile);
+  assert.equal(receipt.channel, channel);
+  assert.equal(receipt.publishable, publishable, 'the channel decides whether a tree may be published');
   assert.equal(receipt.platform, LINUX.platform);
   assert.equal(receipt.target, LINUX.triple);
   assert.equal(receipt.product, 'gil');
-  assert.equal(receipt.profile, PROFILE, 'one user build per platform; no reduced edition');
   assert.match(receipt.version, VERSION);
-  assert.equal(receipt.cargo_features, cargoFeatures(PROFILE));
-  assert.deepEqual(receipt.compatibility, compatibility(PROFILE));
-  assert.deepEqual(receipt.development_features, developmentFeatures(PROFILE));
-  assert.deepEqual(receipt.start_kinds, startKinds(PROFILE));
+  assert.equal(receipt.cargo_features, cargoFeatures(profile));
+  assert.deepEqual(receipt.compatibility, compatibility(profile));
+  assert.deepEqual(receipt.development_features, developmentFeatures(profile));
+  assert.deepEqual(receipt.start_kinds, startKinds(profile));
   assert.equal(receipt.migration, 'requires_review');
   assert.deepEqual(receipt.gates, GATES);
   const files = (await inventory(root)).filter(file => file.path !== 'release.json');
@@ -110,6 +122,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [command, ...args] = process.argv.slice(2);
   if (command === 'verify-linux' && args.length === 1) {
     const receipt = await verifyLinuxTree(resolve(args[0]));
-    console.log(json({integrity: 'passed', platform: receipt.platform, version: receipt.version, publishable: false}));
+    console.log(json({integrity: 'passed', platform: receipt.platform, version: receipt.version, profile: receipt.profile, publishable: receipt.publishable}));
   } else throw new Error('Usage: artifact.mjs verify-linux <directory>');
 }
