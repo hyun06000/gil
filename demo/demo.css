@@ -19,7 +19,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #2475c2;outline-offset:2p
 .bubble{background:#e7f2ff;color:#142e48;border-radius:18px;max-width:76%;margin:5px 0 22px auto;padding:13px 17px;white-space:pre-wrap}
 .log{margin:20px 0 13px;color:var(--muted);font-size:13px}
 .poster{width:min(100%,166px);display:block;cursor:zoom-in}
-.poster img{width:min(100%,166px);display:block;border-radius:9px}
+.poster img{width:100%;display:block;border-radius:9px}
 .poster.original{width:min(100%,342px)}
 #messages table{width:100%;font-size:13px;text-align:left;border-collapse:collapse;margin:14px 0}
 #messages :is(th,td){padding:8px 0;border-bottom:1px solid #eee}
@@ -48,9 +48,9 @@ button:focus-visible,a:focus-visible{outline:2px solid #2475c2;outline-offset:2p
 .report-visuals img{max-height:240px}
 .report-visuals p{font-size:12px;color:#575d65}
 nav{border-top:1px solid var(--rule);padding:8px 18px;min-height:50px;background:#fafafa;font-size:12px;flex:none;gap:16px}
-nav strong{font-weight:750;font-size:15px}
-nav button,nav a{white-space:nowrap;padding:5px 7px;border-radius:7px}
-nav :is(button,a):hover{background:#e8e9eb}
+
+nav button{white-space:nowrap;padding:5px 7px;border-radius:7px}
+nav button:hover{background:#e8e9eb}
 #label{color:var(--muted);min-width:180px}
 #seek{gap:4px;margin:auto}
 #seek [aria-current=step]{background:#e4ebf8;color:#1b4f9a;font-weight:600}
@@ -69,7 +69,7 @@ dialog::backdrop{background:#161922b5}
  @keyframes draw{from{clip-path:inset(-5px -5px -5px 100%)}to{clip-path:inset(-5px)}}
  @keyframes show{from{opacity:0}to{opacity:1}}
 }
-@media(max-width:970px){nav{gap:5px;padding:7px}#label{min-width:0}nav a{display:none}}
+@media(max-width:970px){nav{gap:5px;padding:7px}#label{min-width:0}}
 @media(max-width:760px){
  .workspace{display:block}#chat,#right{height:100%}
  body:not(.selected) #right,body.selected #chat{display:none}
@@ -94,3 +94,32 @@ body[data-step="0"] .sendicon{background:#e6edf4;color:#305578;font-size:0}
 body[data-step="0"] .sendicon:after{content:'→';font-size:19px}
 #send:disabled~.composerline .sendicon{opacity:.4}
 @media(max-width:760px){.map .minimap{display:none}.poster{max-width:100%}}
+
+#intro{display:flex;align-items:center;gap:18px;padding:10px 18px;background:#f5f8fc;border-bottom:1px solid #dce4ef;font-size:13px;color:#192c47}
+#intro strong{white-space:nowrap}
+#intro span{font-weight:500;color:#50627a}
+#hint{margin:0;line-height:1.4}
+#intro div{margin-left:auto;display:flex;gap:16px;white-space:nowrap;font-weight:550}
+#intro a{color:#204f95}
+#intro a:hover{text-decoration:underline}
+body[data-step="3"] .node[data-step="step:C2/S3"]{outline:2px solid #2463cb;outline-offset:4px}
+body:is([data-step="3"],[data-step="4"]) .sendicon{font-size:0}
+body:is([data-step="3"],[data-step="4"]) .sendicon:after{content:'→';font-size:19px}
+@media(max-width:970px){
+ #intro{flex-wrap:wrap;gap:5px 8px;padding:8px 12px;font-size:12px}
+ #intro div{gap:10px}
+ #hint{order:3;width:100%}
+}
+@media(max-width:760px){
+ #seek{gap:0}
+ #seek button{padding:6px 3px}
+ #label{max-width:110px}
+}
+@media(max-width:370px){
+ #intro{font-size:11px;padding:7px}
+ #intro div{gap:6px}
+ #intro span{font-size:0}
+ #intro span:after{content:'· Replay';font-size:11px}
+ #seek button{font-size:10px}
+}
+body[data-step="4"] .next-node{display:none}

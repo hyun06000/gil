@@ -5,11 +5,18 @@ import {evidence} from './visuals.mjs'
 const $=s=>document.querySelector(s)
 const mobile=matchMedia('(max-width: 760px)')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-const stages=['Plan','Failed crop','Revisit','New layout']
-const counts=[3,9,14,19]
-const refs=['step:C1/S3','step:C2/S4','step:C3/S3','step:C4/S3']
+const stages=['Plan','Failed crop','Revisit','New layout','Evidence']
+const counts=[3,9,14,19,19]
+const refs=['step:C1/S3','step:C2/S4','step:C3/S3','step:C4/S3','step:C2/S3']
 const titles={original:'Original poster',crop:'Center crop',layout:'New layout'}
-const replies=['Review the plan in GIL Monitor','Use Revisit to restore the original poster.','Rearrange the elements and check all four details again.','Compare the two attempts']
+const replies=['Review the plan in GIL Monitor','Use Revisit to restore the original poster.','Rearrange the elements and check all four details again.','Open the failed crop in GIL Monitor','Compare the two attempts']
+const hints=[
+ 'GIL restores files while keeping a record of failed attempts.',
+ 'The crop lost all four details. Use Revisit to restore the original.',
+ 'The original is back. Try a new layout using what went wrong.',
+ 'The new layout passed. Open the earlier failure at C2/S3.',
+ 'C2/S3 lost all four details. C4/S3 keeps all four. Both images remain on the graph.'
+]
 let data=position(3),phase=0,monitor,run=0
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,reduced.matches?0:ms))
 window.GIL_HOST={
@@ -27,7 +34,7 @@ function compare(keys){
 }
 $('#close').onclick=()=>$('dialog').close()
 $('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()}
-$('#compare').onclick=()=>compare(phase===3?['crop','layout']:['original','crop'])
+$('#compare').onclick=()=>compare(phase>=3?['crop','layout']:['original','crop'])
 const pic=k=>'<button class="poster '+k+'" data-image="'+k+'"><img src="'+posters[k].src+'" alt="'+titles[k]+'"></button>'
 const user=s=>'<div class="bubble">'+s+'</div>'
 const log=s=>'<div class="log">📝 &nbsp;'+s+'</div>'
@@ -41,7 +48,8 @@ const messages=[
  user(replies[1])+log('GIL · Revisit')+'<h2>Original restored <span class="pass">✓</span></h2>'+pic('original')+
  '<p>The 2,000 × 1,000 file matches the original byte for byte. The failed crop is still attached to <b>step:C2/S3</b>.</p><p>I can move the text above and below the artwork instead.</p>',
  user(replies[2])+log('Verified the new layout')+'<h2>Square poster <span class="pass">✓ Passed</span></h2>'+pic('layout')+table(true)+
- '<p>All four details fit. Select an earlier node in GIL Monitor to inspect the failed attempt.</p>'
+ '<p>All four details fit. <span class="next-node">Open <b>C2/S3</b> to see what GIL kept from the first attempt.</span></p>',
+ '<h2>Why the crop failed</h2><p>The crop cut off the name on the left and the date, time and city on the right. Moving the text fixed it. Opening this record leaves the new layout intact.</p>'
 ]
 $('#messages').onclick=e=>{
  const k=e.target.closest('[data-image]')?.dataset.image
@@ -67,7 +75,9 @@ function revealReport(){
 }
 function panel(on){
  document.body.classList.toggle('selected',on)
- $('#switch').textContent=on?'Chat':'Monitor';if(on&&mobile.matches)requestAnimationFrame(()=>{focusGraph(refs[phase]);revealReport()})
+ $('#switch').textContent=on?'Chat':'Monitor'
+ if(!on && mobile.matches && phase===4)$('#messages').scrollTop=$('#messages').scrollHeight
+ if(on&&mobile.matches)requestAnimationFrame(()=>{focusGraph(refs[phase]);revealReport()})
 }
 $('#switch').onclick=()=>panel(!document.body.classList.contains('selected'))
 $('#expand').onclick=()=>{
@@ -89,6 +99,8 @@ async function graph(count,ref){
  focusGraph(ref)
 }
 function controls(i){
+ $('#hint').textContent=hints[i]
+ $('.composerline small').textContent=i===1||i===2?'Scripted reply':'Replay control'
  $('#send').disabled=false
  $('#send').textContent=replies[i]
  $('#compare').hidden=i===0
@@ -134,8 +146,9 @@ async function go(i,animate=false){
  phase=i
  await graph(counts[i],refs[i])
  if(id!==run)return
- panel(false)
- chat(i);controls(i)
+ controls(i)
+ panel(i===4)
+ chat(i)
  $('#panel').scrollTop=0
  revealReport()
 }
@@ -145,7 +158,8 @@ $('#send').onclick=()=>{
    panel(true)
    $('#approve').scrollIntoView({block:'nearest'})
    $('#approve').focus({preventScroll:true})
- }else if(phase===3)compare(['crop','layout'])
+ }else if(phase===3)go(4)
+ else if(phase===4)compare(['crop','layout'])
  else go(phase+1,true)
 }
 async function boot(){
@@ -165,6 +179,15 @@ async function boot(){
  $('.map').insertAdjacentHTML('afterend','<section class="plan-review" id="plan"><h2><span>Approval requested</span> Plan v1</h2><p class="plan-verdict">Make a square poster without losing the event details.</p><ol><li>Crop the center of the poster to 1,000 × 1,000 pixels.</li><li>Check the event name, date, time and location.</li><li>If the crop fails, preserve the evidence and wait before restoring the original.</li></ol><button id="approve">Approve plan and continue</button><small>Replay only</small></section>')
  $('#approve').onclick=()=>go(1,true)
  $('.map').addEventListener('click',e=>{
+   // Selecting the verification node directly also completes the walkthrough.
+   if(phase===3 && e.target.closest('[data-step="step:C2/S3"]')){
+     phase=4
+     document.body.dataset.step=phase
+     controls(phase)
+     chat(phase)
+     requestAnimationFrame(()=>{focusGraph(refs[phase]);revealReport()})
+     return
+   }
    if(e.target.closest('.node,.cycle-report-hit'))requestAnimationFrame(()=>{
      if(!$('#plan').hidden)return
      if($('.detail').getBoundingClientRect().top>innerHeight-175)

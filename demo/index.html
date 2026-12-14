@@ -3,6 +3,15 @@
 <meta name="description" content="Approve a plan, see a poster crop fail, then use GIL Revisit to restore the original and try a better layout. Interactive replay, no installation required.">
 <link rel="icon" href="data:,"><!--styles--></head>
 <body>
+<header id="intro">
+<strong>GIL <span>· Interactive replay</span></strong>
+<p id="hint" aria-live="polite">Restore the files. Keep the evidence of what failed.</p>
+<div>
+<a href="https://github.com/hyun06000/gil" target="_blank" rel="noopener">GitHub ↗</a>
+<a href="https://github.com/hyun06000/gil/blob/main/docs/assets/demo/revisit-en.gif" target="_blank" rel="noopener">Recording ↗</a>
+<a href="https://github.com/hyun06000/gil/blob/main/INSTALL.md" target="_blank" rel="noopener">Install ↗</a>
+</div>
+</header>
 <div class="workspace">
 <section id="chat" aria-label="Codex conversation replay">
 <header class="chrome">
@@ -17,10 +26,9 @@
 <div id="panel"><!--monitor--></div>
 </section>
 </div>
-<nav><strong>GIL</strong><span id="label">Session replay</span><button id="switch">Monitor</button>
+<nav><span id="label">Session replay</span><button id="switch">Monitor</button>
 <div id="seek"></div>
 <button id="reset">↺ Restart</button>
-<button id="compare">Compare</button>
-<a href="https://github.com/hyun06000/gil" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<button id="compare">Compare</button></nav>
 <dialog><header class="chrome"><strong id="caption"></strong><button id="close" aria-label="Close">×</button></header><div id="large"></div></dialog>
 <!--scripts--></body></html>
