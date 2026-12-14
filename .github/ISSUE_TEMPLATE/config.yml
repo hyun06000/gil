@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: 질문과 아이디어 / Questions and ideas
+    url: https://github.com/hyun06000/gil/discussions
+    about: 사용법 질문, 아이디어, 사용 사례는 Discussions에서 나눠 주세요.
   - name: 도움받기 / Help
     url: https://github.com/hyun06000/gil/blob/main/SUPPORT.md
     about: 일반 질문과 안전한 문제 제보 방법을 먼저 확인해 주세요.

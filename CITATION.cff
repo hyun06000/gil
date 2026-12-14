@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use GIL in your work, please cite it as below."
+title: "GIL: Graph of Intent from a Language model"
+abstract: >-
+  GIL versions an AI agent's intent together with its files. Every attempt
+  becomes a node on a graph — the failure, what the agent learned from it,
+  and the better result that came next — so any session or model can read
+  the record back and continue.
+type: software
+authors:
+  - alias: hyun06000
+repository-code: "https://github.com/hyun06000/gil"
+license: MIT
+keywords:
+  - ai-agents
+  - model-context-protocol
+  - version-control
+  - experiment-tracking
+  - human-in-the-loop

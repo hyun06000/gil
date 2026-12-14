@@ -165,6 +165,7 @@ cycle_kinds:
         allowed_parents:
           - define
           - analysis
+          - outcome
         allowed_children:
           - verify
         close_requires:
@@ -202,6 +203,7 @@ cycle_kinds:
           - analysis
         allowed_children:
           - cycle_exit
+          - hypothesis
         close_requires:
           - verdict
           - lesson
@@ -219,10 +221,14 @@ cycle_kinds:
             allowed_values:
               - revisit
               - close_cycle
+              - carry_forward
             value_descriptions:
               revisit: >-
                 이 Cycle 안의 유효한 조상으로 돌아가 새 형제 가설을 시작한다
-                (Step 계층 · 대상은 `step:C2/S4` 꼴)
+                (Step 계층 · 대상은 `step:C2/S4` 꼴 · 세계는 그 자리의 것으로 복원된다)
+              carry_forward: >-
+                되돌아가지 않고 실패한 Verify 가 남긴 세계 위에서 이 Outcome 아래에 새 가설을
+                연다 (Step 계층 · 세계를 복원하지 않는다 · Define 과 성공 조건은 그대로)
               close_cycle: >-
                 이 Cycle 의 Step Graph 를 끝내고 Cycle Report 경계로 옮겨 선다
                 (Step 계층 · Cycle 자체는 아직 열려 있다)
@@ -233,5 +239,6 @@ cycle_kinds:
                 failure:
                   - revisit
                   - close_cycle
+                  - carry_forward
           next_direction.reason:
             non_empty: true
