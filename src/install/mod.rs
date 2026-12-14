@@ -153,6 +153,7 @@ fn refuse(message: &str) -> ExitCode {
 type Outcome = Result<(String, ExitCode), String>;
 
 fn install(env: &Env, options: InstallOptions) -> Outcome {
+    paths::require_shared_configs(env)?;
     let fixed = paths::fixed_exe(env)?;
     if options.after_desktop_exit {
         return wait_then_register_claude(env, &fixed, options);
@@ -202,6 +203,7 @@ fn doctor(env: &Env, verbose: bool) -> Outcome {
 }
 
 fn uninstall(env: &Env, remove_binary: bool) -> Outcome {
+    paths::require_shared_configs(env)?;
     let fixed = paths::fixed_exe(env)?;
     let mut lines = Vec::new();
     lines.push(format!("codex: {}", match paths::codex_config(env) {
@@ -429,6 +431,9 @@ fn wait_then_register_claude(env: &Env, fixed: &Path, options: InstallOptions) -
 }
 
 fn finish_claude_registration(env: &Env, fixed: &Path, options: InstallOptions, running: Option<bool>) -> (String, ExitCode) {
+    if let Err(why) = paths::require_shared_configs(env) {
+        return (format!("claude-desktop: ERROR {why}\n"), ExitCode::FAILURE);
+    }
     let mut lines = Vec::new();
     let mut code = ExitCode::SUCCESS;
     match running {
@@ -486,6 +491,27 @@ mod tests {
 
     fn store_env(root: &Path) -> Env {
         Env { local_app_data: Some(root.join("Local")), app_data: Some(root.join("Roaming")), packaged: true, ..Env::default() }
+    }
+
+    #[test]
+    fn unsupported_store_host_path_refuses_install_uninstall_and_helper_before_edits() {
+        let root = scratch("unsupported-store-host");
+        let env = store_env(&root);
+        let configs = [root.join("Roaming/Claude/claude_desktop_config.json"),
+            root.join("Local/Packages/Claude_unknown/LocalCache/Roaming/Claude/claude_desktop_config.json")];
+        for path in &configs {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, br#"{"theme":"dark"}"#).unwrap();
+        }
+        for result in [install(&env, InstallOptions::default()), uninstall(&env, false)] {
+            assert!(result.unwrap_err().contains("outside the MSIX shared-directory exclusions"));
+        }
+        let (message, code) = finish_claude_registration(&env, &paths::fixed_exe(&env).unwrap(), InstallOptions::default(), Some(false));
+        assert_eq!(code, ExitCode::FAILURE);
+        assert!(message.contains("outside the MSIX shared-directory exclusions"));
+        assert!(matches!(doctor::report(&env).claude, Status::Error(_)));
+        for path in &configs { assert_eq!(std::fs::read(path).unwrap(), br#"{"theme":"dark"}"#); }
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
@@ -582,7 +608,7 @@ mod tests {
         let config = root.join("Roaming/Claude/claude_desktop_config.json");
         std::fs::create_dir_all(config.parent().unwrap()).unwrap();
         std::fs::write(&config, br#"{"theme":"dark"}"#).unwrap();
-        let bad = root.join("Local/Packages/Claude_test/LocalCache/Roaming/Claude/claude_desktop_config.json");
+        let bad = root.join("Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/claude_desktop_config.json");
         std::fs::create_dir_all(bad.parent().unwrap()).unwrap();
         std::fs::write(&bad, b"{ broken").unwrap();
         let (text, code) = finish_claude_registration(&env, &fixed, InstallOptions::default(), Some(false));

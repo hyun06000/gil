@@ -120,12 +120,15 @@ impl Rig {
         assert_eq!(read["current_experiment"]["requirement_id"], requirement, "{read}");
         let document = read["document"].as_str().expect("document after linking").to_owned();
         let define = ok(self.model("gil_open", json!({"kind":"define","contract":CONTRACT})), "define");
-        assert!(define["result"]["content"].to_string().contains("탐색 계약의 Define"), "exploration Define guidance: {define}");
+        // The exploration Define rules are said once per project; every Define names its item in full.
+        assert!(define["result"]["content"].to_string().contains(&format!("항목: 항목 {requirement}")), "exploration Define receipt: {define}");
         ok(self.model("gil_close", json!({"report":format!("problem: {problem}\nsuccess_condition: 지정한 파일의 관측 증거가 위 명제의 긍정 답을 뒷받침한다. 근거 있는 부정 답이나 판정 미도달은 성공이 아니다\n")})), "close define");
         ok(self.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "hypothesis");
         ok(self.model("gil_close", json!({"report":"hypothesis: 합성 자료만으로 판정할 수 있다\nrationale: 자료가 제공됐다\nguardrail: 외부 데이터를 쓰지 않는다\n"})), "close hypothesis");
         let v = ok(self.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
-        self.write(PLAN_DOCUMENT, &document);
+        // Opening the Verify saved the approved document itself, byte for byte, and said where.
+        assert_eq!(fs::read_to_string(self.root.join(PLAN_DOCUMENT)).expect("GIL saved the plan document"), document);
+        assert!(v["result"]["content"].to_string().contains(PLAN_DOCUMENT), "the receipt names the saved path: {v}");
         step_ref(&v, "verify")
     }
     /// Walks one already-open Experiment to its Cycle Report.
@@ -154,13 +157,14 @@ impl Rig {
         fs::create_dir_all(at.parent().unwrap()).unwrap();
         fs::write(at, bytes).unwrap();
     }
-    /// Approved recovery through the App-only pair; returns the reviewed plan.
+    /// The recovery the agent carries out with gil_revisit; returns the plan as the App reads it.
     pub fn recover(&mut self) -> Value {
         let response = ok(self.app("gil_revisit_review", json!({})), "recovery review");
-        let token = response["result"]["_meta"]["gil/revisitApprovalToken"].as_str().expect("recovery capability").to_owned();
         let view = structured(&response).clone();
-        assert_eq!(view["state"], "awaiting_approval", "{view}");
-        let done = ok(self.app("gil_revisit_apply", json!({"digest":view["digest"],"token":token})), "approved recovery");
+        assert_eq!(view["state"], "ready", "{view}");
+        // Nobody approves a recovery: the agent's own gil_revisit carries the declared revisit out.
+        let root = self.root.clone();
+        let done = ok(revisit(&mut self.c, &root), "the agent's revisit");
         assert_eq!(structured(&done)["state"], "completed", "{done}");
         view
     }
@@ -181,7 +185,7 @@ pub fn link_body(revision: &Value, digest: &str, requirement: &str) -> String {
 }
 pub fn analysis_report(failed: bool) -> String {
     let yes = if failed { "no" } else { "yes" };
-    format!("hypothesis_fit: {yes}\nproblem_solved: {yes}\nsuccess_condition_met: {yes}\nguardrail_triggered: no\ninterpretation: 관측한 값과 판정 기준을 대조했다\n")
+    format!("hypothesis_fit: {yes}\nproblem_solved: {yes}\nsuccess_condition_met: {yes}\nguardrail_triggered: no\ninterpretation: 관측한 값과 판정 기준을 대조했다\nagainst_item: same\n")
 }
 pub fn outcome_report(failed: bool) -> String {
     let verdict = if failed { "failure" } else { "success" };

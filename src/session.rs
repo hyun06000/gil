@@ -725,6 +725,17 @@ impl ProjectSession {
     pub fn close_cycle(&mut self, report: Report) -> Result<ClosedCycle, SessionError> {
         let cycle = self.project.cycles().current();
         self.require_clean(Gate::Cycle(cycle.id().to_ref()))?;
+        // Exploration contract: an Experiment's Cycle Report and the Chain Report are one form.
+        // Beside the verdict and the direction each says what was and was not established
+        // (analysis) and why it went that way (reflection).
+        #[cfg(feature = "approved-plan")]
+        if self.project.exploration_contract() && cycle.kind() == crate::CycleKind::Experiment {
+            for field in crate::chain::REFLECTIVE {
+                if report.get(field).is_none_or(|value| value.trim().is_empty()) {
+                    return Err(SessionError::Evidence(crate::tr!("evidence.report_field", field = field)));
+                }
+            }
+        }
         self.project
             .close_cycle(report)
             .map_err(SessionError::Action)
@@ -757,6 +768,11 @@ impl ProjectSession {
     ///
     /// 논리 상태는 하나도 바뀌지 않는다. `state.yaml` 도 저장하지 않는다.
     pub fn restore(&self) -> Result<Restored, SessionError> {
+        // 형식 10/11: 적용 정책의 범위 안에서만 되돌린다. 그 길이 없는 플랫폼에서는 실행 전에 거절한다.
+        #[cfg(all(feature = "tracking-policy", unix))]
+        if self.project.tracking().is_some() {
+            return self.restore_tracked();
+        }
         self.refuse_on_tracking("session.tracking_unsupported.restore")?;
         let world = self.project.world_snapshot();
         let address = self
@@ -772,14 +788,46 @@ impl ProjectSession {
                 said: source.to_string(),
             })?;
 
-        restore::run(
-            &self.root()?,
-            &gil_dir(&self.state_path)?,
-            &store,
-            world,
-            &target,
-        )
-        .map_err(SessionError::Restore)
+        let root = self.root()?;
+        let gil = gil_dir(&self.state_path)?;
+        let now = artifact::observe(&root).map_err(|e| SessionError::Observe { said: e.to_string() })?;
+        let kept = keep_discarded(&root, &gil, world, &target, &now)?;
+        restore::run(&root, &gil, &store, world, &target)
+            .map(|done| Restored { kept: if done.no_op { None } else { kept }, ..done })
+            .map_err(SessionError::Restore)
+    }
+
+    /// 승인된 추적 범위 안의 파일만 기준 세계로 되돌린다. 제외한 경로와 루트 `.gilignore` 는 만들지도 바꾸지도 지우지도 않는다.
+    ///
+    /// 세계를 고칠 수 있는 곳은 Verify 뿐이다. 그 밖에서 바뀐 세계는 이 복원으로 되돌리고, 열린 Verify 안에서 부르면 그 Verify 가
+    /// 아직 확정하지 않은 변경을 버린다. 승인도 사람도 거치지 않는다 — 부르는 것이 복원 의사다. 버린 내용은 보존하지 않는다.
+    /// 기준 세계가 적용 정책으로 확정된 것일 때만 한다: 기준점 보관을 기다리는 중이거나 범위가 바뀐 뒤 아직 확정된 세계가 없으면
+    /// 무엇이 「추적 파일의 기준 내용」인지 정해지지 않았으므로 아무것도 바꾸기 전에 거절한다.
+    #[cfg(all(feature = "tracking-policy", unix))]
+    fn restore_tracked(&self) -> Result<Restored, SessionError> {
+        let refuse = |said: String| SessionError::TrackingUnsupported { said };
+        self.project.refuse_while_halted().map_err(refuse)?;
+        if self.project.cycles().pending_revisit().is_some() {
+            return Err(refuse(crate::locale::text("session.tracked_restore.pending_revisit").into()));
+        }
+        let standing = self.project.tracking_standing().expect("추적 정책 기록이 있다").map_err(|e| refuse(e.to_string()))?;
+        let agrees = standing.confirmed.as_ref().is_some_and(|confirmed| confirmed.policy == standing.applied.policy);
+        if standing.waiting.is_some() || !agrees {
+            return Err(refuse(crate::locale::text("session.tracked_restore.no_basis").into()));
+        }
+        let policy = self.approved_policy()?.expect("추적 정책 기록이 있다");
+        let world = self.project.world_snapshot();
+        let address = self.project.world_manifest(world).ok_or(SessionError::UnknownWorld { world })?.clone();
+        let store = self.store()?;
+        let target = store.read_manifest(&address).map_err(|source| SessionError::Manifest { world, said: source.to_string() })?;
+        let root = self.root()?;
+        let gil = gil_dir(&self.state_path)?;
+        let now = artifact::observe_scoped(&root, &policy).map_err(|e| SessionError::Observe { said: e.to_string() })?.manifest;
+        let kept = keep_discarded(&root, &gil, world, &target, &now)?;
+        restore::run_observed(&root, &gil, &store, world, &target, None,
+            &|root| artifact::observe_scoped(root, &policy).map(|seen| seen.manifest).map_err(|e| e.to_string()))
+            .map(|done| Restored { kept: if done.no_op { None } else { kept }, ..done })
+            .map_err(SessionError::Restore)
     }
 
     /// 지금 폴더가 **구조적으로 유도한 기준 세계**와 같은가.
@@ -835,6 +883,28 @@ impl ProjectSession {
             return store.put_manifest(&world.manifest).map_err(|source| SessionError::Object { said: source.to_string() });
         }
         capture(root, store)
+    }
+
+    /// What is in the project folder now and left out of the record by the approved `.gilignore`
+    /// (GIL's own system entries aside): a directory as `name/`, its inside not looked at, nothing
+    /// read. It is delivered with the folder and never restored. A trial's `.venv` left there made
+    /// the grader refuse the whole submission, and GIL had not seen it (2026-11-29). Empty without a
+    /// tracking policy or when the folder cannot be evaluated.
+    pub fn outside_record(&self) -> Vec<String> {
+        #[cfg(all(feature = "tracking-policy", unix))]
+        if let (Ok(Some(policy)), Ok(root)) = (self.approved_policy(), self.root())
+            && let Ok(evaluation) = artifact::evaluate_scope(&root, &policy) {
+            use crate::artifact::start_policy::ExclusionReason;
+            // Regenerated caches and OS metadata are left out: listed, each trial took a
+            // `__pycache__/` for something to remove and opened a second closing round (2026-11-30).
+            let harmless: Vec<String> = crate::artifact::start_policy::catalog().into_iter()
+                .filter(|rec| matches!(rec.category.code(), "cache" | "os_metadata")).flat_map(|rec| rec.rules).collect();
+            return evaluation.excluded().iter()
+                .filter(|entry| matches!(&entry.reason, ExclusionReason::Rule(rule) if !harmless.contains(&rule.pattern)))
+                .map(|entry| format!("{}{}", entry.path.as_str(), if entry.kind.code() == "directory" { "/" } else { "" }))
+                .collect();
+        }
+        Vec::new()
     }
 
     /// 형식 10/11 의 적용 정책을 원문 객체에서 다시 해석한다(load 가 이미 검사한 같은 판). 다른 형식은 `None`.
@@ -1371,6 +1441,31 @@ impl fmt::Debug for ProjectSession {
 }
 
 /// `state.yaml` 이 눕는 `.gil/` 자리.
+/// Copies what a restore is about to take away — every file of `now` the target world does not
+/// hold as it is — into `.gil/discarded/`, and says where. The world still goes back; only the
+/// record keeps the bytes. Work written outside a Verify was otherwise lost when the agent
+/// restored as told (2026-11-30). If the copy cannot be made, nothing is restored.
+fn keep_discarded(root: &Path, gil: &Path, world: SnapshotRef, target: &Manifest, now: &Manifest) -> Result<Option<PathBuf>, SessionError> {
+    let held: std::collections::HashMap<&str, _> = target.entries().iter().map(|entry| (entry.path.as_str(), &entry.content)).collect();
+    let taken: Vec<&str> = now.entries().iter()
+        .filter(|entry| held.get(entry.path.as_str()) != Some(&&entry.content))
+        .map(|entry| entry.path.as_str()).collect();
+    if taken.is_empty() { return Ok(None); }
+    let failed = |at: &Path, e: std::io::Error| SessionError::Unreadable { path: at.display().to_string(), source: e.to_string() };
+    let base = gil.join("discarded");
+    let name = world.to_string().replace(':', "-");
+    let mut place = base.join(&name);
+    let mut n = 1;
+    while place.exists() { n += 1; place = base.join(format!("{name}-{n}")); }
+    for path in taken {
+        let from = root.join(path);
+        let to = place.join(path);
+        if let Some(parent) = to.parent() { fs::create_dir_all(parent).map_err(|e| failed(parent, e))?; }
+        fs::copy(&from, &to).map_err(|e| failed(&from, e))?;
+    }
+    Ok(Some(place))
+}
+
 fn gil_dir(state_path: &Path) -> Result<PathBuf, SessionError> {
     state_path
         .parent()

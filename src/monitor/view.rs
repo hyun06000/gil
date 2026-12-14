@@ -100,6 +100,9 @@ wire_words! {
     CycleKindV1 {
         Interview => "interview",
         Experiment => "experiment",
+        // Additive (world-first add-on, 2026-12-13): only a Chain that began with a Survey has them.
+        Survey => "survey",
+        Explore => "explore",
     }
 
     /// Step 의 종류 — **여덟뿐이다.**
@@ -660,8 +663,12 @@ fn world(facts: &WorldFacts) -> WorldV1 {
 
 pub(super) fn cycle_kind(kind: CycleKind) -> CycleKindV1 {
     match kind {
+        // World-first proposal D5, decided 2026-12-13: the Monitor draws the two world-reading kinds
+        // as themselves. Two values are added to v1; a view without them reads as before.
         CycleKind::Interview => CycleKindV1::Interview,
         CycleKind::Experiment => CycleKindV1::Experiment,
+        CycleKind::Survey => CycleKindV1::Survey,
+        CycleKind::Explore => CycleKindV1::Explore,
     }
 }
 
@@ -998,7 +1005,7 @@ mod tests {
     #[test]
     fn every_inner_word_lands_on_exactly_one_view_word() {
         // **안쪽 값을 전부 훑는다.** 하나라도 빠지면 여기서 걸린다.
-        let cycles = [CycleKind::Interview, CycleKind::Experiment];
+        let cycles = [CycleKind::Interview, CycleKind::Experiment, CycleKind::Survey, CycleKind::Explore];
         assert_eq!(cycles.len(), CycleKindV1::ALL.len(), "Cycle 종류의 수가 다르다");
         for kind in cycles {
             assert_eq!(cycle_kind(kind).as_wire(), kind.as_str(), "{kind:?}");

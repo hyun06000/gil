@@ -59,7 +59,7 @@ help topic은 생략한다. 제품에서는 이어 `gil_plan_read`를 1회 읽�
   Chain Report 대기, 닫힌 Chain, 다음 Chain.
 - 기본 구성에는 승인 계획·항목 연결·Chain이 없어 해당 상태는 미지원으로 명시한다.
 - 실패는 실제 failure Outcome/Report를 닫고 cycle:C1로 복구해 형제 실험을 연다.
-  제품은 `gil_revisit_review` → 합성 App `gil_revisit_apply` 승인 경로, 기본은 `gil_revisit`이다.
+  제품과 기본 구성 모두 모델의 `gil_revisit` 한 번이다(2026-12-11 부터 승인 없음).
   같은 두 실패 이력이 다음 실험과 최종 재조회에서 보존되는지 검사한다.
 - 긴 현재 실험의 hypothesis는 `Synthetic observation detail. `를 256번 반복한다.
   Core가 Report를 파싱할 때 끝 공백을 제거하므로 파싱된 본문 전체의 보존을 검사한다.

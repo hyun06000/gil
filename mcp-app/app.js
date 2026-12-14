@@ -293,7 +293,8 @@ app.ontoolresult = async (result) => {
     if (!/^project:[0-9a-f]{64}$/.test(data.scope_id) || !data.view) throw new Error('scope');
     booted = true;
     if (data.plan_review_supported) planReview = makePlanReview({ app, scope: data.scope_id,
-      panel: el('plan-review'), banner: el('plan-banner'), document, changed: () => { refreshOnReturn = true; } });
+      panel: el('plan-review'), banner: el('plan-banner'), document, changed: () => { refreshOnReturn = true; },
+      reveal: (cycleRef) => window.GIL_COMPANION?.selectWaitingStep?.(cycleRef) });
     if (planReview) planPolling = makePlanPolling(planReview);
     // Scope change, pending baseline and archive halt (development tracking-policy profile): shown beside the Graph.
     if (data.scope_review_supported) {
@@ -303,7 +304,7 @@ app.ontoolresult = async (result) => {
     window.GIL_HOST = makeHost(app, data, { presence });
     window.GIL_HOST.listen('gil://update', renderUpdate);
     if (data.revisit_review_supported) {
-      recoveryReview = makeRecoveryReview({app, scope:data.scope_id, panel:el('revisit-review'), document, changed:() => { refreshOnReturn = true; planPolling?.request(); }});
+      recoveryReview = makeRecoveryReview({app, scope:data.scope_id, panel:el('revisit-review'), document});
       window.GIL_HOST.listen('gil://refresh', () => { recoveryReadAt = 0; });
     }
     if (planReview) window.GIL_HOST.listen('gil://refresh', () => { planPolling?.request(); });

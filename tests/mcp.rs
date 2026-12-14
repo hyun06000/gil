@@ -8,6 +8,8 @@
 //! 3. **깨끗한 stdout** — JSON-RPC frame 말고는 한 글자도 없다
 //! 4. **명시적 tool 표** — 기존 12개 + 읽기 전용 MCP App 7개, UI 쓰기 문은 없다
 
+#[path = "body_shim.rs"]
+mod body_shim;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -334,9 +336,10 @@ fn authoring_stdio_close_reuse_confirmation_and_rejections() {
     }
     let mut bad_report = args.clone();
     bad_report["report"] = json!("execution: observed\nresult: documented\nevidence_files:\n합성.png");
-    let syntax = monitor_call(&mut mcp, "gil_close", bad_report);
-    assert_eq!(syntax["structuredContent"]["code"], "invalid_report");
-    assert!(syntax["structuredContent"]["said"].as_str().unwrap().contains("evidence_files: |"));
+    // A Report sent as one text is refused at the wire: the Report is an object of string fields.
+    let syntax = mcp.request("tools/call", json!({"name":"gil_close","arguments":bad_report}));
+    assert_eq!(syntax["error"]["code"], -32602, "{syntax}");
+    assert!(syntax["error"]["message"].as_str().unwrap().contains("object of string fields"), "{syntax}");
     assert_eq!(std::fs::read(product_state_path(&root)).unwrap(),before);
     let mut malformed=args.clone(); malformed["visuals"]["surprise"]=json!(true);
     assert!(mcp.request("tools/call",json!({"name":"gil_close","arguments":malformed}))["error"].is_object());
@@ -632,8 +635,9 @@ fn half_typed_close_is_rejected_with_the_missing_field_and_recovery_is_an_ordina
     let err = mcp.request("tools/call", json!({"name": "gil_close", "arguments": wrong}));
     assert_eq!(err["error"]["code"], -32602, "{err}");
     let message = err["error"]["message"].as_str().unwrap();
-    assert!(message.contains("visuals") && message.contains("expected_owner"), "{message}");
-    assert!(message.contains("Nothing was closed"), "{message}");
+    // A project that keeps no images hears that it takes no expected_owner, in its own language.
+    assert!(message.contains("expected_owner") && !message.contains("visuals 를 고쳐"), "{message}");
+    assert!(message.contains("Nothing was closed") || message.contains("닫힌 것은 없다"), "{message}");
     assert!(!message.contains(at.to_str().unwrap()), "input values must not be echoed");
     assert_eq!(std::fs::read(at.join(gil::STATE_PATH)).unwrap(), before, "a rejected close must not touch the project");
     // Recovery path: read-only status/context show C1/S1 still open, then one corrected ordinary close.
@@ -645,6 +649,50 @@ fn half_typed_close_is_rejected_with_the_missing_field_and_recovery_is_an_ordina
     let closed = monitor_call(&mut mcp, "gil_close", json!({"project_root": at, "report": report}));
     assert_eq!(closed["structuredContent"]["ok"], true, "{closed}");
     assert_ne!(std::fs::read(at.join(gil::STATE_PATH)).unwrap(), before);
+    mcp.eof();
+    std::fs::remove_dir_all(at).unwrap();
+}
+
+/// `report` is required on the wire. A close without the key is a -32602 that names it and touches
+/// nothing; a close whose body lacks Question fields still gets the current step's skeleton; the
+/// same step then closes with a valid body.
+#[test]
+fn close_without_report_is_an_input_error_and_the_step_still_closes() {
+    use serde_json::json;
+    use gil::{CycleKind, NodeKind};
+    let at = scratch("close-without-report");
+    started(&at);
+    let mut mcp = Client::serve_with(&scratch("close-without-report-settings"));
+    mcp.initialize();
+    let listed = mcp.request("tools/list", json!({}));
+    let close = listed["result"]["tools"].as_array().unwrap().iter()
+        .find(|tool| tool["name"] == "gil_close").expect("gil_close is listed");
+    let required = close["inputSchema"]["required"].as_array().unwrap();
+    assert!(required.contains(&json!("project_root")) && required.contains(&json!("report")), "{close}");
+    let opened = monitor_call(&mut mcp, "gil_open", json!({"project_root": at, "kind": "question",
+        "contract": "objective: 사용자의 목표를 확인한다\nnext_action: 무엇을 만들고 싶은지 묻는다\ndone_when: 사용자의 원문 응답을 얻는다\n"}));
+    assert_eq!(opened["structuredContent"]["ok"], true, "{opened}");
+    // `started` uses the CLI, which keeps the record in the working folder on every platform.
+    let state = at.join(gil::STATE_PATH);
+    let before = std::fs::read(&state).unwrap();
+    let err = mcp.request("tools/call", json!({"name": "gil_close", "arguments": {"project_root": at}}));
+    assert_eq!(err["error"]["code"], -32602, "{err}");
+    let message = err["error"]["message"].as_str().unwrap();
+    assert!(message.contains("'report' is missing") && message.contains("Nothing was closed"), "{message}");
+    assert!(!message.contains(at.to_str().unwrap()), "input values must not be echoed");
+    assert_eq!(std::fs::read(&state).unwrap(), before, "a rejected close must not touch the project");
+    // A body without the Question fields is Core's refusal, with the current step's skeleton.
+    let partial = monitor_call(&mut mcp, "gil_close", json!({"project_root": at, "report": "question: 무엇을 만들까\n"}));
+    assert_eq!(partial["isError"], true, "{partial}");
+    let problem = partial["structuredContent"]["problem"].as_str().unwrap();
+    assert!(problem.contains("choices") && problem.contains("response"), "{problem}");
+    assert!(partial.to_string().contains("\\\"report\\\""), "the refusal shows the input skeleton: {partial}");
+    assert_eq!(std::fs::read(&state).unwrap(), before);
+    let r = common::full_report(&common::spec(), CycleKind::Interview, NodeKind::Question);
+    let report: String = r.field_names().map(|k| format!("{k}: {}\n", r.get(k).unwrap())).collect();
+    let closed = monitor_call(&mut mcp, "gil_close", json!({"project_root": at, "report": report}));
+    assert_eq!(closed["structuredContent"]["ok"], true, "{closed}");
+    assert_ne!(std::fs::read(&state).unwrap(), before);
     mcp.eof();
     std::fs::remove_dir_all(at).unwrap();
 }
@@ -727,6 +775,7 @@ impl Client {
     }
 
     fn request(&mut self, method: &str, params: serde_json::Value) -> serde_json::Value {
+        let params = body_shim::tool_call(method, params);
         let id = self.next;
         self.next += 1;
         self.send(&serde_json::json!({
@@ -915,6 +964,36 @@ fn interview_assent_requires_outcome_and_separate_cycle_close_before_research() 
     }
 }
 
+/// The MCP close refuses a Report that writes `response` twice (#243): the line numbers are named,
+/// the record is unchanged, and the same Question closes with one response.
+#[test]
+fn mcp_close_takes_no_text_body_so_a_field_cannot_be_written_twice() {
+    use serde_json::json;
+    let at = scratch("mcp-duplicate-field");
+    started(&at);
+    let mut mcp = Client::serve_with(&scratch("mcp-duplicate-field-settings"));
+    mcp.initialize();
+    let opened = monitor_call(&mut mcp, "gil_open", json!({"project_root": at, "kind": "question",
+        "contract": "objective: 사용자의 목표를 확인한다\nnext_action: 무엇을 만들고 싶은지 묻는다\ndone_when: 사용자의 원문 응답을 얻는다\n"}));
+    assert_eq!(opened["structuredContent"]["ok"], true, "{opened}");
+    let state = at.join(gil::STATE_PATH);
+    let before = std::fs::read(&state).unwrap();
+    // On the wire a Report is an object, where a name cannot occur twice. The text that wrote one
+    // twice is not a Report the grammar reads, so the test client sends it as it stands, and a text
+    // body is refused at the wire with the one sentence that names the object form.
+    let refused = mcp.request("tools/call", json!({"name": "gil_close", "arguments": {"project_root": at,
+        "report": "question: Which sample?\nchoices: A / B\nresponse: FIRST_ANSWER_A\nresponse: SECOND_ANSWER_B\n"}}));
+    let problem = refused["error"]["message"].as_str().unwrap_or_else(|| panic!("a text body must be a wire refusal: {refused}"));
+    assert!(problem.contains("object of string fields") && problem.contains("nothing was closed"), "{problem}");
+    assert!(!problem.contains("FIRST_ANSWER_A"), "the refusal echoes no body: {problem}");
+    assert_eq!(std::fs::read(&state).unwrap(), before, "a refused close must not touch the project");
+    let closed = monitor_call(&mut mcp, "gil_close", json!({"project_root": at,
+        "report": "question: Which sample?\nchoices: A / B\nresponse: SECOND_ANSWER_B\n"}));
+    assert_eq!(closed["structuredContent"]["ok"], true, "{closed}");
+    mcp.eof();
+    std::fs::remove_dir_all(at).unwrap();
+}
+
 #[test]
 fn start_hands_off_a_prepared_monitor_without_a_second_prepare_or_extra_step() {
     use serde_json::json;
@@ -1086,13 +1165,14 @@ fn tools_list_includes_handoff_and_preserves_the_read_only_app_boundary() {
         }
     }
     if cfg!(feature="product-safety") {
-        expected.extend(["gil_revisit_review", "gil_revisit_apply"]);
-        for name in ["gil_revisit_review", "gil_revisit_apply"] {
-            let tool = tools.iter().find(|t| t["name"] == name).unwrap();
-            assert_eq!(tool["_meta"]["ui"]["visibility"], serde_json::json!(["app"]));
-            assert_eq!(tool["inputSchema"]["additionalProperties"], false);
-            assert_eq!(tool["annotations"]["destructiveHint"], name == "gil_revisit_apply");
-        }
+        // The plan of a declared revisit is a read for the App. Nothing approves or applies it there:
+        // the agent's own gil_revisit carries it out.
+        expected.push("gil_revisit_review");
+        assert!(!names.contains(&"gil_revisit_apply"), "no approval tool exists for a recovery");
+        let tool = tools.iter().find(|t| t["name"] == "gil_revisit_review").unwrap();
+        assert_eq!(tool["_meta"]["ui"]["visibility"], serde_json::json!(["app"]));
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+        assert_eq!((&tool["annotations"]["readOnlyHint"], &tool["annotations"]["destructiveHint"]), (&serde_json::json!(true), &serde_json::json!(false)));
     }
     expected.sort();
     assert_eq!(names, expected);
@@ -1839,7 +1919,7 @@ fn onedrive_working_folder_stays_put_and_workspace_prep_still_needs_approval() {
     let mut expected = before;
     for name in ["AGENTS.md", "CLAUDE.md"] {
         expected.push(name.into());
-        assert!(std::fs::read_to_string(selected.join(name)).unwrap().contains("GIL PROJECT RESUME v1"));
+        assert!(std::fs::read_to_string(selected.join(name)).unwrap().contains("GIL PROJECT RESUME v2"));
     }
     after.sort(); expected.sort(); assert_eq!(after, expected);
     assert!(matches!(open_product(&selected).world_state().unwrap(), gil::WorldState::Clean {..}));
@@ -1994,7 +2074,7 @@ fn registry_declared_sync_root_stays_selected_without_inline_records() {
     let mut expected = before;
     for name in ["AGENTS.md", "CLAUDE.md"] {
         expected.push(name.into());
-        assert!(std::fs::read_to_string(selected.join(name)).unwrap().contains("GIL PROJECT RESUME v1"));
+        assert!(std::fs::read_to_string(selected.join(name)).unwrap().contains("GIL PROJECT RESUME v2"));
     }
     after.sort(); expected.sort(); assert_eq!(after, expected);
     assert!(matches!(open_product(&selected).world_state().unwrap(), gil::WorldState::Clean {..}));

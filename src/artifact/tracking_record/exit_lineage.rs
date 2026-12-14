@@ -233,8 +233,8 @@ pub(crate) fn check_experiment_exit_lineage(
 ) -> Result<ExitLineageCheck, Vec<ExitLineageProblem>> {
     let (chain, cycle) = owned_cycle(target, chains).map_err(|problem| vec![ExitLineageProblem::Target(problem)])?;
     match cycle.kind() {
-        CycleKind::Interview => return Err(vec![ExitLineageProblem::InterviewOutOfScope { cycle: target, chain }]),
-        CycleKind::Experiment => {}
+        CycleKind::Interview | CycleKind::Survey => return Err(vec![ExitLineageProblem::InterviewOutOfScope { cycle: target, chain }]),
+        CycleKind::Experiment | CycleKind::Explore => {}
     }
     if !cycle.is_closed() {
         return Err(vec![ExitLineageProblem::OpenExperimentOutOfScope { cycle: target, chain }]);

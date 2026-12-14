@@ -17,9 +17,9 @@ import {fileURLToPath} from 'node:url';
 import {deflateSync} from 'node:zlib';
 import {checkCore, compatibility} from '../codex/compatibility.mjs';
 import {checkVersionAgreement} from '../codex/build-version.mjs';
-import {checkProductTools, withoutRecoveryTools} from '../codex/tool-contract.mjs';
+import {checkExplorationTools, checkProductTools, withoutRecoveryTools} from '../codex/tool-contract.mjs';
 import {CORE as DARWIN_CORE, MANIFEST as DARWIN_MANIFEST, PREFIX as DARWIN_PREFIX, verifyTree as verifyDarwinTree} from '../codex/artifact.mjs';
-import {DARWIN, LINUX, PROFILE, verifyLinuxTree} from './artifact.mjs';
+import {DARWIN, LINUX, LINUX_PREVIEW_PROFILE, PROFILE, verifyLinuxTree} from './artifact.mjs';
 import {Mcp, mustRefuse, mustSucceed, said, succeeded} from './mcp-client.mjs';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -207,47 +207,38 @@ async function imageReports(binary, state, home) {
     const worldAtFailure = await work(), recordAtFailure = await p.record();
     assert.notDeepEqual(worldAtFailure, worldAtSuccess);
 
-    // Before the approval nothing moves and nothing opens: not the next Experiment, not a model-side
-    // revisit, not a general restore. Reading the review does not apply it, in this process or a new one.
-    mustRefuse(await p.model('gil_open', await p.experimentArgs('R2')), 'the next Experiment before the approved recovery');
-    mustRefuse(await p.model('gil_revisit'), 'a model-side revisit without an approval');
+    // Before the declared revisit nothing moves and nothing opens: not the next Experiment, not a general
+    // restore. Reading the review and restarting change nothing. The revisit itself is the model's own
+    // call and waits for no person (2026-12-11): it preserves what it takes away, then restores.
+    mustRefuse(await p.model('gil_open', await p.experimentArgs('R2')), 'the next Experiment before the revisit');
     mustRefuse(await p.model('gil_restore'), 'general restore');
     const reviewed = mustSucceed(await p.app('gil_revisit_review'), 'recovery review');
-    assert.equal(reviewed.structuredContent.supported, true, `the approved recovery is not provided here: ${JSON.stringify(reviewed.structuredContent).slice(0, 600)}`);
-    assert.equal(reviewed.structuredContent.state, 'awaiting_approval');
-    assert.deepEqual([reviewed.structuredContent.from, reviewed.structuredContent.target], [failedCycle, cycle]);
-    const planned = Object.fromEntries(reviewed.structuredContent.changes.map(change => [change.path, change.action]));
-    assert.equal(planned['data/dates.csv'], 'replace'); assert.equal(planned['out/half-converted.csv'], 'preserve');
+    assert.equal(reviewed._meta?.['gil/revisitApprovalToken'], undefined, 'a recovery capability was handed out');
     await p.restart();
-    mustSucceed(await p.model('gil_context'), 'context after a restart, before the approval');
-    mustSucceed(await p.model('gil_status'), 'status after a restart, before the approval');
+    mustSucceed(await p.model('gil_context'), 'context after a restart, before the revisit');
+    mustSucceed(await p.model('gil_status'), 'status after a restart, before the revisit');
     p.scope = mustSucceed(await p.model('gil_monitor_prepare'), 'monitor scope after a restart').structuredContent.scope_id;
-    mustRefuse(await p.model('gil_revisit'), 'a model-side revisit after a restart');
-    const again = mustSucceed(await p.app('gil_revisit_review'), 'recovery review in a fresh process');
-    assert.equal(again.structuredContent.state, 'awaiting_approval', 'a restart or a read applied or changed the recovery');
-    assert.equal(again.structuredContent.digest, reviewed.structuredContent.digest);
-    assert.deepEqual(await work(), worldAtFailure, 'a file moved before the approval');
-    assert.ok((await p.record()).equals(recordAtFailure), 'the record changed before the approval');
-    await assert.rejects(lstat(join(p.root, '.gil/revisit-preserved')), 'something was preserved before the approval');
-    const recoveryToken = again._meta?.['gil/revisitApprovalToken'];
-    assert.ok(recoveryToken && !JSON.stringify([again.content, again.structuredContent]).includes(recoveryToken), 'the recovery capability is App-only');
-    const guessed = await p.mcp.raw('gil_revisit_apply', {scope_id: p.scope, digest: again.structuredContent.digest, token: 'f'.repeat(64)});
-    assert.ok(guessed.error || !succeeded(guessed.result), 'a guessed capability applied the recovery');
-    assert.deepEqual(await work(), worldAtFailure);
-    const recovered = mustSucceed(await p.app('gil_revisit_apply', {digest: again.structuredContent.digest, token: recoveryToken}), 'approved recovery');
-    assert.equal(recovered.structuredContent.state, 'completed');
-    assert.equal(recovered.structuredContent.approval_source, 'monitor_button');
+    assert.deepEqual(await work(), worldAtFailure, 'a file moved before the revisit');
+    assert.ok((await p.record()).equals(recordAtFailure), 'the record changed before the revisit');
+    await assert.rejects(lstat(join(p.root, '.gil/revisit-preserved')), 'something was preserved before the revisit');
+    const went = mustSucceed(await p.model('gil_revisit'), 'the declared revisit');
+    const receipt = went.structuredContent.said; // the completed plan rides on the receipt as one JSON line
+    const recovered = JSON.parse(receipt.slice(receipt.indexOf('\n{') + 1).split('\n')[0]);
+    assert.equal(recovered.state, 'completed');
+    assert.equal(recovered.approval_source, 'agent_revisit');
+    assert.deepEqual([recovered.from, recovered.target], [failedCycle, cycle]);
+    const planned = Object.fromEntries(recovered.changes.map(change => [change.path, change.action]));
+    assert.equal(planned['data/dates.csv'], 'replace'); assert.equal(planned['out/half-converted.csv'], 'preserve');
     // The work files are the earlier Cycle's again; what only the failure had is kept as preserved bytes.
     assert.deepEqual(await work(), worldAtSuccess, 'the working folder is not the earlier recorded world');
-    const preserved = join(p.root, '.gil/revisit-preserved', recovered.structuredContent.pending_state_sha256);
+    const preserved = join(p.root, '.gil/revisit-preserved', recovered.pending_state_sha256);
     const mapping = JSON.parse(await readFile(join(preserved, 'files.json'), 'utf8'));
     const kept = mapping.find(entry => entry.path === 'out/half-converted.csv');
     assert.ok(kept, 'the failed-only output was not preserved');
     assert.equal(sha256(await readFile(join(preserved, kept.saved_as))), worldAtFailure['out/half-converted.csv']);
     assert.equal(sha256(await readFile(join(preserved, mapping.find(entry => entry.path === 'data/dates.csv').saved_as))), worldAtFailure['data/dates.csv']);
-    for (const receipt of ['approval.json', 'source.json']) assert.ok((await lstat(join(preserved, receipt))).isFile(), receipt);
-    const used = await p.mcp.raw('gil_revisit_apply', {scope_id: p.scope, digest: again.structuredContent.digest, token: recoveryToken});
-    assert.ok(used.error || !succeeded(used.result) || used.result.structuredContent?.state === 'completed', 'a used capability started another recovery');
+    const again = await p.mcp.raw('gil_revisit', {project_root: p.root});
+    assert.ok(again.error || !succeeded(again.result) || JSON.stringify(again.result).includes('completed'), 'a second revisit started another recovery');
     assert.deepEqual(await work(), worldAtSuccess);
 
     // The single Will end history of this storage: the closed steps above ended their Wills as
@@ -257,7 +248,7 @@ async function imageReports(binary, state, home) {
     assert.ok((await history()).includes('ended_wills:') && !(await history()).includes('done_wills:'), 'one end history, not the older done list');
     assert.ok(!(await history()).includes('end_result: unachieved'));
     // The next Experiment of the same Chain opens after the recovery and records where it came from.
-    mustSucceed(await p.model('gil_open', await p.experimentArgs('R2')), 'the next Experiment after the approved recovery');
+    mustSucceed(await p.model('gil_open', await p.experimentArgs('R2')), 'the next Experiment after the revisit');
     assert.equal((await p.plan()).current_experiment.revisit_from, failedCycle);
     mustSucceed(await p.model('gil_open', {kind: 'define', contract: CONTRACT}), 'define');
     mustSucceed(await p.model('gil_close', {report: 'problem: 지정한 자료에 빈 행이 존재하는가?\nsuccess_condition: 지정한 파일의 관측 증거가 위 명제의 긍정 답을 뒷받침한다. 근거 있는 부정 답이나 판정 미도달은 성공이 아니다\n'}), 'close define');
@@ -305,7 +296,7 @@ async function imageReports(binary, state, home) {
     assert.equal(sha256(await readFile(join(preserved, kept.saved_as))), worldAtFailure['out/half-converted.csv']);
     assert.equal(mustSucceed(await p.app('gil_revisit_review'), 'recovery review at the end').structuredContent.state, 'not_needed', 'a finished recovery was offered or run again');
     return {started_format: 9, asset_sha256: asset.sha256, experiment: cycle,
-      recovery: {from: failedCycle, target: cycle, approval: 'App-only capability (harness input, not a person)', before_approval: 'next Experiment, model revisit and restore refused; restart and reads changed nothing',
+      recovery: {from: failedCycle, target: cycle, approval: 'none: the model\'s own gil_revisit (agent_revisit)', before_revisit: 'next Experiment and restore refused; restart and reads changed nothing',
         after: 'earlier world restored, failed bytes preserved, next Experiment opened in the same Chain'}, end_history: 'achieved ends and one unachieved end recorded', restart: 'same records and bytes'};
   } finally { await p.mcp.close(); }
 }
@@ -382,12 +373,15 @@ async function trackedScope(binary, state, home) {
     assert.equal(status.tracking.waiting ?? null, null);
     assert.equal(mustSucceed(await p.model('gil_start_status'), 'start status after a restart').structuredContent.phase, 'started');
     mustSucceed(await p.model('gil_context'), 'context after a restart');
-    // The limits this kind states are real refusals, not silent fallbacks.
-    mustRefuse(await p.model('gil_restore'), 'restore in a tracked-scope project');
-    mustRefuse(await p.model('gil_revisit'), 'revisit in a tracked-scope project');
+    // A tracked-scope restore returns the tracked files to the baseline without a person (2026-11-27,
+    // adopted 2026-12-11); here the world is already the baseline, so nothing moves. With no failed
+    // Experiment there is nothing to go back to, and no recovery capability exists to hand out.
+    const beforeRestore = await p.record();
+    mustSucceed(await p.model('gil_restore'), 'restore in a tracked-scope project');
+    assert.ok((await p.record()).equals(beforeRestore), 'a restore of the baseline world changed the record');
+    mustRefuse(await p.model('gil_revisit'), 'revisit with no failed Experiment');
     const noRecovery = mustSucceed(await p.app('gil_revisit_review'), 'recovery review in a tracked-scope project');
-    assert.equal(noRecovery.structuredContent.supported, false, 'a tracked-scope project was offered the whole-tree recovery');
-    assert.equal(noRecovery._meta?.['gil/revisitApprovalToken'], undefined, 'a recovery capability was handed out in a tracked-scope project');
+    assert.equal(noRecovery._meta?.['gil/revisitApprovalToken'], undefined, 'a recovery capability was handed out');
     // No image attachments: the limit is on writing. A close that carries visuals is refused before
     // the record is touched; reading a report's visuals truthfully answers that there are none.
     const before = await p.record();
@@ -401,6 +395,28 @@ async function trackedScope(binary, state, home) {
     assert.ok((await p.record()).toString('utf8').startsWith('format: 10\n'), 'nothing converted the project');
     return {started_format: 10, policies: ['policy:P1', 'policy:P2'], scope_change: 'approved and archived', restart: 'same records'};
   } finally { await p.mcp.close(); }
+}
+
+// The preview's one kind of new project through `binary`: started in an empty folder, its graph
+// shown, and an opening Interview carried to an approved plan under the exploration contract.
+export async function verifyPreviewStart(binary, {home} = {}) {
+  const state = await realpath(await mkdtemp(join(tmpdir(), 'gil-preview-start-')));
+  if (!home) await mkdir(join(state, 'home'));
+  try {
+    const p = await new Project(resolve(binary), state, 'preview', home).create({'data/dates.csv': 'id,date\n1,2026-01-02\n'});
+    try {
+      const started = mustSucceed(await p.model('gil_start'), 'preview start');
+      assert.equal(started.structuredContent.next_call?.name, 'show_gil_monitor', 'the start hands the Monitor over');
+      p.scope = started.structuredContent.next_call.arguments.scope_id;
+      const format = Number(/^format: (\d+)\n/.exec((await p.record()).toString('utf8'))?.[1]);
+      assert.ok(format >= 4 && format <= compatibility(LINUX_PREVIEW_PROFILE).storage_format.max, `a preview project of this build (format ${format})`);
+      await assert.rejects(lstat(join(p.root, '.gilignore')), 'no tracking policy file was written');
+      assert.ok(mustSucceed(await p.mcp.call('show_gil_monitor', {scope_id: p.scope}), 'show monitor').structuredContent.view, 'a started project shows its graph');
+      const plan = await p.interview(['R1']);
+      return {started_format: format, plan: plan.contract,
+        scope: 'a synthetic project and harness App input; not a person\'s approval or a Host screen'};
+    } finally { await p.mcp.close(); }
+  } finally { await rm(state, {recursive: true, force: true}); } // Exactly the directory this check created.
 }
 
 // Both kinds of new project through `binary`. Returns a small summary for a receipt.
@@ -418,7 +434,7 @@ export async function verifyStartKinds(binary, {home} = {}) {
 // Protocol identity of `binary`: version agreement, probe, catalog contract, the embedded Monitor.
 // `htmlOut`, when given, receives the exact HTML bytes this binary returned (a new file), so a
 // separate synthetic Monitor check can load what was served rather than a file from the source tree.
-export async function verifyProtocol(binary, {platform, expectedVersion, expectedHtml, home, htmlOut}) {
+export async function verifyProtocol(binary, {platform, expectedVersion, expectedHtml, home, htmlOut, profile = PROFILE}) {
   const state = await realpath(await mkdtemp(join(tmpdir(), 'gil-product-protocol-')));
   const env = {PATH: '/usr/bin:/bin', HOME: home ?? state, GIL_MONITOR_STATE_DIR: join(state, 'bindings')};
   let mcp;
@@ -431,13 +447,13 @@ export async function verifyProtocol(binary, {platform, expectedVersion, expecte
     assert.equal(probed.status, 0, 'native challenge failed');
     const {core, challenge: echoed} = JSON.parse(probed.stdout);
     assert.equal(echoed, challenge);
-    checkCore(core, PROFILE, platform);
+    checkCore(core, profile, platform);
     mcp = new Mcp(binary, {cwd: state, env});
     const initialized = await mcp.initialize();
     checkVersionAgreement(expectedVersion, version.stdout, core.core_version, initialized.serverInfo.version);
     const {tools} = await mcp.request('tools/list', {});
     // The checks count the surface of one platform; a Linux binary has the macOS-sized catalog.
-    checkProductTools(withoutRecoveryTools(tools), 'linux');
+    (profile === PROFILE ? checkProductTools : checkExplorationTools)(withoutRecoveryTools(tools), 'linux');
     const show = tools.find(t => t.name === 'show_gil_monitor');
     const uri = show?._meta?.ui?.resourceUri;
     assert.match(uri, /^ui:\/\/gil-monitor\/[a-f0-9]{20}\.html$/);
@@ -451,7 +467,7 @@ export async function verifyProtocol(binary, {platform, expectedVersion, expecte
     if (expectedHtml) assert.ok(htmlBytes.equals(await readFile(expectedHtml)), 'the embedded Monitor differs from the packaged asset');
     if (htmlOut) await writeFile(htmlOut, htmlBytes, {flag: 'wx'});
     return {version: core.core_version, core, tools: tools.length, ui: {uri, mime: html.mimeType, bytes: htmlBytes.length, sha256: uiHash},
-      compatibility: compatibility(PROFILE)};
+      compatibility: compatibility(profile)};
   } finally {
     if (mcp) await mcp.close();
     await rm(state, {recursive: true, force: true});
@@ -596,8 +612,8 @@ export async function verifyLinuxArchive({archive, sums, expectedHtml, expectedV
     assert.deepEqual([recorded.sha256, recorded.previous_sha256, recorded.made_dirs], [sha256(await readFile(packaged)), undefined, ['gil', 'gil/bin']]);
     assert.deepEqual((await readdir(join(home, '.local/share/gil/bin'))).sort(), ['gil', 'install.json'], 'an update left a staged or parked name');
 
-    const protocol = await verifyProtocol(installed, {platform: LINUX.platform, expectedVersion: receipt.version, expectedHtml, home, htmlOut});
-    const kinds = await verifyStartKinds(installed, {home});
+    const protocol = await verifyProtocol(installed, {platform: LINUX.platform, expectedVersion: receipt.version, expectedHtml, home, htmlOut, profile: receipt.profile});
+    const kinds = receipt.profile === PROFILE ? await verifyStartKinds(installed, {home}) : {preview: await verifyPreviewStart(installed, {home})};
 
     // The documented removal: the installed executable removes its own recorded files.
     const removed = run(installed, ['uninstall', '--remove-binary'], env);

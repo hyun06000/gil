@@ -243,6 +243,14 @@ button, select { font: inherit; color: inherit; }
   width: 26px; height: 26px; border: 2px dashed var(--gil-line); color: var(--gil-fg-2);
   font-size: 8px; font-weight: 700; letter-spacing: -.02em; z-index: 2;
 }
+/* 세계를 읽는 두 Cycle(세계 먼저 추가기능) — 묻는 Survey 는 질문 색, 돌려 보는 Explore 는 검증 색의 점선. */
+.node.cycle[data-kind="survey"], .bound[data-kind="survey"] { border-color: var(--gil-kind-question); border-style: dotted; }
+.node.cycle[data-kind="explore"], .bound[data-kind="explore"] { border-color: var(--gil-kind-verify); border-style: dotted; }
+.bound[data-kind="survey"] .bound-name, .bound[data-kind="survey"] .bound-kind { color: var(--gil-kind-question); }
+.bound[data-kind="explore"] .bound-name, .bound[data-kind="explore"] .bound-kind { color: var(--gil-kind-verify); }
+.bound-kind { position: absolute; right: calc(100% + 2px); top: 8px; writing-mode: vertical-rl;
+              font-size: 9px; font-weight: var(--gil-w-medium); line-height: 1; letter-spacing: .02em;
+              white-space: nowrap; pointer-events: none; }
 .node.cycle[data-verdict="failure"] { border-color: var(--gil-danger); }
 .node.cycle[aria-selected="true"] { border-color: var(--gil-fg); border-style: solid; }
 

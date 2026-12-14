@@ -1,7 +1,7 @@
 # Contributing to GIL
 
 GIL은 공개 preview 단계다. 사용자 설치는 [통합 설치 안내](INSTALL.md)를 따르며,
-아래는 **기여자용** 절차다. 현재 검수 범위는 [README](README.md)와 [Roadmap](spec/GIL_Roadmap.md)을 본다.
+아래는 **기여자용** 절차다. 현재 검수 범위는 [설계와 구현 현황](docs/DESIGN-AND-STATUS.ko.md)과 [Roadmap](spec/GIL_Roadmap.md)을 본다.
 
 ## 처음 참여하기
 
@@ -147,5 +147,5 @@ marketplace 게시를 구분하며 [오픈소스 공개 준비 게이트](spec/G
 
 Start the stdio server with `GIL_MCP_DISPLAY=headless gil mcp --serve` for a runner without an App renderer.
 After direct creation or reconnection, follow `structuredContent.next_action` (the recorded next action or wait).
-Tracked-scope preparation and plan or recovery approvals retain their existing human approval requirements.
+Tracked-scope preparation and plan approvals retain their existing human approval requirements; going back after a failure (`gil_revisit`) waits for no person (2026-12-11).
 Omitting the environment setting keeps the desktop Monitor handoff.

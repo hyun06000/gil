@@ -307,6 +307,7 @@ fn direction_head(report: &Report) -> Option<String> {
             ("revisit", Some(target)) => tr!("story.revisit_to", target = target),
             ("revisit", None) => text("story.revisit").to_string(),
             ("close_cycle", _) => text("story.close_cycle").to_string(),
+            ("carry_forward", _) => text("story.carry_forward").to_string(),
             ("open_child", _) => text("story.open_child").to_string(),
             (other, _) => other.to_string(),
         },

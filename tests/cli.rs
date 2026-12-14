@@ -12,6 +12,11 @@ use common::scratch;
 
 const GIL: &str = env!("CARGO_BIN_EXE_gil");
 
+// Human-facing relative paths use the platform separator; storage constants use '/'.
+fn mentions_path(text: &str, path: &str) -> bool {
+    if cfg!(windows) { text.replace('\\', "/").contains(path) } else { text.contains(path) }
+}
+
 fn run(dir: &Path, args: &[&str], stdin: Option<&str>) -> Output {
     let mut child = Command::new(GIL)
         .args(args)
@@ -199,7 +204,7 @@ fn the_walk_lies_where_the_command_says_it_does() {
     let dir = scratch("cli-path");
     let said = ok(&dir, &["start"], None);
     assert!(
-        said.contains(gil::STATE_PATH),
+        mentions_path(&said, gil::STATE_PATH),
         "어디에 눕혔는지 말하지 않는다:\n{said}"
     );
     assert!(dir.join(gil::STATE_PATH).exists(), "말한 자리에 파일이 없다");
@@ -490,6 +495,22 @@ fn a_walk_is_continued_from_a_folder_below_it() {
     assert!(told.contains("이야기가 설명 없이 읽히는가"), "적은 것이 딴 데로 갔다:\n{told}");
 }
 
+/// `response` 를 두 번 적은 Report 는 거절되고 Question 은 열린 채다 (#243). 응답 하나로
+/// 다시 내면 같은 Question 이 닫히고, 새 프로세스의 `gil context` 가 그 값을 읽는다.
+#[test]
+fn a_report_with_a_field_written_twice_closes_nothing() {
+    let dir = scratch("cli-duplicate-field");
+    ok(&dir, &["start"], None);
+    open_action(&dir, "question");
+    let before = std::fs::read(dir.join(gil::STATE_PATH)).unwrap();
+    let said = refused(&dir, &["close"], Some("question: Which sample?\nchoices: A / B\nresponse: FIRST_ANSWER_A\nresponse: SECOND_ANSWER_B\n"));
+    assert!(said.contains("4번째 줄") && said.contains("response") && said.contains("3번째 줄"), "{said}");
+    assert_eq!(std::fs::read(dir.join(gil::STATE_PATH)).unwrap(), before, "nothing was closed");
+    ok(&dir, &["close"], Some("question: Which sample?\nchoices: A / B\nresponse: SECOND_ANSWER_B\n"));
+    let context = ok(&dir, &["context"], None);
+    assert!(context.contains("SECOND_ANSWER_B") && !context.contains("FIRST_ANSWER_A"), "{context}");
+}
+
 #[test]
 fn walking_from_below_does_not_leave_a_second_walk() {
     // 걷기가 둘이 되면 사고의 기록이 조용히 갈린다 — 마찰이 아니라 사고다.
@@ -509,7 +530,7 @@ fn starting_below_an_existing_walk_is_refused_and_says_where_it_is() {
 
     let said = refused(&deep, &["start"], None);
     assert!(
-        said.contains(gil::STATE_PATH),
+        mentions_path(&said, gil::STATE_PATH),
         "이미 있는 걷기가 어느 파일인지 말하지 않는다:\n{said}"
     );
     // **어느 파일인지는 말하되 집 이름은 적지 않는다.** 그 한 줄이 화면·기록·대화로 옮겨 간다.
@@ -536,7 +557,7 @@ fn a_walk_that_is_not_here_says_where_it_is() {
 
     let from_below = ok(&deep, &["status"], None);
     assert!(
-        from_below.contains(gil::STATE_PATH),
+        mentions_path(&from_below, gil::STATE_PATH),
         "다른 자리의 걷기를 이어 걸으면서 어느 것인지 말하지 않는다:\n{from_below}"
     );
     // 위에 있다는 사실이 남아야 한다 — 그것이 이 줄을 쓰는 이유다.
@@ -810,7 +831,7 @@ fn an_earlier_format_is_not_silently_ignored() {
     for args in [&["status"][..], &["story"][..], &["start"][..]] {
         let said = refused(&dir, args, None);
         assert!(
-            said.contains(gil::LEGACY_WALK_PATH),
+            mentions_path(&said, gil::LEGACY_WALK_PATH),
             "gil {args:?} 가 앞 형식을 말하지 않는다:\n{said}"
         );
     }
@@ -1215,6 +1236,67 @@ fn the_whole_path_from_start_to_an_experiment_works_across_processes() {
     let told = ok(&dir, &["story"], None);
     assert!(told.contains("Cycle 1 · interview"), "{told}");
     assert!(told.contains("Cycle 2 · experiment"), "{told}");
+}
+
+#[test]
+fn experiment_setup_requires_a_problem_criterion_and_hypothesis_before_verify() {
+    let dir = scratch("cli-experiment-setup-fields");
+    bootstrap(&dir);
+    let path = dir.join(gil::STATE_PATH);
+    for (kind, body, fields) in [
+        ("define", DEFINE, &["problem", "success_condition"][..]),
+        ("hypothesis", HYPOTHESIS, &["hypothesis"][..]),
+    ] {
+        open_action(&dir, kind);
+        let before = std::fs::read(&path).unwrap();
+        for field in fields {
+            let original = body.lines().find(|line| line.starts_with(&format!("{field}:"))).unwrap();
+            let missing = body.replace(original, &format!("{field}:  \t　"));
+            let rejection = refused(&dir, &["close"], Some(&missing));
+            assert!(rejection.contains(field) && rejection.contains("비워 둘 수 없다"), "{rejection}");
+            assert_eq!(std::fs::read(&path).unwrap(), before);
+        }
+        let mut legacy = gil::load(common::spec(), &path).unwrap();
+        ok(&dir, &["close"], Some(body));
+
+        let mut old_report = gil::Report::parse(body).unwrap();
+        for field in fields { old_report = old_report.with(*field, ""); }
+        legacy.close_action_step(old_report).unwrap();
+        gil::save(&legacy, &path).unwrap();
+        let stored = std::fs::read(&path).unwrap();
+        ok(&dir, &["context"], None);
+        assert_eq!(std::fs::read(&path).unwrap(), stored);
+    }
+    open_action(&dir, "verify");
+}
+
+#[test]
+fn synthesis_requires_a_statement_on_new_closes_and_preserves_legacy_records() {
+    let dir = scratch("cli-synthesis-statement");
+    ok(&dir, &["start"], None);
+    for (kind, report) in [("question", QUESTION), ("interpretation", INTERPRETATION)] {
+        open_action(&dir, kind);
+        ok(&dir, &["close"], Some(report));
+    }
+    open_action(&dir, "synthesis");
+    let path = dir.join(gil::STATE_PATH);
+    let before = std::fs::read(&path).unwrap();
+    let (_, fields) = SYNTHESIS.split_once('\n').unwrap();
+    for (blank, approved) in [("", "yes"), ("  \t　", "yes"), ("", "no")] {
+        let fields = fields.replace("approved: yes", &format!("approved: {approved}"));
+        let rejected = refused(&dir, &["close"], Some(&format!("statement: {blank}\n{fields}")));
+        assert!(rejected.contains("statement") && rejected.contains("비워 둘 수 없다"), "{rejected}");
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+    let mut legacy = gil::load(common::spec(), &path).unwrap();
+    ok(&dir, &["close"], Some(SYNTHESIS));
+
+    legacy.close_action_step(gil::Report::parse(SYNTHESIS).unwrap().with("statement", "")).unwrap();
+    gil::save(&legacy, &path).unwrap();
+    let stored = std::fs::read(&path).unwrap();
+    ok(&dir, &["context"], None);
+    assert_eq!(std::fs::read(&path).unwrap(), stored);
+    open_action(&dir, "outcome");
 }
 
 #[test]
@@ -2099,7 +2181,7 @@ fn what_gil_says_never_carries_the_project_root() {
 
     // 그러면서 **무엇인지**는 남는다 — 사라지면 다음 행동을 고를 수 없다.
     let started = ok(&scratch("cli-said-three"), &["start"], None);
-    assert!(started.contains(gil::STATE_PATH), "기록이 무엇인지 말하지 않는다:\n{started}");
+    assert!(mentions_path(&started, gil::STATE_PATH), "기록이 무엇인지 말하지 않는다:\n{started}");
     let below_said = ok(&below(&one), &["status"], None);
     assert!(below_said.contains(".."), "기록이 여기 없다는 사실이 사라졌다:\n{below_said}");
 }

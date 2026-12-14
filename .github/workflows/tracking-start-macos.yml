@@ -53,7 +53,37 @@ permissions:
   contents: read
 
 jobs:
+  # Decides whether this pull request needs the macOS job below (tools/ci/needs-macos.mjs,
+  # tools/ci/CHAIN-CORE-TIMING.md §12): it runs when a changed file can behave differently on macOS
+  # or is an input of that job; a change of OS-neutral logic is checked on Linux. A manual run
+  # always runs it.
+  macos-scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24 (same pin as the Preview and Chain jobs)
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Does a changed file need macOS?
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then echo 'run=true' >> "$GITHUB_OUTPUT"; exit 0; fi
+          base="$(git merge-base "$BASE" "$HEAD")"
+          git diff --name-only "$base" "$HEAD" > "$RUNNER_TEMP/changed.txt"
+          node tools/ci/needs-macos.mjs first-start "$base" < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+
   first-start-macos:
+    needs: macos-scope
+    if: needs.macos-scope.outputs.run == 'true'
     runs-on: macos-15
     # Cold build each run (no dependency cache): two feature sets, each compiled once for its tests and
     # all targets, plus the UI rebuild and one headless browser check.
@@ -129,9 +159,9 @@ jobs:
           test "$head" = "$EVENT_HEAD_SHA"
           test "$(printf '%s\n' "$trees" | grep -c .)" = 1
           test "$trees" = "$(git rev-parse 'HEAD^{tree}')"
-          # This candidate line is a chain of single-parent commits; a merge-commit head would need this
-          # check reconsidered. No particular parent SHA is required here.
-          test "$parent_count" = 1
+          # The parents are recorded above but not required: a PR branch may bring main in with a merge
+          # commit, and that head is still the exact candidate tested here. No parent SHA or count is
+          # required.
           test -z "$(git status --porcelain)"
           test "$(uname -m)" = arm64
           test "$(command -v node)" = "$NODE_BIN_EXPECTED"
@@ -177,7 +207,7 @@ jobs:
 
       - name: "[tracking-policy] start preparation 43 + MCP start 4 unit tests, exact by name prefix"
         run: |
-          node tools/ci/tracking-start/expect-test-groups.mjs 'start_prep::tests::=43' 'mcp::start::tests::=4' -- cargo test --locked -p gil --features tracking-policy --lib -- start_prep::tests:: mcp::start::tests::
+          node tools/ci/tracking-start/expect-test-groups.mjs 'start_prep::tests::=44' 'mcp::start::tests::=4' -- cargo test --locked -p gil --features tracking-policy --lib -- start_prep::tests:: mcp::start::tests::
       - name: "[tracking-policy] first start over the real Unix stdio process, exactly 4 (synthetic projects and records)"
         run: |
           node tools/ci/tracking-start/expect-test-groups.mjs '*=4' -- cargo test --locked -p gil --features tracking-policy --test tracking_start
@@ -217,7 +247,7 @@ jobs:
 
       - name: "[tracking-policy,approved-plan,visual-authoring,product-safety] start preparation 43 + MCP start 4 unit tests, exact by name prefix"
         run: |
-          node tools/ci/tracking-start/expect-test-groups.mjs 'start_prep::tests::=43' 'mcp::start::tests::=4' -- cargo test --locked -p gil --features tracking-policy,approved-plan,visual-authoring,product-safety --lib -- start_prep::tests:: mcp::start::tests::
+          node tools/ci/tracking-start/expect-test-groups.mjs 'start_prep::tests::=44' 'mcp::start::tests::=4' -- cargo test --locked -p gil --features tracking-policy,approved-plan,visual-authoring,product-safety --lib -- start_prep::tests:: mcp::start::tests::
       - name: "[tracking-policy,approved-plan,visual-authoring,product-safety] first start over the real Unix stdio process, exactly 4 (synthetic projects and records)"
         run: |
           node tools/ci/tracking-start/expect-test-groups.mjs '*=4' -- cargo test --locked -p gil --features tracking-policy,approved-plan,visual-authoring,product-safety --test tracking_start

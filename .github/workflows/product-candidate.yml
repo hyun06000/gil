@@ -49,11 +49,56 @@ on:
       - '.github/workflows/product-candidate.yml'
   workflow_dispatch:
     inputs:
+      harbor_benchmark:
+        description: 'Run only the Harbor GIL benchmark (one task)'
+        type: boolean
+        required: false
+        default: false
+      harbor_model:
+        description: 'Harbor preset: CSV model or paired Terminal-Bench pilot'
+        type: choice
+        options: [luna, qwen, terminal-bench-pair, terminal-bench-audit, three-cpu]
+        default: luna
+      cpu_task:
+        description: 'Three-CPU preset: optional single-task selection'
+        type: choice
+        options: [all, ks-solver-cpp, vf2-speedup-networkx, react-lead-form]
+        default: all
+      cpu_arm:
+        description: 'Three-CPU preset: optional single arm'
+        type: choice
+        options: [both, 'on', 'off', 'mcp', 'codex', 'codex-gil', 'codex-gil-user']
+        default: both
+      cpu_codex_model:
+        description: 'Three-CPU preset, codex arms: the model Codex runs (OpenAI model id)'
+        required: false
+        default: 'gpt-5.6-luna'
+        type: string
+      cpu_trials:
+        description: 'Three-CPU preset: independent trials per task and arm'
+        type: choice
+        options: ['1', '3', '5']
+        default: '1'
+      cpu_timeout_multiplier:
+        description: 'Three-CPU preset: Harbor agent timeout multiplier (0.0417 = 20 min of the 8 h tasks, enough to read the Survey, the Explore and the first plan; 0.0625 = 30 min, enough to read the first plan and the first Outcomes; 0.125 = 1 h; 0.1875 = 90 min, past which the six read trials showed nothing new; 0.6875 = 5.5 h, the most a hosted 6 h job holds)'
+        type: choice
+        options: ['0.0417', '0.0625', '0.125', '0.1875', '0.6875']
+        default: '0.125'
+      cpu_budget_usd:
+        description: 'Three-CPU preset: estimated model cost at which one trial stops asking (USD)'
+        required: false
+        default: '5'
+        type: string
       unsigned_preview_version:
         description: 'Optional X.Y.Z-preview.N stamp compiled into the Core; no publication or installation'
         required: false
         default: ''
         type: string
+      linux_profile:
+        description: 'Linux archive profile: product (development, not publishable) or exploration-flow (the unsigned preview, same features as the macOS preview)'
+        type: choice
+        options: [product, exploration-flow]
+        default: product
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -68,6 +113,7 @@ env:
 
 jobs:
   linux-x64-product:
+    if: ${{ !inputs.harbor_benchmark }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -136,7 +182,7 @@ jobs:
       # the Linux per-user placement rule (compiled on every Unix) and the explicit format transition.
       - name: "[product] lib groups, exact by name prefix (start kind 8, preparation 43, MCP start 4, scope change 24, MCP scope 2, baseline retry 37, user placement 9, format transition 7)"
         run: |
-          node tools/ci/tracking-start/expect-test-groups.mjs 'mcp::start_kind::tests::=8' 'start_prep::tests::=43' 'mcp::start::tests::=4' 'scope_change::tests::=24' 'mcp::scope::tests::=2' 'artifact::tracking_record::baseline_retry_tests::=37' 'install::user_place::tests::=9' 'session::format_transition::tests::=7' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --lib -- mcp::start_kind::tests:: start_prep::tests:: mcp::start::tests:: scope_change::tests:: mcp::scope::tests:: artifact::tracking_record::baseline_retry_tests:: install::user_place::tests:: session::format_transition::tests:: --test-threads=1
+          node tools/ci/tracking-start/expect-test-groups.mjs 'mcp::start_kind::tests::=8' 'start_prep::tests::=44' 'mcp::start::tests::=4' 'scope_change::tests::=24' 'mcp::scope::tests::=2' 'artifact::tracking_record::baseline_retry_tests::=37' 'install::user_place::tests::=9' 'session::format_transition::tests::=7' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --lib -- mcp::start_kind::tests:: start_prep::tests:: mcp::start::tests:: scope_change::tests:: mcp::scope::tests:: artifact::tracking_record::baseline_retry_tests:: install::user_place::tests:: session::format_transition::tests:: --test-threads=1
       - name: "[product] start-kind selection over the real stdio process, exactly 6"
         run: node tools/ci/tracking-start/expect-test-groups.mjs '*=6' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test unified_start
       - name: "[product] tracked-scope start (4) and same-Chain scope change (6) over the real stdio process, exploration contract"
@@ -157,6 +203,10 @@ jobs:
       # including the approved recovery after a state save followed by process death (debug failpoint).
       - name: "[product] approval wire, product restore protection and closed-failure preservation over the real stdio process, at least 12 on Linux"
         run: node tools/ci/expect-tests.mjs 12 cargo test --locked -p gil --no-fail-fast --features "$GIL_PRODUCT_FEATURES" --test approved_plan_wire_wave1 --test chain_recovery_preservation
+      # No Monitor and no person: the runner's answers are recorded as unattended_runner, never as a Monitor button.
+      # Two of the six go back in a tracked-scope project, one of them across a process death (debug failpoint).
+      - name: "[product] unattended session and tracked-scope recovery over the real stdio process (6)"
+        run: node tools/ci/expect-tests.mjs 6 cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test unattended_session
       - name: "[product] compile all Core targets (compile evidence only, not execution)"
         run: cargo build --locked -p gil --all-targets --features "$GIL_PRODUCT_FEATURES"
       # The Plugin's Core locator (core.test.mjs) finds the Core bundled for macOS or Windows and answers
@@ -200,6 +250,7 @@ jobs:
       - name: Build, package and verify the Linux install archive through its own bytes (no publication)
         env:
           GIL_PREVIEW_VERSION: ${{ inputs.unsigned_preview_version }}
+          GIL_LINUX_PROFILE: ${{ inputs.linux_profile || 'product' }}
         run: node distribution/product/build.mjs target/product-linux-x64
       - name: Install the pinned Playwright (exact lock) and its pinned headless Chromium into a fresh directory
         env:
@@ -232,7 +283,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1, Node 24
         with:
           archive: true # Keep the tar, checksum and evidence together; not direct-file publication.
-          name: gil-linux-x64-DEVELOPMENT-${{ github.event.pull_request.head.sha || github.sha }}
+          name: gil-linux-x64-${{ inputs.linux_profile == 'exploration-flow' && 'UNSIGNED-PREVIEW' || 'DEVELOPMENT' }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             target/product-linux-x64/gil-linux-x64.tar.gz
             target/product-linux-x64/SHA256SUMS
@@ -242,7 +293,38 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Decides whether this pull request needs the macOS job below (tools/ci/needs-macos.mjs,
+  # tools/ci/CHAIN-CORE-TIMING.md §12): it runs when a changed file can behave differently on macOS
+  # or is an input of that job; a change of OS-neutral logic is checked on Linux. A manual run
+  # always runs it.
+  macos-scope:
+    if: ${{ !inputs.harbor_benchmark }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24 (same pin as the Preview and Chain jobs)
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Does a changed file need macOS?
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then echo 'run=true' >> "$GITHUB_OUTPUT"; exit 0; fi
+          base="$(git merge-base "$BASE" "$HEAD")"
+          git diff --name-only "$base" "$HEAD" > "$RUNNER_TEMP/changed.txt"
+          node tools/ci/needs-macos.mjs product "$base" < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+
   macos-arm64-product:
+    needs: macos-scope
+    if: needs.macos-scope.outputs.run == 'true'
     runs-on: macos-15
     timeout-minutes: 90
     env:
@@ -304,7 +386,7 @@ jobs:
       # the Linux per-user placement rule (compiled on every Unix) and the explicit format transition.
       - name: "[product] lib groups, exact by name prefix (start kind 8, preparation 43, MCP start 4, scope change 24, MCP scope 2, baseline retry 37, user placement 9, format transition 7)"
         run: |
-          node tools/ci/tracking-start/expect-test-groups.mjs 'mcp::start_kind::tests::=8' 'start_prep::tests::=43' 'mcp::start::tests::=4' 'scope_change::tests::=24' 'mcp::scope::tests::=2' 'artifact::tracking_record::baseline_retry_tests::=37' 'install::user_place::tests::=9' 'session::format_transition::tests::=7' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --lib -- mcp::start_kind::tests:: start_prep::tests:: mcp::start::tests:: scope_change::tests:: mcp::scope::tests:: artifact::tracking_record::baseline_retry_tests:: install::user_place::tests:: session::format_transition::tests:: --test-threads=1
+          node tools/ci/tracking-start/expect-test-groups.mjs 'mcp::start_kind::tests::=8' 'start_prep::tests::=44' 'mcp::start::tests::=4' 'scope_change::tests::=24' 'mcp::scope::tests::=2' 'artifact::tracking_record::baseline_retry_tests::=37' 'install::user_place::tests::=9' 'session::format_transition::tests::=7' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --lib -- mcp::start_kind::tests:: start_prep::tests:: mcp::start::tests:: scope_change::tests:: mcp::scope::tests:: artifact::tracking_record::baseline_retry_tests:: install::user_place::tests:: session::format_transition::tests:: --test-threads=1
       - name: "[product] start-kind selection over the real stdio process, exactly 6"
         run: node tools/ci/tracking-start/expect-test-groups.mjs '*=6' -- cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test unified_start
       - name: "[product] tracked-scope start (4) and same-Chain scope change (6) over the real stdio process, exploration contract"
@@ -322,6 +404,10 @@ jobs:
           node tools/ci/expect-tests.mjs 1 cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test mcp visual_start_preserves_existing_and_partial_records_and_survives_response_loss -- --exact
       - name: "[product] approval wire, product restore protection and closed-failure preservation over the real stdio process, at least 15"
         run: node tools/ci/expect-tests.mjs 15 cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test approved_plan_wire_wave1 --test chain_recovery_preservation
+      # No Monitor and no person: the runner's answers are recorded as unattended_runner, never as a Monitor button.
+      # Two of the six go back in a tracked-scope project, one of them across a process death (debug failpoint).
+      - name: "[product] unattended session and tracked-scope recovery over the real stdio process (6)"
+        run: node tools/ci/expect-tests.mjs 6 cargo test --locked -p gil --features "$GIL_PRODUCT_FEATURES" --test unattended_session
       - name: "[product] compile all Core targets (compile evidence only, not execution)"
         run: cargo build --locked -p gil --all-targets --features "$GIL_PRODUCT_FEATURES"
       - name: Prepare fresh output parent
@@ -374,4 +460,196 @@ jobs:
             target/product-macos-arm64/provenance.json
             target/product-macos-arm64/monitor-returned.html
           if-no-files-found: error
+          retention-days: 7
+
+  harbor-benchmark:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.harbor_benchmark && (inputs.harbor_model == 'luna' || inputs.harbor_model == 'qwen') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the product CLI and install Harbor in a temporary environment
+        run: |
+          cargo build --locked -p gil --features "$GIL_PRODUCT_FEATURES" --bin gil
+          python3 -m venv "$RUNNER_TEMP/harbor-venv"
+          "$RUNNER_TEMP/harbor-venv/bin/pip" install 'harbor==0.27.0'
+      - name: Run one isolated Harbor trial and require verifier reward 1
+        env:
+          GIL_HARBOR_MODEL: ${{ inputs.harbor_model }}
+          GIL_HARBOR_API_KEY: ${{ inputs.harbor_model == 'luna' && secrets.OPENAI_API_KEY || '' }}
+        run: |
+          export PATH="$RUNNER_TEMP/harbor-venv/bin:$PATH"
+          tools/benchmark/harbor/run.sh target/debug/gil "$RUNNER_TEMP/harbor-results"
+      - name: Preserve the trial record and verifier result
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: harbor-model-result
+          path: |
+            ${{ runner.temp }}/harbor-results/**/result.json
+            ${{ runner.temp }}/harbor-results/**/agent/luna-usage.json
+            ${{ runner.temp }}/harbor-results/**/agent/observation.json
+            ${{ runner.temp }}/harbor-results/**/agent/gil-result.json
+            ${{ runner.temp }}/harbor-results/**/verifier/test-stdout.txt
+            ${{ runner.temp }}/harbor-results/**/verifier/reward.txt
+          retention-days: 7
+          if-no-files-found: warn
+
+  terminal-bench:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.harbor_benchmark && inputs.harbor_model == 'terminal-bench-pair' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: ['on', 'off']
+    env:
+      TB_ARM: ${{ matrix.arm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build static GIL for the task image
+        if: matrix.arm == 'on'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          # Release: the product ships optimized. Unoptimized, every GIL call that observes the folder
+          # took seconds once a trial installed packages in it (2026-11-29).
+          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES" --target x86_64-unknown-linux-musl --bin gil
+      - name: Install Harbor
+        run: |
+          python3 -m venv "$RUNNER_TEMP/harbor"
+          "$RUNNER_TEMP/harbor/bin/pip" install --quiet harbor==0.27.0
+      - name: Run and grade the pinned sound-change task
+        env:
+          GIL_HARBOR_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/gil
+          PYTHONUNBUFFERED: '1'
+        run: |
+          export PATH="$RUNNER_TEMP/harbor/bin:$PATH"
+          tools/benchmark/harbor/tb41/run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: tb41-${{ matrix.arm }}
+          path: ${{ runner.temp }}/tb41-${{ matrix.arm }}/${{ matrix.arm }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  comparison-dashboard:
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.harbor_benchmark && inputs.harbor_model == 'terminal-bench-pair' }}
+    needs: terminal-bench
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Collect arm reports and render the dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/pair" "$RUNNER_TEMP/dashboard"
+          gh run download "$GITHUB_RUN_ID" --pattern 'tb41-*' --dir "$RUNNER_TEMP/pair" || echo "Arm report unavailable"
+          python3 tools/benchmark/harbor/tb41/dashboard.py "$RUNNER_TEMP/pair" "$RUNNER_TEMP/dashboard"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: terminal-bench-dashboard
+          path: ${{ runner.temp }}/dashboard
+          retention-days: 7
+
+  submission-audit:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.harbor_benchmark && inputs.harbor_model == 'terminal-bench-audit' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run empty and reference submissions through the official verifier
+        run: |
+          python3 -m venv "$RUNNER_TEMP/harbor"
+          export PATH="$RUNNER_TEMP/harbor/bin:$PATH"
+          pip install --quiet harbor==0.27.0
+          TB_ARM=empty tools/benchmark/harbor/tb41/run.sh
+          TB_ARM=reference tools/benchmark/harbor/tb41/run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: submission-audit
+          path: |
+            ${{ runner.temp }}/tb41-empty/empty.json
+            ${{ runner.temp }}/tb41-reference/reference.json
+          retention-days: 7
+
+  three-cpu:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.harbor_benchmark && inputs.harbor_model == 'three-cpu' }}
+    runs-on: ubuntu-24.04
+    # A hosted job stops at 6 h; the longest agent timeout offered above leaves room for build and grading.
+    timeout-minutes: ${{ inputs.cpu_timeout_multiplier == '0.6875' && 360 || inputs.cpu_timeout_multiplier == '0.1875' && 130 || 95 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: ${{ fromJSON(inputs.cpu_arm == 'on' && '["on"]' || inputs.cpu_arm == 'off' && '["off"]' || inputs.cpu_arm == 'mcp' && '["mcp"]' || inputs.cpu_arm == 'codex' && '["codex"]' || inputs.cpu_arm == 'codex-gil' && '["codex-gil"]' || inputs.cpu_arm == 'codex-gil-user' && '["codex-gil-user"]' || '["on","off"]') }}
+        trial: ${{ fromJSON(inputs.cpu_trials == '5' && '[1,2,3,4,5]' || inputs.cpu_trials == '3' && '[1,2,3]' || '[1]') }}
+        task: ${{ fromJSON(inputs.cpu_task == 'ks-solver-cpp' && '["ks-solver-cpp"]' || inputs.cpu_task == 'vf2-speedup-networkx' && '["vf2-speedup-networkx"]' || inputs.cpu_task == 'react-lead-form' && '["react-lead-form"]' || '["react-lead-form","ks-solver-cpp","vf2-speedup-networkx"]') }}
+    env:
+      TB_TASK: ${{ matrix.task }}
+      TB_ARM: ${{ matrix.arm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build static GIL for the task image
+        if: matrix.arm != 'off' && matrix.arm != 'codex'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          # Release: the product ships optimized. Unoptimized, every GIL call that observes the folder
+          # took seconds once a trial installed packages in it (2026-11-29).
+          # world-cycles: the Mac preview's world Cycles (spec/proposals/World_Survey_Exploring_Cycles_v0.1.md);
+          # every new project begins with a Survey. The product candidate does not have it.
+          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES,world-cycles" --target x86_64-unknown-linux-musl --bin gil
+      - name: Install Harbor
+        run: |
+          python3 -m venv "$RUNNER_TEMP/harbor"
+          "$RUNNER_TEMP/harbor/bin/pip" install --quiet harbor==0.27.0
+      - name: Run and grade the pinned CPU task
+        env:
+          GIL_HARBOR_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TB_GIL_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/gil
+          PYTHONUNBUFFERED: '1'
+          TB_BUDGET_USD: ${{ inputs.cpu_budget_usd }}
+          TB_CODEX_MODEL: ${{ inputs.cpu_codex_model }}
+          TB_TIMEOUT_MULTIPLIER: ${{ inputs.cpu_timeout_multiplier }}
+        run: |
+          export PATH="$RUNNER_TEMP/harbor/bin:$PATH"
+          tools/benchmark/harbor/tb41/coding_run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: cpu-${{ matrix.task }}-${{ matrix.arm }}${{ matrix.trial != 1 && format('-t{0}', matrix.trial) || '' }}
+          path: |
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/${{ matrix.arm }}.json
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/transcript.jsonl
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/transcript.html
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/gil-interrupted.tgz
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/gil-record.tgz
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/live.jsonl
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/result.json
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/*.log
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/*.json
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/*.jsonl
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/*.txt
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/*.log
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/agent/sessions/**
+            ${{ runner.temp }}/tb41-${{ matrix.arm }}/pair/*/verifier/**
+          if-no-files-found: warn
           retention-days: 7

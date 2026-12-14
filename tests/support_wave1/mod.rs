@@ -8,6 +8,8 @@
 //! Windows fixture helper tests/mcp.rs::product_state_path; nothing hard-codes `.gil/state.yaml`
 //! at the project root.
 #![allow(dead_code)]
+#[path = "../body_shim.rs"]
+pub mod body_shim;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -113,7 +115,7 @@ pub struct Client {
 }
 
 /// Build the isolated child environment. Only system essentials come from the parent.
-fn isolated_command(settings: &Path) -> Command {
+pub fn isolated_command(settings: &Path) -> Command {
     let home = private_home(settings);
     let local = private_local_app_data(settings);
     std::fs::create_dir_all(&home).expect("isolated home");
@@ -190,6 +192,7 @@ impl Client {
         }
     }
     pub fn request(&mut self, method: &str, params: Value) -> Value {
+        let params = body_shim::tool_call(method, params);
         let id = self.next;
         self.next += 1;
         self.send(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}));
@@ -214,6 +217,7 @@ impl Client {
         self.request("tools/call", json!({"name":name,"arguments":arguments}))
     }
     pub fn call_expecting_crash(&mut self, name: &str, arguments: Value) {
+        let arguments = body_shim::objects(name, arguments);
         let id = self.next; self.next += 1;
         self.send(&json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":name,"arguments":arguments}}));
         let deadline = std::time::Instant::now() + FRAME_TIMEOUT;
@@ -320,4 +324,18 @@ pub fn verify_args(root: &Path, step: &str, report: &str) -> Value {
     } else {
         json!({"project_root":root,"report":report})
     }
+}
+
+/// The agent's `gil_revisit` after a closed failure: nobody approves it. The recovery's own result
+/// (state, changes, archive, approval_source) is printed in the receipt; it is lifted into
+/// `structuredContent` here so a test reads it as one value. A refusal is returned as it came.
+pub fn revisit(c: &mut Client, root: &Path) -> Value {
+    let mut frame = c.call("gil_revisit", json!({"project_root": root}));
+    if is_ok(&frame) {
+        let said = frame["result"]["structuredContent"]["said"].as_str().unwrap_or_default().to_owned();
+        if let Some(result) = said.lines().find(|line| line.starts_with('{')).and_then(|line| serde_json::from_str::<Value>(line).ok()) {
+            frame["result"]["structuredContent"] = result;
+        }
+    }
+    frame
 }
