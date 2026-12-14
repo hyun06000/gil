@@ -17,12 +17,15 @@
 
 <div align="center">
 
+**[인터랙티브 데모 체험하기](https://hyun06000.github.io/gil/)**<br>
+<sub>포스터를 잘못 자른 뒤 원본을 복구하고 두 시도를 비교해 보세요. 설치가 필요 없으며 화면은 영어로 표시됩니다.</sub>
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
 [![MCP: Codex | Claude Desktop](https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20Desktop-2563C9)](#설치)
 [![Glama: MCP server listing](https://img.shields.io/badge/Glama-MCP%20server-0E1618)](https://glama.ai/mcp/servers/hyun06000/gil)
 
-[설치](#설치) · [이렇게 씁니다](#이렇게-씁니다) · [작동 방식](#작동-방식) · [English](README.md)
+[WHY GIL?](docs/WHY-GIL.ko.md) · [설치](#설치) · [이렇게 씁니다](#이렇게-씁니다) · [작동 방식](#작동-방식) · [English](README.md)
 
 </div>
 
