@@ -180,6 +180,18 @@ test('a current.chain_ref missing from the list is reported, not patched over', 
   assert.equal(chainContrast(view), '');
 });
 
+test('an inconclusive Cycle verdict has its own word in every language, apart from success and failure', () => {
+  for (const locale of LOCALES) {
+    setLocale(locale);
+    const said = verdictText('inconclusive');
+    assert.ok(said.endsWith('(inconclusive)') && said !== 'inconclusive', `${locale}: ${said}`);
+    assert.notEqual(said.split(' (')[0], verdictText('failure').split(' (')[0], locale);
+    assert.notEqual(said.split(' (')[0], verdictText('success').split(' (')[0], locale);
+  }
+  setLocale('ko');
+  assert.equal(verdictText('inconclusive'), '판정 불가 (inconclusive)');
+});
+
 test('unknown verdict values are shown as stored; every language has a non-empty Chain line', () => {
   assert.equal(verdictText('odd'), 'odd');
   assert.equal(verdictText(null), '');

@@ -322,6 +322,7 @@ export default {
   "ui.world_warning.unknown": "The file state could not be checked{reason}",
   "ui.verdict.success": "Success",
   "ui.verdict.failure": "Success not confirmed",
+  "ui.verdict.inconclusive": "Could not be judged",
   "ui.cycle_report_aria": "{cycle} cycle report",
   "ui.fold_aria": "Collapse {cycle} — hides {n} Step(s)",
   "ui.collapsed_aria": "{cycle} — collapsed. {n} Step(s). Press to expand",

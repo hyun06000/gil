@@ -322,6 +322,7 @@ export default {
   "ui.world_warning.unknown": "ファイルの状態を確認できませんでした{reason}",
   "ui.verdict.success": "成功",
   "ui.verdict.failure": "成功未確認",
+  "ui.verdict.inconclusive": "判定不能",
   "ui.cycle_report_aria": "{cycle} サイクル報告書",
   "ui.fold_aria": "{cycle} を畳む — Step {n} 件を隠す",
   "ui.collapsed_aria": "{cycle} — 畳まれている。Step {n} 件。押すと広がる",

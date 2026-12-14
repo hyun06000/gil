@@ -152,9 +152,13 @@ wire_words! {
     }
 
     /// 닫힌 Cycle 의 판정.
+    ///
+    /// `inconclusive` 는 Chain 안의 Experiment 가 판정할 것을 관측하지 못했을 때 Core 가 적는
+    /// 셋째 판정이다(`rules::INCONCLUSIVE`). 실패가 아니다 — 성공도 실패도 확인되지 않았다.
     VerdictV1 {
         Success => "success",
         Failure => "failure",
+        Inconclusive => "inconclusive",
     }
 
     /// 그때 적어 둔 다음 방향. **지금의 행동이 아니다.**
@@ -1070,7 +1074,9 @@ mod tests {
         assert_eq!(interview_question(&crate::InterviewQuestion::Asking).question, None);
 
         // 두 낱말 표는 Grammar 가 허용하는 글자와 짝이 맞는다.
-        assert_eq!(VerdictV1::ALL.len(), 2);
+        assert_eq!(VerdictV1::ALL.len(), 3);
+        // Core 가 Chain 안의 Experiment 에 적는 셋째 판정도 이 표에 있다.
+        assert_eq!(verdict("cycle:C1", crate::rules::INCONCLUSIVE).expect("아는 낱말"), VerdictV1::Inconclusive);
         for (word, value) in VerdictV1::ALL_WORDS {
             assert_eq!(verdict("cycle:C1", word).expect("아는 낱말"), *value);
         }
@@ -1080,7 +1086,7 @@ mod tests {
         }
         // 그리고 **모르는 낱말은 지어내지 않고 거절한다.**
         assert!(matches!(
-            verdict("cycle:C9", "inconclusive"),
+            verdict("cycle:C9", "undecided"),
             Err(ViewError::UnknownVerdict { .. })
         ));
         assert!(matches!(

@@ -252,6 +252,8 @@ button, select { font: inherit; color: inherit; }
               font-size: 9px; font-weight: var(--gil-w-medium); line-height: 1; letter-spacing: .02em;
               white-space: nowrap; pointer-events: none; }
 .node.cycle[data-verdict="failure"] { border-color: var(--gil-danger); }
+/* 판정할 수 없었던 Cycle 은 실패가 아니다 — 경고 색의 점선으로 성공·실패와 가른다. */
+.node.cycle[data-verdict="inconclusive"] { border-color: var(--gil-warn-line); border-style: dashed; }
 .node.cycle[aria-selected="true"] { border-color: var(--gil-fg); border-style: solid; }
 
 /* Cycle report hit target is behind Step nodes; fold remains independent. */
