@@ -14,6 +14,8 @@
 //! - a tracked-scope project goes back inside its approved scope: tracked files return to the target
 //!   Cycle's world while excluded paths, a link inside an excluded folder and the policy file stay
 //!   as they are, and a recovery cut by process death rolls back and resumes.
+//! - (tracked-scope builds with the world-first add-on) a tracked-scope start the user chose to begin
+//!   with a Survey keeps that choice through the preparation and opens a Survey once approved.
 //!
 //! Not covered: a recovery after the tracked scope changed (refused by the Core; no test here).
 //!
@@ -199,6 +201,7 @@ fn the_choice_without_a_headless_display_serves_nothing() {
 }
 
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_plan_is_answered_by_the_runner_and_the_agent_goes_back_by_itself() {
     let mut r = rig("unattended-flow", &[("data/dates.csv", "id,date\n1,2026-01-02\n2,02/01/2026\n")], direct_start());
     assert_eq!(pending(&mut r), Vec::<Value>::new(), "a fresh project waits for nothing");
@@ -281,6 +284,32 @@ fn a_tracked_scope_start_is_approved_by_the_runner_and_recorded_as_unattended() 
     assert!(context.contains("cycle:C1") && !hangul(&context), "{context}");
 }
 
+/// A build with the world Cycles begins every new project with a Survey, a tracked-scope start too:
+/// a caller still naming `begin_with: survey` is accepted, an Interview start is refused and changes
+/// nothing, and the scope the runner approves (a dependency folder with a link in it excluded)
+/// creates a Project whose first Cycle is a Survey.
+#[cfg(all(feature = "tracking-policy", feature = "world-cycles", unix))]
+#[test]
+fn a_tracked_scope_start_always_opens_a_survey() {
+    let mut r = rig("unattended-survey", &[("app.py", "print('hi')\n"), ("node_modules/pkg/cli.js", "x\n")],
+        json!({"start_kind":"tracked_scope", "locale":"en"}));
+    fs::create_dir_all(r.root.join("node_modules/.bin")).unwrap();
+    std::os::unix::fs::symlink("../pkg/cli.js", r.root.join("node_modules/.bin/pkg")).unwrap();
+    ok(r.model("gil_start", json!({"start_kind":"tracked_scope", "begin_with":"survey"})), "a caller that still names survey");
+    let ledger = fs::read(r.root.join(".gil/start/preparation.json")).unwrap();
+    refused(r.model("gil_start", json!({"start_kind":"tracked_scope", "begin_with":"interview"})), "an Interview start");
+    assert_eq!(fs::read(r.root.join(".gil/start/preparation.json")).unwrap(), ledger, "a refused start changed the preparation");
+    ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+    let waits = pending(&mut r);
+    let done = ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    assert_eq!(structured(&done)["result"]["phase"], "started", "{done}");
+    let status = ok(r.model("gil_start_status", json!({})), "status after the start");
+    assert!(structured(&status)["next"].as_str().is_some_and(|next| next.starts_with("New Survey")), "{status}");
+    let context = r.context();
+    assert!(context.contains("cycle:C1 · survey"), "{context}");
+    assert!(r.root.join("node_modules/.bin/pkg").symlink_metadata().unwrap().file_type().is_symlink(), "the excluded link is left alone");
+}
+
 /// A tracked-scope project goes back inside its approved scope: the tracked files return to the
 /// target Cycle's world, and nothing the policy excludes — a dependency folder with a link in it,
 /// a secret file, the policy file itself — is created, changed or removed.
@@ -323,6 +352,7 @@ fn tracked_failure(label: &str) -> (Rig, std::collections::BTreeMap<String, Vec<
 
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_tracked_scope_project_goes_back_inside_its_approved_scope_and_leaves_excluded_paths_alone() {
     let (mut r, world_at_c2) = tracked_failure("unattended-tracked-recovery");
     let rules = RULES;
@@ -374,6 +404,7 @@ fn a_tracked_scope_project_goes_back_inside_its_approved_scope_and_leaves_exclud
 /// failed Verify stays on record.
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
     let mut r = rig("unattended-step-revisit", &[("app.py", "print('hi')\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":RULES})), "prepare");
@@ -436,6 +467,7 @@ fn a_failed_hypothesis_goes_back_inside_its_cycle_and_tries_another() {
 /// failed Verify's files stay in the folder and the new Hypothesis closes on them. This works on a
 /// whole-folder project too, where a Step revisit is refused.
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_failed_outcome_keeps_the_world_and_goes_on_with_a_new_hypothesis() {
     let mut r = rig("unattended-carry-forward", &[("app.py", "print('hi')\n")], direct_start());
     interview(&mut r, &["R1"]);
@@ -471,6 +503,7 @@ fn a_failed_outcome_keeps_the_world_and_goes_on_with_a_new_hypothesis() {
 /// (the excluded dependency folder holds a link), and the same approval is then resumed by the model.
 #[cfg(all(feature = "tracking-policy", unix, debug_assertions))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_tracked_scope_recovery_interrupted_by_process_death_rolls_back_and_resumes() {
     let (mut r, world_at_c2) = tracked_failure("unattended-tracked-crash");
     let world_at_c3 = world(&r.root);
@@ -496,6 +529,7 @@ fn a_tracked_scope_recovery_interrupted_by_process_death_rolls_back_and_resumes(
 /// A new Interview approves a second revision of the plan. The plan document GIL saved for the
 /// first revision is its own file: the next Verify finds the second revision's document there.
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn the_saved_plan_document_follows_the_revision_a_new_interview_approved() {
     let mut r = rig("unattended-plan-revision", &[("data/in.txt", "input\n")], direct_start());
     interview(&mut r, &["R1"]);
@@ -522,6 +556,7 @@ fn the_saved_plan_document_follows_the_revision_a_new_interview_approved() {
 /// and was read fourteen times in one trial).
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn answers_say_each_thing_once() {
     let mut r = rig("unattended-concise", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
@@ -581,6 +616,7 @@ fn answers_say_each_thing_once() {
 /// files return to the world of the Cycle it named, and the next Chain starts from there.
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn an_unjudged_result_hands_on_and_a_failed_chain_goes_back_to_a_named_world() {
     let mut r = rig("unattended-report-form", &[("app.py", "print('first')\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
@@ -674,6 +710,7 @@ fn an_unjudged_result_hands_on_and_a_failed_chain_goes_back_to_a_named_world() {
 /// method named there becomes a new item instead of the Chain being closed as a failure.
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure() {
     let mut r = rig("unattended-go-on", &[("app.py", "print('first')\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
@@ -745,6 +782,7 @@ fn an_unsolved_problem_with_a_method_left_goes_on_instead_of_closing_as_failure(
 /// characters is named with the rule, and an evidence file that is not there is said to be not there.
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_bad_item_id_and_a_missing_evidence_file_are_refused_in_plain_words() {
     let mut r = rig("unattended-plain-refusals", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
@@ -790,6 +828,7 @@ fn a_bad_item_id_and_a_missing_evidence_file_are_refused_in_plain_words() {
 /// dozens of consecutive closes (2026-11-27).
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_refused_verify_or_analysis_shows_the_fields_the_exploration_contract_asks_for() {
     let mut r = rig("unattended-skeleton", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
@@ -826,6 +865,7 @@ fn a_refused_verify_or_analysis_shows_the_fields_the_exploration_contract_asks_f
 /// unsolved, a later Interview asks what is untried, and the Chain is not proposed closed as a success.
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
     let mut r = rig("unattended-weaker", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
@@ -904,6 +944,7 @@ fn a_success_weaker_than_the_item_leaves_it_unsolved_and_no_success_close() {
 /// guidance read as "another way to observe", so a failure already observed left nothing to name.
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_failure_seen_on_an_item_is_answered_by_another_way_not_by_none() {
     let mut r = rig("unattended-seen-failure", &[("app.py", "print('hi')\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":RULES})), "prepare");
@@ -964,6 +1005,7 @@ fn a_failure_seen_on_an_item_is_answered_by_another_way_not_by_none() {
 /// (2026-12-06). A VF2 trial delivered a build left in a temp directory and ran at 0.9x.
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn every_experiment_is_asked_where_its_next_question_comes_from_and_what_it_gave_up() {
     let mut r = rig("unattended-direction", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
@@ -1062,6 +1104,7 @@ fn a_wire_refusal_speaks_the_projects_language_and_points_from_a_cycle_to_its_ve
 /// does not close the Chain, needs no whole check yet, and what it named becomes a new item.
 #[cfg(all(feature = "tracking-policy", unix))]
 #[test]
+#[cfg_attr(feature = "world-cycles", ignore = "an Interview-first Chain: a build with the world Cycles begins every new project with a Survey")]
 fn a_closing_interview_with_an_old_whole_check_goes_on_to_run_it_again() {
     let mut r = rig("unattended-stale-whole", &[("data/in.txt", "input\n")], json!({"start_kind":"tracked_scope"}));
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");

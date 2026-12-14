@@ -614,8 +614,8 @@ jobs:
           rustup target add x86_64-unknown-linux-musl
           # Release: the product ships optimized. Unoptimized, every GIL call that observes the folder
           # took seconds once a trial installed packages in it (2026-11-29).
-          # world-cycles: the three-CPU benchmark alone starts each Chain with a Survey and an Explore
-          # (spec/proposals/World_Survey_Exploring_Cycles_v0.1.md); the product candidate does not.
+          # world-cycles: the Mac preview's world Cycles (spec/proposals/World_Survey_Exploring_Cycles_v0.1.md);
+          # every new project begins with a Survey. The product candidate does not have it.
           cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES,world-cycles" --target x86_64-unknown-linux-musl --bin gil
       - name: Install Harbor
         run: |

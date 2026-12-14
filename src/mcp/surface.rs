@@ -47,15 +47,15 @@ pub fn connection_tools(headless: bool) -> &'static [Tool] {
     })
 }
 
-/// The world-first add-on: `gil_start` may begin the first Chain with a Survey, as the user chose.
+/// The world Cycles: every new project begins with a Survey; `begin_with` is kept for callers that name it.
 #[cfg(all(feature = "world-cycles", feature = "visual-authoring"))]
 fn world_first_start(mut tools: Vec<Tool>) -> Vec<Tool> {
     let Some(start) = tools.iter_mut().find(|tool| tool.name == "gil_start") else { return tools; };
     let mut raw = serde_json::to_value(&*start).expect("tool");
     raw["inputSchema"]["properties"][super::actions::BEGIN_WITH] = serde_json::json!({
         "type": "string",
-        "enum": ["interview", "survey"],
-        "description": "Optional add-on, only when the user chose it: survey begins the project with a Survey (ask the user what they know of the given data and code) and an Explore (read and run the world) before the Interview that draws the plan. Omitted or interview: the ordinary start with an Interview. Never chosen by the agent alone; it does not change an existing project."
+        "enum": ["survey"],
+        "description": "Not needed: every new project begins with a Survey (ask the user what they know of the given data and code; that there is none is an answer too) and an Explore (read and run the world) before the Interview that draws the plan. Accepted only as survey, for callers that name it; it does not change an existing project."
     });
     *start = serde_json::from_value(raw).expect("tool");
     tools

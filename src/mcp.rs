@@ -141,11 +141,19 @@ impl GilServer {
         if let (Some(chosen), Some(start_kind::Route::Preparation), Some(root)) = (explicit, start_route, root_named.as_ref()) {
             if let Ok(mut kept) = self.start_locales.lock() { kept.insert(root.clone(), chosen); }
         }
-        // The world-first add-on starts a whole-folder image-report project; a tracked-scope
-        // preparation does not carry the choice yet, so it is refused instead of dropped.
-        let survey_first = name == "gil_start" && input.get(actions::BEGIN_WITH).and_then(serde_json::Value::as_str) == Some("survey");
-        let mut result = if survey_first && start_route == Some(start_kind::Route::Preparation) {
-            locale::with(locale, || actions::refusal(crate::locale::text("start.world_first_not_tracked")))
+        // A build with the world Cycles begins every new project with a Survey, by either start kind.
+        // begin_with is still accepted as survey from callers that name it and taken off before the
+        // start runs; an Interview start is refused, never silently turned into a Survey.
+        let survey_first = name == "gil_start" && cfg!(feature = "world-cycles");
+        let mut input = input;
+        let begin_with = if name == "gil_start" { input.as_object_mut().and_then(|fields| fields.remove(actions::BEGIN_WITH)) } else { None };
+        let refused_begin = begin_with.map(|chosen| match chosen.as_str() {
+            Some("survey") if cfg!(feature = "world-cycles") => None,
+            _ if !cfg!(feature = "world-cycles") => Some("start.world_first_unavailable"),
+            _ => Some("start.begin_with_unknown"),
+        }).flatten();
+        let mut result = if let Some(key) = refused_begin {
+            locale::with(locale, || actions::refusal(crate::locale::text(key)))
         } else {
             self.dispatch(name.clone(), input.clone(), locale, start_route).await
         };

@@ -87,13 +87,13 @@ test('exploration keeps approval boundaries and requires exactly two read-only o
   }
   const bad=structuredClone(tools);bad.find(t=>t.name==='gil_plan_decide')._meta.ui.visibility=['model'];assert.throws(()=>checkExplorationTools(bad));
 
-  // The Mac preview adds the world-first input to gil_start and nothing else.
+  // The Mac preview adds the world Cycles' begin_with input to gil_start and nothing else.
   const world=structuredClone(tools);
-  world.find(t=>t.name==='gil_start').inputSchema.properties.begin_with={type:'string',enum:['interview','survey'],description:'Optional add-on, only when the user chose it: survey begins the project with a Survey. Never chosen by the agent alone.'};
+  world.find(t=>t.name==='gil_start').inputSchema.properties.begin_with={type:'string',enum:['survey'],description:'Not needed: every new project begins with a Survey. Accepted only as survey.'};
   checkWorldFirstExplorationTools(world);
   assert.throws(()=>checkExplorationTools(world), /gil_start: input contract/);
   assert.throws(()=>checkWorldFirstExplorationTools(tools), /begin_with/);
-  for(const mutate of [f=>f.enum=['survey'],f=>f.type='boolean',f=>f.default='survey',f=>f.description='Start with a survey.']) {
+  for(const mutate of [f=>f.enum=['interview','survey'],f=>f.type='boolean',f=>f.default='survey',f=>f.description='Start with a survey.']) {
     const bad=structuredClone(world); mutate(bad.find(t=>t.name==='gil_start').inputSchema.properties.begin_with); assert.throws(()=>checkWorldFirstExplorationTools(bad));
   }
   const required=structuredClone(world); required.find(t=>t.name==='gil_start').inputSchema.required.push('begin_with'); assert.throws(()=>checkWorldFirstExplorationTools(required));

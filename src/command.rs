@@ -305,14 +305,13 @@ fn start(ctx: &Invocation<'_>) -> Result<String, String> {
 
 /// Development Agent entry: exact root, no migration, no recovery of creation remnants.
 #[cfg(feature = "visual-authoring")]
-pub(crate) fn start_visual_action(root: &Path, begin_with_survey: bool) -> Result<String, String> {
-    // The world-first add-on is the user's choice at start; a build without it never offers it.
+pub(crate) fn start_visual_action(root: &Path) -> Result<String, String> {
+    // A build with the world Cycles begins every new project with a Survey: the user answers what
+    // they know of the given data and code, or that there is none.
     let start_rules = || -> Result<RuleSet, String> {
         let rules = rules()?;
         #[cfg(feature = "world-cycles")]
-        let rules = if begin_with_survey { rules.beginning_with_survey() } else { rules };
-        #[cfg(not(feature = "world-cycles"))]
-        if begin_with_survey { return Err(text("start.world_first_unavailable").into()); }
+        let rules = rules.beginning_with_survey();
         Ok(rules)
     };
     let ctx = Invocation { root: Root::Exact(root), input: Input::Body("") };
