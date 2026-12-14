@@ -1052,6 +1052,31 @@ fn monitor_preparation_failure_does_not_erase_a_successful_start() {
     std::fs::remove_dir_all(base).unwrap();
 }
 
+/// The MCP close keeps a full-width-indented response whole (#242), as the CLI does.
+#[test]
+fn mcp_close_keeps_a_full_width_indented_response_whole() {
+    use serde_json::json;
+    let at = scratch("mcp-wide-indent");
+    started(&at);
+    let mut mcp = Client::serve_with(&scratch("mcp-wide-indent-settings"));
+    mcp.initialize();
+    let opened = monitor_call(&mut mcp, "gil_open", json!({"project_root": at, "kind": "question",
+        "contract": "objective: 사용자의 목표를 확인한다\nnext_action: 무엇을 만들고 싶은지 묻는다\ndone_when: 사용자의 원문 응답을 얻는다\n"}));
+    assert_eq!(opened["structuredContent"]["ok"], true, "{opened}");
+    let closed = monitor_call(&mut mcp, "gil_close", json!({"project_root": at,
+        "report": "question: 배송이 필요한가요?\nchoices: 필요 / 불필요\nresponse: |\n\u{3000}절대 배송하지 마세요\n"}));
+    assert_eq!(closed["structuredContent"]["ok"], true, "{closed}");
+    mcp.eof();
+    let stored = std::fs::read_to_string(at.join(gil::STATE_PATH)).unwrap();
+    assert!(stored.contains("절대 배송하지 마세요"), "{stored}");
+    let mut fresh = Client::serve_with(&scratch("mcp-wide-indent-settings-2"));
+    fresh.initialize();
+    let context = monitor_call(&mut fresh, "gil_context", json!({"project_root": at}));
+    assert!(text_of(&json!({"result": context})).contains("절대 배송하지 마세요"), "{context}");
+    fresh.eof();
+    std::fs::remove_dir_all(at).unwrap();
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn companion_session_tracks_actual_project_use_and_stdio_eof() {
@@ -1135,6 +1160,28 @@ fn initialize_succeeds_and_says_who_is_answering() {
     assert_eq!(block, workflow, "regenerate the Plugin skill from workflow.md");
     let (done, _) = mcp.eof();
     assert!(done.success());
+}
+
+/// Only a build that can open a Chain under the exploration contract tells the model to copy
+/// gil_plan_read.experiment_link into gil_open. Elsewhere gil_plan_read may not even exist.
+#[test]
+fn gil_open_mentions_the_experiment_link_only_in_the_exploration_build() {
+    let mut mcp = Client::serve();
+    mcp.initialize();
+    let got = mcp.request("tools/list", serde_json::json!({}));
+    let tools = got["result"]["tools"].as_array().expect("tools");
+    let open = tools.iter().find(|t| t["name"] == "gil_open").expect("gil_open");
+    let description = open["description"].as_str().expect("description");
+    let exploration = cfg!(feature = "exploration-flow");
+    assert_eq!(description.contains("gil_plan_read.experiment_link"), exploration, "{description}");
+    assert_eq!(description.contains("contract: exploration"), exploration, "{description}");
+    if exploration {
+        assert!(tools.iter().any(|t| t["name"] == "gil_plan_read"), "the named tool is listed");
+        assert!(description.contains("Every other Cycle open takes no contract."), "{description}");
+    } else {
+        assert!(description.contains("A Cycle open takes no contract."), "{description}");
+    }
+    assert!(mcp.eof().0.success());
 }
 
 #[test]
@@ -2480,4 +2527,23 @@ fn chain_profile_stdio_handoff_survives_restart_without_duplicate_or_lost_histor
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
         mcp.eof();
     }
+}
+
+/// The plan tools describe the exploration contract's fields only in a build that can open such a
+/// Chain. An approved-plan-only build describes ordered plan items and nothing else.
+#[cfg(feature = "approved-plan")]
+#[test]
+fn plan_tools_mention_the_exploration_contract_only_in_the_exploration_build() {
+    let mut mcp = Client::serve();
+    mcp.initialize();
+    let got = mcp.request("tools/list", serde_json::json!({}));
+    let tools = got["result"]["tools"].as_array().expect("tools");
+    let exploration = cfg!(feature = "exploration-flow");
+    for name in ["gil_plan_propose", "gil_plan_read"] {
+        let tool = tools.iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("{name}"));
+        let description = tool["description"].as_str().expect("description");
+        assert_eq!(description.contains("contract: exploration"), exploration, "{name}: {description}");
+        assert_eq!(description.contains("experiment_link") || description.contains("approved requirements"), exploration, "{name}: {description}");
+    }
+    assert!(mcp.eof().0.success());
 }

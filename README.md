@@ -17,12 +17,15 @@
 
 <div align="center">
 
+**[Try the interactive demo](https://hyun06000.github.io/gil/)**<br>
+<sub>Replay a failed poster crop, restore the original, and inspect both attempts. No installation required.</sub>
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
 [![MCP: Codex | Claude Desktop](https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20Desktop-2563C9)](#install)
 [![Glama: MCP server listing](https://img.shields.io/badge/Glama-MCP%20server-0E1618)](https://glama.ai/mcp/servers/hyun06000/gil)
 
-[Install](#install) · [See it in action](#see-it-in-action) · [How it works](#how-it-works) · [한⁠국⁠어](README.ko.md)
+[WHY GIL?](docs/WHY-GIL.md) · [Install](#install) · [See it in action](#see-it-in-action) · [How it works](#how-it-works) · [한⁠국⁠어](README.ko.md)
 
 </div>
 

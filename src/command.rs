@@ -91,6 +91,8 @@ fn run(ctx: &Invocation<'_>, args: &[String]) -> Result<String, String> {
         "help" => help_here(ctx),
         "--help" | "-h" => Ok(help()),
         "--version" | "-V" | "version" => Ok(format!("gil {}\n", crate::CORE_VERSION)),
+        // `start --help` asks how to start; reading it as a start would create the project.
+        "start" if asks_for_help(args.get(1)) => Ok(text("cmd.start_help").to_string()),
         "start" => start(ctx),
         // **`--help` 는 요청이 아니다.** stdin 없는 실제 Open·Close 로 읽으면, 계약을
         // 물어본 사람이 빈 Report 를 낸 것으로 거절당한다(실사용 M2C 보고).
@@ -98,6 +100,8 @@ fn run(ctx: &Invocation<'_>, args: &[String]) -> Result<String, String> {
         "close" if asks_for_help(args.get(1)) => close_help(ctx),
         "open" => open(ctx, args.get(1)),
         "close" => close(ctx, &args[1..]),
+        // `restore --help` asks for the rules; the rules topic only reads (it differs by build).
+        "restore" if asks_for_help(args.get(1)) => help_topic("artifact/restore"),
         "restore" => restore(ctx, args.get(1)),
         "revisit" => revisit(ctx, args.get(1)),
         "status" => status(ctx),
@@ -972,14 +976,15 @@ fn restore(ctx: &Invocation<'_>, extra: Option<&String>) -> Result<String, Strin
     }
     if let Some(extra) = extra {
         // Domain 명령이 서기 전의 거절도 복구할 Topic 이 있다 — 사용법 하나면 풀린다.
+        // The refusal changed nothing, and its next command must not either: following it must
+        // never restore (and delete) files the caller only wanted to inspect.
+        let what = match extra.as_str() {
+            "--dry-run" => text("cmd.restore_no_dry_run").to_string(),
+            _ => tr!("cmd.restore_no_arg", extra = format!("{extra:?}")),
+        };
         return Err(with_help(
             &Refusal::Usage(Usage::RestoreTakesNoArgument),
-            refusal(
-                &tr!("cmd.restore_no_arg", extra = format!("{extra:?}")),
-                text("cmd.restore_why"),
-                text("cmd.run_without_args"),
-                "gil restore",
-            ),
+            refusal(&what, text("cmd.restore_why"), text("cmd.restore_args_todo"), "gil help artifact/restore"),
         ));
     }
 
