@@ -200,12 +200,17 @@ pub fn reason_is_substantive(reason: &str) -> bool {
 }
 
 /// `evidence_files` 본문에서 첫 이미지 파일 경로. 확장자만 본다 — 내용은 첨부 경계가 검사한다.
+/// The paths an `evidence_files` value names, one per line. A markdown list (`- a.md`) names the
+/// same paths: read as written, "- a.md" was a file nobody made (2026-12-01).
+pub fn evidence_paths(evidence_files: &str) -> impl Iterator<Item = &str> {
+    evidence_files.lines().map(str::trim)
+        .map(|line| line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")).map(str::trim_start).unwrap_or(line))
+        .filter(|line| !line.is_empty())
+}
+
 pub fn image_evidence_path(evidence_files: &str) -> Option<String> {
     const IMAGE: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tif", "tiff"];
-    evidence_files
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
+    evidence_paths(evidence_files)
         .find(|line| {
             std::path::Path::new(line)
                 .extension()

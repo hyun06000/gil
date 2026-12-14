@@ -41,12 +41,26 @@ test('a failing command keeps its failure and no summary is not a pass', () => {
   assert.equal(spawnSync(process.execPath, [guard, '0', 'cargo'], {encoding: 'utf8'}).status, 2, 'a minimum of zero would defeat the guard');
 });
 
-test('the profile-only exploration suites run behind the guard on both runners', () => {
+test('the profile-only exploration suites run behind the guard in the Linux row of their profile', () => {
   const chain = readFileSync(join(root, '.github/workflows/chain-core.yml'), 'utf8').replace(/\r\n/g, '\n');
-  for (const [suite, minimum] of [['exploration_flow', 4], ['exploration_tools', 4], ['exploration_plan_panel', 1]]) {
-    const step = chain.split('      - name: ').find(s => s.includes(`--test ${suite}`) && s.includes('exploration-flow,visual-authoring,product-safety'));
-    assert.ok(step, `${suite} is wired into the Chain workflow`);
-    assert.match(step, new RegExp(`run: node tools/ci/expect-tests\\.mjs ${minimum} cargo test --locked -p gil --features exploration-flow,visual-authoring,product-safety --test ${suite}\\n`), suite);
-    assert.doesNotMatch(step, /if: runner\.os/, `${suite} runs on macOS and Windows`);
-  }
+  const row = chain.match(/^          - group: exploration\n            features: exploration-flow,visual-authoring,product-safety\n            lib: all\n            minimum: (\d+)\n            suites: ([\w ]+)\n/m);
+  assert.ok(row, 'the exploration profile has its Linux row');
+  for (const suite of ['exploration_flow', 'exploration_tools', 'exploration_evidence', 'exploration_plan_panel', 'closing_handoff']) assert.ok(row[2].split(' ').includes(suite), suite);
+  // 4 + 4 + 6 + 1 + 5: the minimums the separate macOS steps used to carry.
+  assert.ok(Number(row[1]) >= 20);
+  assert.match(chain, /run: \|\n(?: {10}.*\n)*? {10}node tools\/ci\/expect-tests\.mjs "\$MINIMUM" cargo test --locked -p gil --no-fail-fast --features "\$FEATURES" "\$\{tests\[@\]\}"\n/);
+});
+
+test('the guard keeps a long output whole and does not wait for a process the command left behind', () => {
+  // 20,000 lines exceed a pipe buffer; the background sleep outlives the command and keeps the
+  // command's stdout open (its stderr is closed, or this test's own stderr pipe would wait for it).
+  const script = 'i=0; while [ $i -lt 20000 ]; do echo "line $i of a long libtest listing"; i=$((i+1)); done; echo "test result: ok. 5 passed; 0 failed; 0 ignored;"; (sleep 30 2>/dev/null &)';
+  const started = Date.now();
+  const ran = spawnSync(process.execPath, [guard, '3', 'sh', '-c', script], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.ok(Date.now() - started < 20000, 'the guard returned when the command did, not when its child did');
+  const lines = ran.stdout.trimEnd().split('\n');
+  assert.equal(lines.length, 20002);
+  assert.equal(lines[19999], 'line 19999 of a long libtest listing');
+  assert.equal(lines.at(-1), 'expect-tests: 5 passed in 1 suite(s), 0 ignored (minimum 3)');
 });

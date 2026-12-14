@@ -23,6 +23,44 @@ const START_SHAPE: &str = if cfg!(feature = "will-end-history") {
     "Cycles with the visual registry"
 };
 
+pub fn connection_tools(headless: bool) -> &'static [Tool] {
+    if !headless { return tools(); }
+    static HEADLESS: OnceLock<Vec<Tool>> = OnceLock::new();
+    HEADLESS.get_or_init(|| {
+        let mut catalog = tools().to_vec();
+        for tool in &mut catalog {
+            if !matches!(tool.name.as_ref(), "gil_start" | "gil_context") { continue; }
+            if let Some(schema) = &mut tool.output_schema {
+                let properties = std::sync::Arc::make_mut(schema).get_mut("properties").expect("receipt properties");
+                properties["next_action"] = json!({"type":"string","description":"Recorded next step or wait in a headless session."});
+            }
+            if tool.name == "gil_start" {
+                let kind = if super::start_kind::HAS_TRACKED && super::start_kind::HAS_IMAGES {
+                    " Choose start_kind explicitly on a new project: tracked_scope prepares a scope requiring the human's approval; image_reports creates an image-report project."
+                } else if super::start_kind::HAS_TRACKED {
+                    " Prepares tracked scope; the human must approve before the first archive."
+                } else { "" };
+                tool.description = Some(format!("Start the selected absolute project_root. The runner selected headless display. Follow the recorded next step; an approval or answer must still be supplied by its authorized source.{kind}").into());
+            }
+        }
+        catalog
+    })
+}
+
+/// The world Cycles: every new project begins with a Survey; `begin_with` is kept for callers that name it.
+#[cfg(all(feature = "world-cycles", feature = "visual-authoring"))]
+fn world_first_start(mut tools: Vec<Tool>) -> Vec<Tool> {
+    let Some(start) = tools.iter_mut().find(|tool| tool.name == "gil_start") else { return tools; };
+    let mut raw = serde_json::to_value(&*start).expect("tool");
+    raw["inputSchema"]["properties"][super::actions::BEGIN_WITH] = serde_json::json!({
+        "type": "string",
+        "enum": ["survey"],
+        "description": "Not needed: every new project begins with a Survey (ask the user what they know of the given data and code; that there is none is an answer too) and an Explore (read and run the world) before the Interview that draws the plan. Accepted only as survey, for callers that name it; it does not change an existing project."
+    });
+    *start = serde_json::from_value(raw).expect("tool");
+    tools
+}
+
 pub fn tools() -> &'static [Tool] {
     static TOOLS: OnceLock<Vec<Tool>> = OnceLock::new();
     TOOLS.get_or_init(|| {
@@ -35,7 +73,7 @@ pub fn tools() -> &'static [Tool] {
             let tools = super::workspace::catalog(tools);
             let mut tools = tools;
             if let Some(start) = tools.iter_mut().find(|t| t.name == "gil_start") {
-                start.description = Some(format!("Development image-report creation: creates format {} ({}) {}", crate::store::newest_known_format(), START_SHAPE, "on verified private storage (macOS Apple Silicon; Windows private app data). Requires the user's explicitly selected absolute project_root. On Windows the working folder may remain in OneDrive: GIL records are kept separately under the current user's local app data, while file observation still targets project_root. An existing inline Windows record is copied byte-for-byte to that private store and verified before publication; the inline source is never changed or deleted. Success commits one Interview, zero Steps; does not open or confirm the Monitor. Unsupported platforms refuse, never fall back to format 4. Migrating existing format-4 records stays macOS-only.").into());
+                start.description = Some(format!("Development image-report creation: creates format {} ({}) {}", crate::store::newest_known_format(), START_SHAPE, "on verified private storage (macOS Apple Silicon; Linux x86-64 on a listed local filesystem: ext4, XFS, Btrfs, tmpfs, overlayfs; Windows private app data). Requires the user's explicitly selected absolute project_root. On Windows the working folder may remain in OneDrive: GIL records are kept separately under the current user's local app data, while file observation still targets project_root. An existing inline Windows record is copied byte-for-byte to that private store and verified before publication; the inline source is never changed or deleted. Success commits one Interview, zero Steps; does not open or confirm the Monitor. Unsupported platforms refuse, never fall back to format 4. Migrating existing format-4 records stays macOS-only.").into());
             }
             tools
         };
@@ -47,11 +85,19 @@ pub fn tools() -> &'static [Tool] {
         let tools = super::recovery::catalog(tools);
         #[cfg(feature = "will-end-history")]
         let tools = super::transition::catalog(unachieved_close(tools));
+        #[cfg(all(feature = "tracking-policy", unix))]
+        let tools = super::scope::catalog(super::start::catalog(tools));
+        // After both start descriptions: the selection input and, with two kinds, one description of both.
+        let tools = super::start_kind::catalog(tools);
+        #[cfg(all(feature = "world-cycles", feature = "visual-authoring"))]
+        let tools = world_first_start(tools);
         let mut tools = tools;
         tools.push(serde_json::from_str(include_str!("handoff-tool.json")).expect("handoff tool"));
         for tool in &mut tools {
             let hint = match tool.name.as_ref() {
                 "gil_context" => " Read the existing selected GIL project before file-producing tools in every new session, including requests to add charts to an existing report without saying GIL. Resume its actual plan and Step; do not append a new objective to an old Verify or repeat start. This read does not install project instructions or change Snapshots.",
+                "gil_start" if super::start_kind::HAS_TRACKED && super::start_kind::HAS_IMAGES => " Either kind adds local Codex/Claude continuity instructions while preserving existing bytes (before any proposal, or before the initial Snapshot); no Host hooks.",
+                "gil_start" if cfg!(all(feature = "tracking-policy", unix)) => " Preparation adds local Codex/Claude continuity instructions while preserving existing bytes, before any proposal; no Host hooks.",
                 "gil_start" => " Start adds local Codex/Claude continuity instructions while preserving existing bytes, before the initial Snapshot; no Host hooks. It also prepares the Monitor; the receipt names the exact show_gil_monitor({scope_id}) call, which is the only next call on every Host, before the first gil_open. Never repeat start after display failure.",
                 "gil_open" => " Choose one independently checkable objective and observable done_when. Perform it, then gil_close before another objective. Creating, modifying, deleting, moving or importing project Artifact files requires an actually open Experiment Verify, including DOCX/PDF/PNG generation and rendering. All other stages keep project files unchanged. GIL deliverables default to project_root during Verify, including scripts and renders; never choose scratchpad to evade an unfinished stage. Only when external creation is necessary, explain why and where before writing, explicitly disclose that GIL does not track those files, and do not claim them as GIL-verified delivery. Unrelated outside work and file-free web research remain allowed. An Interview Outcome judges the approved scope, not completion of the whole project.",
                 "gil_close" => " Call when done_when is met. Verify additionally requires actual saved evidence: Report.evidence_files lists project-relative paths, one per line. All must be nonempty Snapshot files; at least one must be new or changed. Chat-only results and visual not_needed/missing do not waive this. Visual evidence is a PNG of the real result (code-drawn plot or diagram, headless/ordinary browser screenshot, before/after table); AI-generated pictures never count. In visual-format projects a Verify that saved an image as evidence cannot declare not_needed, a one-word reason is refused, and Analysis and the Experiment Cycle Report must cite at least one asset the Verify attached. Analysis requires a nonblank interpretation; Outcome a nonblank lesson. Core links them to their actual evidence lineage. Follow the next receipt before more work.",
@@ -118,8 +164,13 @@ pub fn valid_input(tool: &Tool, input: &Value) -> bool {
             if !canonical { return false; }
         }
     }
+    if super::unattended::NAMES.contains(&tool.name.as_ref()) { return super::unattended::valid(tool.name.as_ref(), input); }
     #[cfg(feature = "product-safety")]
     if tool.name.starts_with("gil_revisit_") { return super::recovery::valid(tool.name.as_ref(), input); }
+    #[cfg(all(feature = "tracking-policy", unix))]
+    if super::start::NAMES.contains(&tool.name.as_ref()) { return super::start::valid(tool.name.as_ref(), input); }
+    #[cfg(all(feature = "tracking-policy", unix))]
+    if super::scope::NAMES.contains(&tool.name.as_ref()) { return super::scope::valid(tool.name.as_ref(), input); }
     #[cfg(feature = "approved-plan")]
     if tool.name.starts_with("gil_plan_") { return super::plans::valid(tool.name.as_ref(), input); }
     #[cfg(feature = "exploration-flow")]
@@ -175,17 +226,47 @@ pub fn valid_input(tool: &Tool, input: &Value) -> bool {
 /// was closed. Field grammar itself stays with Core; this only describes the wire shape.
 pub fn rejection(tool: &Tool, input: &Value) -> String {
     if tool.name == "gil_close" && input.get("contract").is_some() {
-        return "gil_close: unknown field 'contract'. Use 'report' for the Report string; 'contract' belongs to gil_open. Keep the same body in report, preserving expected_owner/visuals when required. Nothing was closed. Read gil_help({project_root, topic: \"close\"}) for the current Report fields.".into();
+        return "gil_close: unknown field 'contract'. Use 'report' for the Report object of string fields; 'contract' belongs to gil_open. Keep the same body in report, preserving expected_owner/visuals when required. Nothing was closed. Read gil_help({project_root, topic: \"close\"}) for the current Report fields.".into();
     }
     if tool.name == "gil_open" && input.get("report").is_some() {
-        return "gil_open: unknown field 'report'. Use 'contract' for the action contract string (objective, next_action, done_when); 'report' belongs to gil_close. Nothing was opened.".into();
+        return "gil_open: unknown field 'report'. Use 'contract' for the action contract object {objective, next_action, done_when}; 'report' belongs to gil_close. Nothing was opened.".into();
     }
     if tool.name == "gil_close" {
         if let Some(hint) = unachieved_rejection(input) { return hint.into(); }
     }
+    // The outer argument is missing, not a field inside the body: say so before Core's Report
+    // grammar would describe it as missing Report fields.
+    if tool.name == "gil_close" && input.as_object().is_some_and(|object| !object.contains_key("report")) {
+        return "gil_close: 'report' is missing. Send project_root and the Report object (string fields) for the current Step or Cycle in report. Include expected_owner and visuals when a typed close is required. This call was not executed. Nothing was closed. Read gil_help({project_root, topic: \"close\"}) for the current Report fields, then send one corrected call.".into();
+    }
+    // An argument gil_close does not take is named: a Report field sent beside report was refused
+    // as "invalid arguments" alone and resent twice (2026-11-30). Only the name is echoed.
+    if tool.name == "gil_close" && let Some(object) = input.as_object() {
+        let known = ["project_root", "report", "expected_owner", "visuals", super::actions::UNACHIEVED_WILL];
+        if let Some(name) = object.keys().find(|name| !known.contains(&name.as_str())).filter(|name| name.len() <= 64 && name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))) {
+            return format!("gil_close: unknown argument '{name}'. gil_close takes {{project_root, report}}; a Report field such as '{name}' goes inside report with the others. Nothing was closed. Send the same call with it moved inside report.");
+        }
+    }
+    // expected_owner without visuals is not an image request: told that fixing visuals gets the same
+    // refusal, an agent that had sent none resent the same close three times (2026-12-10, B24).
+    #[cfg(feature = "visual-authoring")]
+    if tool.name == "gil_close" && input.get("expected_owner").is_some() && input.get("visuals").is_none() && super::authoring::keeps_no_images(input) {
+        return crate::locale::text("authoring.owner_without_images").to_owned();
+    }
+    #[cfg(feature = "visual-authoring")]
+    if tool.name == "gil_close" && (input.get("expected_owner").is_some() || input.get("visuals").is_some()) && super::authoring::keeps_no_images(input) {
+        return crate::locale::text("authoring.visual_upgrade_required").to_owned();
+    }
     #[cfg(feature = "visual-authoring")]
     if tool.name == "gil_close" && input.get("expected_owner").is_some() && input.get("visuals").is_some() {
         return super::authoring::rejection(input);
+    }
+    // The one argument every project tool takes, named when it is missing: "call gil_revisit once,
+    // with no arguments" was read literally and {} heard only "Invalid GIL tool arguments" (2026-12-01).
+    let requires_root = tool.input_schema.get("required").and_then(Value::as_array)
+        .is_some_and(|required| required.iter().any(|key| key == "project_root"));
+    if requires_root && input.as_object().is_some_and(|object| !object.contains_key("project_root")) {
+        return format!("{}: 'project_root' is missing. Every project tool takes the absolute project folder as project_root, even when nothing else is needed. Nothing was changed. Send the same call with project_root.", tool.name);
     }
     rejection_hint(tool, input).to_string()
 }
@@ -206,7 +287,7 @@ fn rejection_hint(tool: &Tool, input: &Value) -> &'static str {
         return if input.get("draft").is_none() {
             "gil_plan_propose: 'draft' is missing. The call takes exactly {project_root, draft}; scope, items and synthesis belong inside draft, never at the top level, and exploration_checklist is a string field inside synthesis (item IDs, one per line). Nothing was recorded; wrap the same content in draft and send one corrected call."
         } else {
-            "gil_plan_propose: invalid arguments with 'draft' present. The call takes exactly {project_root, draft}; project_root must be an absolute string. draft takes exactly {scope, items, synthesis}. scope has five string fields: goal, in_scope, out_of_scope, constraints, success_criteria. items is an array (1–64) of {id, question, done_when}, all strings. No extra fields at the top level, in draft, scope or an item. synthesis is a map of string-valued Report fields: statement, basis_refs, exploration_checklist, plus chain_verdict (success or failure) for Closing; omit approved, plan_revision and plan_digest. The call must fit within 72 KiB. Nothing was recorded; correct the call instead of repeating it."
+            "gil_plan_propose: invalid arguments with 'draft' present. The call takes exactly {project_root, draft}; project_root must be an absolute string. draft takes exactly {scope, items, synthesis}. scope has five string fields: goal, in_scope, out_of_scope, constraints, success_criteria. items is an array (1–64) of {id, part_of, question, observation, command, source}, all nonblank strings; part_of names the major problem from the Interpretation that the item belongs to. No extra fields at the top level, in draft, scope or an item. synthesis is a map of string-valued Report fields: statement, basis_refs, exploration_checklist, plus chain_verdict (success or failure) for Closing; omit approved, plan_revision and plan_digest. The call must fit within 72 KiB. Nothing was recorded; correct the call instead of repeating it."
         };
     }
     #[cfg(feature = "exploration-flow")]
@@ -226,16 +307,26 @@ fn rejection_hint(tool: &Tool, input: &Value) -> &'static str {
         return "gil_close: this GIL accepts only the text contract {project_root, report}; 'visuals' and 'expected_owner' are not supported here and were not silently dropped. Nothing was closed. Send the ordinary close, or use an image-capable GIL; never migrate or convert records to work around this.";
     }
     match (owner, visuals) {
-        (true, false) => "gil_close: 'expected_owner' was given without 'visuals'. This call was not executed. Nothing was closed. Ordinary close takes exactly {project_root, report}: every step, Verify included, of a project whose storage format has no visual registry (an even format number), and non-Verify steps of a visual-format project (an odd format number) that cite no stored images. Typed close takes {project_root, report, expected_owner:{kind,ref}, visuals:{attachments,uses,declaration}} together: every visual-format Verify (empty arrays and declaration not_needed/missing when there are no images) and any visual-format report that cites stored images. Read gil_status/gil_context for the actual open step, then send one corrected call in the shape that step requires.",
+        (true, false) => "gil_close: 'expected_owner' was given without 'visuals'. This call was not executed. Nothing was closed. A project that keeps no images in its reports, the usual case, takes {project_root, report} only, at every step: leave expected_owner out and send the same report; adding visuals is refused there as well. Ordinary close takes exactly {project_root, report}: every step, Verify included, of a project whose storage format has no visual registry (an even format number), and non-Verify steps of a visual-format project (an odd format number) that cite no stored images. Typed close takes {project_root, report, expected_owner:{kind,ref}, visuals:{attachments,uses,declaration}} together: every visual-format Verify (empty arrays and declaration not_needed/missing when there are no images) and any visual-format report that cites stored images. Read gil_status/gil_context for the actual open step, then send one corrected call in the shape that step requires.",
         (false, true) => "gil_close: 'visuals' was given without 'expected_owner' {kind, ref}. This call was not executed. Nothing was closed. Ordinary close takes exactly {project_root, report} (every step, Verify included, of an even-format project without the visual registry; non-Verify steps of an odd visual-format project without stored-image citations); typed close takes {project_root, report, expected_owner, visuals} together (every visual-format Verify, even without images, and any visual-format report citing stored images). Read gil_status/gil_context for the actual open step, then send one corrected call.",
         (true, true) => "gil_close: 'expected_owner' and 'visuals' are present but malformed. Read gil_status for the actual open owner; declaration must not be null; a Verify needs exactly one declaration (attached with uses, not_needed with a reason and no uses, missing with reason and follow_up); at most 8 attachments/uses with unique keys; report up to 256 KiB. Nothing was closed; correct the call instead of repeating it.",
-        (false, false) => "gil_close: invalid arguments. Expected {project_root (absolute string), report (string)}. Nothing was closed.",
+        (false, false) => "gil_close: invalid arguments. Expected {project_root (absolute string), report (object of string fields)}; expected_owner and visuals only together and only in a project that keeps image reports. Nothing was closed.",
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Report field sent beside report was refused as "invalid arguments" without its name; the
+    /// agent resent it twice, the second time turning its lists back into strings (2026-11-30).
+    #[test]
+    fn a_report_field_sent_beside_the_report_is_named() {
+        let close = tools().iter().find(|t| t.name == "gil_close").unwrap();
+        let input = serde_json::json!({"project_root":"/p","report":{"result":"ok"},"plan_document":"plan/approved-plan.md"});
+        let said = rejection(close, &input);
+        assert!(said.contains("'plan_document'") && said.contains("inside report") && !said.contains("approved-plan.md"), "{said}");
+    }
     #[test]
     fn action_extras_are_rejected_before_reports_or_typed_visuals_are_dispatched() {
         for (name, wrong, right) in [("gil_close", "contract", "report"), ("gil_open", "report", "contract")] {
@@ -315,7 +406,8 @@ mod tests {
         } else {
             assert!(rejection(close,&owner_only).contains("text contract"));
         }
-        assert_eq!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({})),"Invalid GIL tool arguments");
+        assert!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({})).starts_with("gil_status: 'project_root' is missing."));
+        assert_eq!(rejection(tools().iter().find(|t| t.name=="gil_status").unwrap(),&json!({"project_root":7})),"Invalid GIL tool arguments");
     }
     #[cfg(feature = "approved-plan")]
     #[test]
@@ -341,6 +433,8 @@ mod tests {
             assert!(!valid_input(propose, &input), "extra field at {pointer}");
             let said = rejection(propose, &input);
             assert!(said.contains("invalid arguments with 'draft' present") && said.contains("chain_verdict"));
+            // The tree refusal asks for part_of, so the shape refusal must not leave it out (2026-11-30).
+            assert!(said.contains("{id, part_of, question, observation, command, source}"), "{said}");
             assert!(!said.contains(secret));
         }
         for pointer in ["/project_root", "/draft/scope/goal", "/draft/items/0/id", "/draft/synthesis/statement"] {
@@ -354,6 +448,22 @@ mod tests {
             input.pointer_mut(pointer).unwrap().as_object_mut().unwrap().remove(field);
             assert!(!valid_input(propose, &input), "missing {pointer}/{field}");
         }
+    }
+    /// `report` is the one body every close carries. The catalog says so, the wire refuses a call
+    /// without it, and the refusal names the outer argument instead of Report fields.
+    #[test]
+    fn close_declares_report_required_and_names_it_when_missing() {
+        let close = tools().iter().find(|t| t.name == "gil_close").unwrap();
+        let required: Vec<&str> = close.input_schema.get("required").and_then(Value::as_array).unwrap()
+            .iter().filter_map(Value::as_str).collect();
+        assert!(required.contains(&"project_root") && required.contains(&"report"), "{required:?}");
+        let secret = if cfg!(windows) { "C:/synthetic/private" } else { "/synthetic/private" };
+        let missing = json!({"project_root": secret});
+        assert!(!valid_input(close, &missing));
+        let said = rejection(close, &missing);
+        assert!(said.contains("'report' is missing") && said.contains("Nothing was closed"), "{said}");
+        assert!(said.contains("Step or Cycle") && !said.contains(secret), "{said}");
+        assert!(valid_input(close, &json!({"project_root": secret, "report": ""})), "an empty body is Core's to judge");
     }
     #[test]
     fn visual_authoring_is_explicit_and_never_silently_dropped() {

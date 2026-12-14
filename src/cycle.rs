@@ -48,17 +48,41 @@ pub enum CycleKind {
     /// 사용자의 의도를 문장으로 만들고 인간의 승인을 받는다. 프로젝트의 첫 Cycle 이다.
     Interview,
     Experiment,
+    /// 사용자에게 **세계가 어떠한가**를 묻는다 — 주어진 데이터와 코드, 실제 입력의 출처, 먼저 볼 곳.
+    /// 승인받을 제안이 없으므로 Synthesis 가 없다. 세계를 바꾸지 않는다(`world-cycles` 개발 프로필).
+    Survey,
+    /// 세계를 **직접 읽고 돌려 본다.** Verify 가 세계를 찍지만 바뀐 것은 증거 파일뿐이어야 한다.
+    /// 가설이 없으므로 실패 판정이 없다(`world-cycles` 개발 프로필).
+    Explore,
 }
 
 impl CycleKind {
     /// 모든 종류. 시험이 전수로 훑을 때 쓴다.
+    #[cfg(not(feature = "world-cycles"))]
     pub const ALL: [CycleKind; 2] = [CycleKind::Interview, CycleKind::Experiment];
+    /// 모든 종류. 시험이 전수로 훑을 때 쓴다.
+    #[cfg(feature = "world-cycles")]
+    pub const ALL: [CycleKind; 4] = [CycleKind::Interview, CycleKind::Experiment, CycleKind::Survey, CycleKind::Explore];
+
+    /// Chain 의 첫 Cycle 이 될 수 있는가. Interview 가 기본이고, `world-cycles` 빌드에서는 사용자가
+    /// 고른 Chain 이 Survey 로 시작한다(세계 먼저 추가기능). 어느 쪽인지는 그 Chain 의 첫 Cycle 이 기록한다.
+    pub fn can_be_root(self) -> bool {
+        self == CycleKind::Interview || (cfg!(feature = "world-cycles") && self == CycleKind::Survey)
+    }
+
+    /// **사용자에게 묻는 Cycle** — 세계를 물려받고 그대로 넘긴다. Verify 가 없다.
+    pub fn asks_user(self) -> bool { matches!(self, CycleKind::Interview | CycleKind::Survey) }
+
+    /// **세계를 읽기만 하는 두 종류** — 계획에 묶이지 않고 `success` 로만 닫힌다.
+    pub fn reads_world(self) -> bool { matches!(self, CycleKind::Survey | CycleKind::Explore) }
 
     /// `gil-spec.yaml` 에 적히는 이름.
     pub fn as_str(self) -> &'static str {
         match self {
             CycleKind::Interview => "interview",
             CycleKind::Experiment => "experiment",
+            CycleKind::Survey => "survey",
+            CycleKind::Explore => "explore",
         }
     }
 
@@ -353,7 +377,7 @@ impl Cycle {
         };
 
         let wanted = match approved {
-            YES => NodeKind::Outcome,
+            value if value == self.rules().synthesis_acceptance() => NodeKind::Outcome,
             _ => NodeKind::Question,
         };
         match kind == wanted {
@@ -612,7 +636,7 @@ impl Cycle {
             .into());
         }
         match node.report.as_ref().and_then(|report| report.get(APPROVED)) {
-            Some(YES) => Ok(()),
+            Some(value) if value == self.rules().synthesis_acceptance() => Ok(()),
             other => Err(SynthesisRefError::NotApproved {
                 approved: other.unwrap_or("").to_string(),
             }

@@ -199,14 +199,25 @@ fn the_manual_travels_with_the_binary() {
     let installed = elsewhere.join("gil");
     fs::copy(GIL, &installed).expect("설치본을 흉내 낸다");
 
-    let out = Command::new(&installed)
-        .args(["help", "artifact/restore"])
-        .current_dir(&elsewhere)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .expect("설치본을 부른다");
+    // Linux 는 방금 쓴 실행 파일을 다른 시험 스레드가 fork 한 자식이 아직 쓰기로 쥐고 있으면
+    // `ETXTBSY`(Text file busy)로 실행을 거절한다. 그 자식이 exec 하면 풀리므로 잠깐 뒤 다시 부른다.
+    let mut tries = 0;
+    let out = loop {
+        match Command::new(&installed)
+            .args(["help", "artifact/restore"])
+            .current_dir(&elsewhere)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()
+        {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            other => break other.expect("설치본을 부른다"),
+        }
+    };
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert!(
         String::from_utf8_lossy(&out.stdout).contains("gil restore"),
@@ -495,8 +506,8 @@ fn the_dirty_topic_never_points_at_a_path_that_cannot_be_walked() {
 
     let todo = section(&said, "지금 할 일");
     if cfg!(feature = "product-safety") {
-        // restore 가 거부되는 빌드는 그 명령을 권하지 않고, 사람이 할 수 있는 정리를 말한다.
-        assert!(!todo.contains("gil restore"), "{todo}");
+        // 제품 구성은 추적 범위를 승인받은 프로젝트에서 복원하고, 그 밖의 프로젝트에서는 직접 기준 세계에 맞춘다.
+        assert!(todo.contains("gil restore") && todo.contains("추적 범위를 승인받은 프로젝트"), "{todo}");
         assert!(todo.contains("프로젝트 밖의 새 보존 위치로 옮긴다"), "{todo}");
     } else {
         assert!(todo.contains("gil restore"), "{todo}");
@@ -753,9 +764,15 @@ fn a_clean_verify_gets_the_verify_topic_and_current() {
     fs::write(dir.join("work.txt"), "처음").unwrap();
     prepare_verify(&dir);
 
-    // 세계는 그대로다 — clean 인데도 Verify Topic 은 나온다.
+    // 승인 계획이 있으면 Verify 가 열릴 때 plan/approved-plan.md 를 저장하므로 세계는 이미 바뀌어 있다:
+    // 확정이 먼저, 복원 안내는 그 뒤다. 계획이 없는 구성에서는 세계가 그대로여도 Verify Topic 이 나온다.
     let said = ok(&dir, &["help"]);
-    assert_eq!(suggested(&said), vec!["step/verify/close", "current"], "{said}");
+    if cfg!(feature = "approved-plan") {
+        assert!(dir.join("plan/approved-plan.md").is_file(), "Verify 를 열 때 계획 문서를 저장한다");
+        assert_eq!(suggested(&said), vec!["step/verify/close", "artifact/restore", "current"], "{said}");
+    } else {
+        assert_eq!(suggested(&said), vec!["step/verify/close", "current"], "{said}");
+    }
 }
 
 #[test]
@@ -854,7 +871,7 @@ fn the_suggestion_shows_addresses_and_summaries_but_never_a_body() {
 
     let said = ok(&dir, &["help"]);
     // 요약은 있고 본문 절은 없다.
-    let expected = if cfg!(feature = "product-safety") { "변경을 사람이 정리해" } else { "기준 세계를 복원한 뒤" };
+    let expected = if cfg!(feature = "product-safety") { "변경을 기준 세계로 되돌린 뒤" } else { "기준 세계를 복원한 뒤" };
     assert!(said.contains(expected), "{said}");
     for body in ["[언제 읽는가]", "[지금 할 일]", "[불변식]", "[흔한 실패]"] {
         assert!(!said.contains(body), "본문을 펼쳤다: {said}");

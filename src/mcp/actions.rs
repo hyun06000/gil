@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 use crate::locale::text;
 use crate::tr;
 
+/// `gil_start` input of the world-first add-on: which kind the first Chain begins with.
+pub const BEGIN_WITH: &str = "begin_with";
+
 pub const NAMES: &[&str] = &["gil_status", "gil_context", "gil_story", "gil_help", "gil_start",
     "gil_open", "gil_close", "gil_restore", "gil_revisit", "gil_cycle"];
 
@@ -55,7 +58,7 @@ fn positional(value: Option<&str>, what: &str, required: bool) -> Result<Option<
     Ok(Some(value.to_owned()))
 }
 
-pub fn call(name: &str, input: &Value) -> CallToolResult {
+pub fn call(name: &str, input: &Value, headless: bool) -> CallToolResult {
     let command = match name {
         "gil_status" => "status", "gil_context" => "context", "gil_story" => "story",
         "gil_help" => "help", "gil_start" => "start", "gil_open" => "open",
@@ -87,6 +90,17 @@ pub fn call(name: &str, input: &Value) -> CallToolResult {
         }
         out
     };
+    if headless && name == "gil_context" {
+        let root = Path::new(root.expect("validated root"));
+        return announce(match crate::command::headless_context(root) {
+            Ok((said, next)) => {
+                let mut out = result(true, Some(0), said, String::new());
+                if let Some(fields) = out.structured_content.as_mut() { fields["next_action"] = json!(next); }
+                out
+            }
+            Err(e) => annotate_code(result(false, Some(1), String::new(), format!("{e}\n")), &e),
+        });
+    }
     let mut args = vec![command.to_owned()];
     #[cfg(feature = "visual-authoring")]
     if matches!(name, "gil_status" | "gil_context") {
@@ -97,6 +111,8 @@ pub fn call(name: &str, input: &Value) -> CallToolResult {
     }
     #[cfg(feature = "visual-authoring")]
     if name == "gil_start" {
+        // begin_with was judged and taken off before the start ran (`mcp.rs`).
+        if input.get(BEGIN_WITH).is_some() { return refusal(text("start.begin_with_unknown")); }
         return announce(match crate::command::start_visual_action(Path::new(root.expect("validated root"))) {
             Ok(said) => {
                 let mut out = result(true, Some(0), said, String::new());
@@ -228,7 +244,7 @@ mod tests {
     }
     #[test]
     fn no_root_help_does_not_borrow_the_server_working_directory() {
-        let got = call("gil_help", &json!({}));
+        let got = call("gil_help", &json!({}), false);
         assert_eq!(got.is_error, Some(false));
         assert_eq!(got.structured_content.unwrap()["said"], crate::help_outside().unwrap());
     }

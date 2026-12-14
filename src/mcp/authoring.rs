@@ -203,6 +203,19 @@ pub(super) fn rejection(input: &Value) -> String {
     format!("gil_close: {problem}. Nothing was closed. New PNG: attachments with key/path/source_kind/source_description, uses with source {{kind: new, key}} plus caption/alt/purpose, declaration {{state: attached}}. Stored citation: source {{kind: stored, owner: {{kind, ref}}, asset_id, sha256}} from a confirmed receipt, never a key. Read gil_help topic report/visuals for complete JSON and gil_status for the actual open owner; no example ref identifies your current step.")
 }
 
+/// Whether the project a close names keeps no images in its reports. Its visuals are then wrong
+/// whatever their shape: a schema refusal first taught how to attach a PNG, and an agent built
+/// visuals for five calls before hearing that this project takes none (2026-12-01).
+pub(super) fn keeps_no_images(input: &Value) -> bool {
+    let Some(root) = input.get("project_root").and_then(Value::as_str).map(Path::new).filter(|root| root.is_absolute()) else { return false };
+    let (Ok(rules), Ok(state)) = (RuleSet::builtin(), crate::project_state::state_for_root(root)) else { return false };
+    #[cfg(windows)]
+    let session = ProjectSession::open_read_only_at(rules, root, &state);
+    #[cfg(not(windows))]
+    let session = ProjectSession::open_read_only(rules, &state);
+    session.is_ok_and(|session| session.project().visual_state().is_none())
+}
+
 pub fn valid(name: &str, input: &Value) -> bool {
     if serde_json::to_vec(input).map_or(true, |v| v.len() > 512 * 1024) {
         return false;
@@ -245,15 +258,19 @@ fn fail(code: &str) -> CallToolResult {
 }
 fn fail_with(code: &str, reason: Option<String>) -> CallToolResult {
     let said = if code == "verify_evidence_required" {
-        "단계는 닫히지 않았다. Verify는 실제 저장한 비어 있지 않은 파일을 evidence_files에 상대 경로로 명시해야 하며, 적어도 하나는 이전 Snapshot보다 새롭거나 달라야 한다. 읽기만 한 작업도 관측 결과를 파일로 남긴다. Analysis의 interpretation과 Outcome의 lesson은 비어 있을 수 없고 실제 계보의 근거를 참조한다. gil_context로 현재 단계를 확인하고 누락된 증거·해석·배움을 보완한다."
+        crate::locale::text("authoring.verify_evidence_required")
     } else if code == "invalid_report" {
-        "Report 문법 오류로 실행하지 않았고 아무 단계도 닫히지 않았다. report는 '이름: 값' 텍스트다. 한 파일은 'evidence_files: evidence/result.md'처럼 같은 줄에 적는다. 여러 파일은 'evidence_files: |\n  evidence/one.md\n  evidence/two.md'처럼 |와 들여쓰기를 쓴다. 실제 저장한 경로만 적는다. 현재 대상이 여전히 열려 있으면 Report 문법을 고쳐 같은 gil_close를 한 번 제출한다. typed 입력의 expected_owner와 visuals도 함께 유지한다."
+        crate::locale::text("authoring.invalid_report")
     } else if code == "unachieved_refused" {
         crate::locale::text("mcp.unachieved_refused")
+    } else if code == "visual_upgrade_required" {
+        // The project has no visual registry (a tracked-scope project, or an older format). Nothing about
+        // `visuals` can be corrected into an accepted close: the only close this project takes is the plain one.
+        crate::locale::text("authoring.visual_upgrade_required")
     } else if code.starts_with("visual_") {
-        "시각 자료 계약이 거절했다. 닫힌 것은 없다. 아래 이유대로 visuals(선언·첨부·인용)를 고쳐 같은 gil_close를 한 번 다시 보낸다. 규칙은 gil_help topic report/visuals 에 있다."
+        crate::locale::text("authoring.visual_refused")
     } else {
-        "시각 보고서 요청을 완료하지 못했다. gil_report_visuals로 예상 보고서의 확정 여부를 확인한다. close를 자동 반복하지 않는다."
+        crate::locale::text("authoring.visual_incomplete")
     };
     let said = match reason {
         Some(reason) => format!("{said}\n{reason}"),
@@ -463,7 +480,7 @@ pub fn catalog(mut tools: Vec<Tool>) -> Vec<Tool> {
     // Legacy receipts remain unchanged; typed close returns its durable Report projection.
     raw.as_object_mut().unwrap().remove("outputSchema");
     raw["description"] = json!(
-        "Close the current Report. Body key is report (string), never contract. Read gil_help({project_root, topic: close}) for current Report fields using this connected Core, not a PATH CLI. Two input shapes only. Ordinary close {project_root, report}: every step, Verify included, of a project whose storage format has no visual registry (an even format number), and non-Verify steps of a visual-format project (an odd format number) that cite no stored images. Typed close {project_root, report, expected_owner:{kind,ref}, visuals:{attachments,uses,declaration}} with expected_owner and visuals ALWAYS together: every visual-format Verify (with attachments/uses and declaration attached, or empty arrays and declaration not_needed (reason) / missing (reason, follow_up) when there are no images), and any visual-format non-Verify step or Cycle report that cites stored images (uses with source kind stored, empty attachments, no declaration). Sending expected_owner without visuals, or visuals without expected_owner, is rejected with -32602 naming the missing field; that call is not executed and nothing is closed — read gil_status/gil_context for the actual open step, then send one corrected call. New PNGs use attachments:[{key,path,source_kind,source_description}] and uses:[{source:{kind:new,key},caption,alt,purpose}], with declaration:{state:attached}; these three fields are siblings inside visuals. Stored reuse requires source:{kind:stored,owner:{kind,ref},asset_id,sha256} from the receipt, never a key. Complete JSON: gil_help topic report/visuals (CLI alias: gil help visuals). After an uncertain or lost response use gil_report_visuals; never automatically repeat close. Every Verify also requires evidence_files in report: 1–32 unique project-relative paths, all nonempty files in its Snapshot, at least one new or changed. No-image declarations do not waive file evidence. Visual evidence means a PNG that shows the real result: a plot or diagram drawn by code from the data, a headless or ordinary browser screenshot of the actual page/UI, a before/after comparison table. AI-generated or decorative pictures are never visual evidence. Contract checks: not_needed/missing reason must say what replaces the image (one-word or boilerplate reasons such as 없음/not needed are refused, code visual_reason_weak); a Verify whose evidence_files include an image file cannot close not_needed (visual_declaration_conflict); when the Verify attached assets, the Analysis and the Experiment Cycle Report must cite at least one of them with a stored source (visual_citation_required; the refusal lists asset_id and sha256). Analysis interpretation and Outcome lesson must be nonblank; Core links their actual evidence lineage. No migration."
+        "Close the current Report. Body key is report (an object of string fields), never contract. Read gil_help({project_root, topic: close}) for current Report fields using this connected Core, not a PATH CLI. Two input shapes only. Ordinary close {project_root, report}: every step, Verify included, of a project whose storage format has no visual registry (an even format number), and non-Verify steps of a visual-format project (an odd format number) that cite no stored images. Typed close {project_root, report, expected_owner:{kind,ref}, visuals:{attachments,uses,declaration}} with expected_owner and visuals ALWAYS together: every visual-format Verify (with attachments/uses and declaration attached, or empty arrays and declaration not_needed (reason) / missing (reason, follow_up) when there are no images), and any visual-format non-Verify step or Cycle report that cites stored images (uses with source kind stored, empty attachments, no declaration). Sending expected_owner without visuals, or visuals without expected_owner, is rejected with -32602 naming the missing field; that call is not executed and nothing is closed — read gil_status/gil_context for the actual open step, then send one corrected call. New PNGs use attachments:[{key,path,source_kind,source_description}] and uses:[{source:{kind:new,key},caption,alt,purpose}], with declaration:{state:attached}; these three fields are siblings inside visuals. Stored reuse requires source:{kind:stored,owner:{kind,ref},asset_id,sha256} from the receipt, never a key. Complete JSON: gil_help topic report/visuals (CLI alias: gil help visuals). After an uncertain or lost response use gil_report_visuals; never automatically repeat close. Every Verify also requires evidence_files in report: 1–32 unique project-relative paths, all nonempty files in its Snapshot, at least one new or changed. No-image declarations do not waive file evidence. Visual evidence means a PNG that shows the real result: a plot or diagram drawn by code from the data, a headless or ordinary browser screenshot of the actual page/UI, a before/after comparison table. AI-generated or decorative pictures are never visual evidence. Contract checks: not_needed/missing reason must say what replaces the image (one-word or boilerplate reasons such as 없음/not needed are refused, code visual_reason_weak); a Verify whose evidence_files include an image file cannot close not_needed (visual_declaration_conflict); when the Verify attached assets, the Analysis and the Experiment Cycle Report must cite at least one of them with a stored source (visual_citation_required; the refusal lists asset_id and sha256). Analysis interpretation and Outcome lesson must be nonblank; Core links their actual evidence lineage. No migration."
     );
     raw["description"] = json!(format!("{} {}", raw["description"].as_str().unwrap(), crate::visual_report::image::limits_guidance()));
     *close = serde_json::from_value(raw).unwrap();

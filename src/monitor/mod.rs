@@ -835,7 +835,7 @@ fn topic_for(kind: ActionKind) -> Option<TopicId> {
         // **Interview 에는 붙이지 않는다.** 두 Cycle 은 요구하는 칸도 허용값도 다르므로,
         // 한 Topic 으로 뭉뚱그리면 읽는 쪽이 남의 규칙을 배운다(Router 와 같은 규율).
         ActionKind::CloseCycle(CycleKind::Experiment) => Bundled::ExperimentClose,
-        ActionKind::CloseCycle(CycleKind::Interview) | ActionKind::CloseChain | ActionKind::OpenChain => return None,
+        ActionKind::CloseCycle(CycleKind::Interview | CycleKind::Survey | CycleKind::Explore) | ActionKind::CloseChain | ActionKind::OpenChain => return None,
         ActionKind::OpenCycle(_) => return None,
         ActionKind::Revisit | ActionKind::OpenBranch(_) => Bundled::CycleRevisit,
         ActionKind::Restore => Bundled::Restore,
@@ -909,7 +909,7 @@ fn possible_here(project: &Project) -> Vec<NextAction> {
 
     // 되돌아온 자리 — 여기서 할 일은 갈래를 여는 것 하나뿐이다.
     if cycles.pending_revisit().is_some() {
-        for kind in CycleKind::ALL {
+        for kind in project.offered_cycle_kinds() {
             out.push(action(
                 ActionKind::OpenBranch(kind),
                 format!("gil open {}", kind.as_str()),
@@ -928,7 +928,7 @@ fn possible_here(project: &Project) -> Vec<NextAction> {
             ));
         }
         if cycles.why_not_open_child().is_none() {
-            for kind in CycleKind::ALL {
+            for kind in project.offered_cycle_kinds() {
                 out.push(action(
                     ActionKind::OpenCycle(kind),
                     format!("gil open {}", kind.as_str()),
