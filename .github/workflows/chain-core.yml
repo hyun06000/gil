@@ -102,6 +102,20 @@ jobs:
             minimum: 15
             suites: will_end_visual will_end_session format_transition visual_start chain_resume_benchmark mcp chain_handoff visual_attachment
             extra: --features will-end-history,approved-plan,visual-authoring,product-safety --test chain_monitor_fixtures
+          # The self pool (format 12/13, spec/proposals/Self_Knowledge_Memory_Objects_v0.2.md): its own
+          # suite and the end-history suites whose new projects now start format 12.
+          - group: self-model
+            features: self-model
+            lib: all
+            minimum: 40
+            suites: self_model will_end will_end_session chains chain_closing chain_handoff cycles context context_profiles will walk resume_guidance mcp
+            extra: --features self-model,visual-authoring --test self_model
+          # The benchmark's GIL build with the self pool: a tracked-scope start is format 14.
+          - group: self-model-product
+            features: tracking-policy,exploration-flow,visual-authoring,product-safety,self-model
+            lib: all
+            minimum: 30
+            suites: unattended_session tracking_start unified_start tracking_scope_change exploration_flow closing_handoff
           # The first-start profiles (tools/ci/CHAIN-CORE-TIMING.md §12): their macOS job runs only
           # when a file that can behave differently on macOS changes, so Linux checks every change.
           - group: first-start

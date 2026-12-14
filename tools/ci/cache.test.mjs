@@ -105,6 +105,8 @@ test('the Windows Core job keeps both x64 profiles, no ARM64 job, and no retired
   assert.deepEqual(rows.map(r => [r.features, r.lib]), [['chain-core', 'none'], ['chain-core,visual-authoring,product-safety', 'visual_start'],
     ['approved-plan,visual-authoring,product-safety', 'all'], ['exploration-flow,visual-authoring,product-safety', 'all'],
     ['will-end-history', 'all'], ['will-end-history,visual-authoring,product-safety', 'all'],
+    // The self pool alone, and with the tracked-scope product features the benchmark builds.
+    ['self-model', 'all'], ['tracking-policy,exploration-flow,visual-authoring,product-safety,self-model', 'all'],
     // The first-start profiles: their macOS job runs only for a change that needs macOS (needs-macos.mjs).
     ['tracking-policy', 'all'], ['tracking-policy,approved-plan,visual-authoring,product-safety', 'all']]);
   assert.ok(linux.includes('            extra: --features will-end-history,approved-plan,visual-authoring,product-safety --test chain_monitor_fixtures\n'));

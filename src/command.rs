@@ -814,8 +814,37 @@ fn unachieved_argument(extra: &[String]) -> Result<Option<crate::WillRef>, Strin
     }
 }
 
+/// `gil close --self <yaml>`: the self update a Step close carries (formats 12–15).
+#[cfg(feature = "self-model")]
+const SELF_FLAG: &str = "--self";
+
+/// Splits `--self <yaml>` off the close arguments; the rest is the unachieved marker's to judge.
+#[cfg(feature = "self-model")]
+fn self_argument(extra: &[String]) -> Result<(Vec<String>, Option<crate::self_model::SelfUpdate>), String> {
+    let mut rest = Vec::new();
+    let mut update = None;
+    let mut args = extra.iter();
+    while let Some(arg) = args.next() {
+        if arg != SELF_FLAG {
+            rest.push(arg.clone());
+            continue;
+        }
+        let refused = |why: String| refusal(text("cmd.self.what"), &why, text("cmd.self.todo"), "gil help close");
+        let Some(yaml) = args.next() else { return Err(refused(text("cmd.self.usage").to_owned())) };
+        if update.is_some() {
+            return Err(refused(text("cmd.self.usage").to_owned()));
+        }
+        update = Some(crate::self_model::SelfUpdate::parse(yaml).map_err(|err| refused(err.to_string()))?);
+    }
+    Ok((rest, update))
+}
+
 /// `gil close` — **무엇을 닫는지는 GIL 이 판정한다.**
 fn close(ctx: &Invocation<'_>, extra: &[String]) -> Result<String, String> {
+    #[cfg(feature = "self-model")]
+    let (extra, self_update) = self_argument(extra)?;
+    #[cfg(feature = "self-model")]
+    let extra = extra.as_slice();
     let unachieved = unachieved_argument(extra)?;
     let mut session = open_session(ctx)?;
     // **지목 확인이 자리 판정보다 먼저다.** 응답을 잃고 다시 보낸 미달성 요청은 그사이
@@ -827,8 +856,16 @@ fn close(ctx: &Invocation<'_>, extra: &[String]) -> Result<String, String> {
             with_help(&Refusal::Session(&err), said)
         })?;
     }
+    // A self update rides only on a Step close in this slice: Cycle and Chain closes do not carry one yet.
+    #[cfg(feature = "self-model")]
+    if self_update.is_some() && !matches!(place(&session), Place::CloseThisStep) {
+        return Err(refusal(text("cmd.self.what"), text("cmd.self.not_a_step"), text("cmd.self.todo"), "gil status"));
+    }
     match place(&session) {
-        Place::CloseThisStep => close_step(ctx, &mut session, unachieved),
+        #[cfg(feature = "self-model")]
+        Place::CloseThisStep => close_step(ctx, &mut session, unachieved, self_update.as_ref()),
+        #[cfg(not(feature = "self-model"))]
+        Place::CloseThisStep => close_step(ctx, &mut session, unachieved, None),
         Place::CloseThisCycle => close_cycle(ctx, &mut session),
         Place::CloseThisChain => {
             let hint = chain_hint(session.project());
@@ -878,7 +915,12 @@ fn typed_verify_hint(project: &crate::Project, here: crate::StepRef) -> String {
     tr!("cmd.typed_verify_hint", here = here, format = crate::store::format_of(project))
 }
 
-fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<crate::WillRef>) -> Result<String, String> {
+#[cfg(feature = "self-model")]
+type StepSelf<'a> = Option<&'a crate::self_model::SelfUpdate>;
+#[cfg(not(feature = "self-model"))]
+type StepSelf<'a> = Option<&'a ()>;
+
+fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<crate::WillRef>, self_update: StepSelf<'_>) -> Result<String, String> {
     let cycle = session.project().cycles().current();
     let node = cycle
         .steps()
@@ -897,9 +939,21 @@ fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<cr
     let report = read_report(ctx, &hint)?;
     // **한 번에 확정된다** — Report·Closed·Will Done·Journey 판이 함께 눕거나, 아무것도
     // 눕지 않는다. 거절되면 열린 자리도 걸린 행동도 그대로다.
-    let closing = match unachieved {
-        Some(will) => session.close_step_unachieved(report, will),
-        None => session.close_step(report),
+    #[cfg(feature = "self-model")]
+    let closing = match self_update {
+        Some(update) => session.close_step_with_self(report, unachieved, update),
+        None => match unachieved {
+            Some(will) => session.close_step_unachieved(report, will),
+            None => session.close_step(report),
+        },
+    };
+    #[cfg(not(feature = "self-model"))]
+    let closing = {
+        let _ = self_update;
+        match unachieved {
+            Some(will) => session.close_step_unachieved(report, will),
+            None => session.close_step(report),
+        }
     };
     let closed = closing.map_err(|err| {
         // 세계 쪽 거절은 **이미 완결된 receipt** 다 — 무엇이·왜·다음에 무엇을 까지 스스로
@@ -934,7 +988,15 @@ fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<cr
         with_help(&Refusal::Session(&err), said)
     })?;
     write(&session)?;
-    Ok(closed_step(session, &closed))
+    #[allow(unused_mut)]
+    let mut said = closed_step(session, &closed);
+    // The self pool's short-term items are what the next Step close must answer: the receipt names them.
+    #[cfg(feature = "self-model")]
+    if let Some(receipt) = crate::context::self_receipt(session.project()) {
+        said.push('\n');
+        said.push_str(&receipt);
+    }
+    Ok(said)
 }
 
 fn close_cycle(ctx: &Invocation<'_>, session: &mut Session) -> Result<String, String> {

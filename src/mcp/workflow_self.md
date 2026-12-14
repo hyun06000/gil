@@ -1,0 +1,10 @@
+### Self: what you know and remember
+
+The world is the project's files. What you know and remember is your self, kept apart from the world and recorded only at a Step close, in `gil_close`'s `self` field: one YAML text.
+
+- **Knowledge** is something a file of the world showed: `{kind: knowledge, text, source: {snapshot: snapshot:A<n>, path, at: L4-L9}}`. The Snapshot must already be recorded (`snapshot:A1` is the start; each closed Verify records the next one, cited from a later Step). A text file is cited with the lines it rests on; an image or other binary is cited whole, without `at`.
+- **Memory** is what you were told or formed yourself. `form: claim` is what someone said: `source: {relation: participant:U1, said_in: this}`, after registering that person once with `relations: [{with: participant:U1, description: the user}]`. `form: rule` is a rule you formed, and `form: when` a rule for a situation (add `when: <the situation>`): `source: {reflected_in: this}` or the closed Step where you formed it.
+- New items start short-term (`promote: true` starts one long-term at once). **Every Step close answers each short-term item exactly once** under `manage`: `promote` (keep it for good), `keep` (not decided yet), `forget` (no longer needed) or `revise` (`{id, text}`: a corrected item replaces it). A close that leaves one unanswered is refused and closes nothing. A long-term item is `demote`d first and forgotten at a later close; what the user said is forgotten only with `{id, basis: step:Cn/Sm}` naming the closed Question where the user withdrew it.
+- Record what a later Step will need and could not read again cheaply: what the user said about the work, what a file showed, a rule a failure taught. Do not copy the plan or the Report into it. Forget what no longer helps; a short pool is easier to answer. The close receipt lists the short-term items to answer; `gil_context` shows the whole pool under [Self].
+
+Example `self`: `"new: [{kind: memory, form: rule, text: run the request's own check before calling it done, source: {reflected_in: this}}]\nmanage: {promote: [M1], keep: [K2], forget: [K1]}"`.

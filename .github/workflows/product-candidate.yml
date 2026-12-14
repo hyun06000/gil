@@ -89,6 +89,11 @@ on:
         required: false
         default: '5'
         type: string
+      cpu_self_model:
+        description: 'Three-CPU preset: build the GIL arms with the self pool (feature self-model, formats 12–15)'
+        type: boolean
+        required: false
+        default: false
       unsigned_preview_version:
         description: 'Optional X.Y.Z-preview.N stamp compiled into the Core; no publication or installation'
         required: false
@@ -602,6 +607,7 @@ jobs:
     env:
       TB_TASK: ${{ matrix.task }}
       TB_ARM: ${{ matrix.arm }}
+      TB_SELF_MODEL: ${{ inputs.cpu_self_model }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -616,7 +622,11 @@ jobs:
           # took seconds once a trial installed packages in it (2026-11-29).
           # world-cycles: the Mac preview's world Cycles (spec/proposals/World_Survey_Exploring_Cycles_v0.1.md);
           # every new project begins with a Survey. The product candidate does not have it.
-          cargo build --locked -p gil --release --features "$GIL_PRODUCT_FEATURES,world-cycles" --target x86_64-unknown-linux-musl --bin gil
+          # self-model (cpu_self_model): Knowledge, Memory and Relations kept apart from the world, answered at
+          # every Step close (spec/proposals/Self_Knowledge_Memory_Objects_v0.2.md). Off by default.
+          features="$GIL_PRODUCT_FEATURES,world-cycles"
+          if [[ "$TB_SELF_MODEL" == true ]]; then features="$features,self-model"; fi
+          cargo build --locked -p gil --release --features "$features" --target x86_64-unknown-linux-musl --bin gil
       - name: Install Harbor
         run: |
           python3 -m venv "$RUNNER_TEMP/harbor"

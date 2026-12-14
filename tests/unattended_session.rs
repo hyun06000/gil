@@ -284,6 +284,35 @@ fn a_tracked_scope_start_is_approved_by_the_runner_and_recorded_as_unattended() 
     assert!(context.contains("cycle:C1") && !hangul(&context), "{context}");
 }
 
+/// A tracked-scope start in a self-model build is format 14: the tracked shape plus the self pool. The
+/// agent's own `gil_close.self` records what the user said as short-term Memory, the next close must
+/// answer it, and the context shows it — the path the benchmark runner's model walks.
+#[cfg(all(feature = "self-model", feature = "tracking-policy", not(feature = "world-cycles")))]
+#[test]
+fn a_tracked_scope_start_keeps_a_self_pool_that_every_close_answers() {
+    let mut r = rig("unattended-self", &[("app.py", "print('hi')\n")], json!({"start_kind":"tracked_scope", "locale":"en"}));
+    ok(r.model("gil_start_prepare", json!({"rules":".env\n"})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    assert!(record_bytes(&r.record).starts_with(format!("format: {}\n", gil::SELF_TRACKING_FORMAT).as_bytes()));
+
+    ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
+    let told = "relations: [{ with: \"participant:U1\", description: the user }]\nnew: [{ kind: memory, form: claim, text: the report is per item, source: { relation: \"participant:U1\", said_in: this } }]";
+    let closed = ok(r.model("gil_close", json!({"report":QUESTION, "self": told})), "question with a told claim");
+    assert!(everything(&closed).contains("M1"), "the receipt names the new short-term item: {closed}");
+    let record = String::from_utf8(record_bytes(&r.record)).unwrap();
+    assert!(record.contains("memory:M1") || record.contains("id: M1"), "{record}");
+
+    ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
+    let before = record_bytes(&r.record);
+    let unanswered = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":INTERPRETATION}})), "a close that leaves M1 unanswered");
+    assert!(everything(&unanswered).contains("M1"), "{unanswered}");
+    assert_eq!(record_bytes(&r.record), before, "a refused close records nothing");
+    ok(r.model("gil_close", json!({"report":INTERPRETATION, "self":"manage: { promote: [M1] }"})), "M1 promoted");
+    let context = r.context();
+    assert!(context.contains("M1") && context.contains("the report is per item"), "{context}");
+}
+
 /// A build with the world Cycles begins every new project with a Survey, a tracked-scope start too:
 /// a caller still naming `begin_with: survey` is accepted, an Interview start is refused and changes
 /// nothing, and the scope the runner approves (a dependency folder with a link in it excluded)

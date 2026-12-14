@@ -42,6 +42,12 @@ use crate::rules::RuleSet;
 use crate::store::{self, LEGACY_WALK_PATH, StoreError};
 use crate::will::ActionContract;
 
+/// The self update a session close carries, where the build has one.
+#[cfg(feature = "self-model")]
+pub(crate) type SessionSelf<'a> = Option<&'a crate::self_model::SelfUpdate>;
+#[cfg(not(feature = "self-model"))]
+pub(crate) type SessionSelf<'a> = Option<&'a ()>;
+
 mod evidence;
 // Implementation order 1b: the explicit 6 → 8 / 7 → 9 transition (development profile only).
 #[cfg(feature = "will-end-history")]
@@ -540,7 +546,71 @@ impl ProjectSession {
         self.project.check_unachieved_request(will).map_err(SessionError::Action)
     }
 
+    /// Closes the open Step carrying the agent's self update (formats 12–15).
+    ///
+    /// The same close as [`close_step`](Self::close_step) — Verify observes and checks evidence, any
+    /// other Step needs the world unchanged — plus the self pool's change in the same transaction.
+    /// Knowledge sources are checked against the object store: the path is in that Snapshot, and a
+    /// text file is cited with a line range inside it while an image or binary file is cited whole.
+    #[cfg(feature = "self-model")]
+    pub fn close_step_with_self(
+        &mut self,
+        report: Report,
+        unachieved: Option<WillRef>,
+        update: &crate::self_model::SelfUpdate,
+    ) -> Result<Closed, SessionError> {
+        self.close_step_ending_self(report, unachieved, Some(update))
+    }
+
+    /// Whether a Knowledge source names a file of that Snapshot, cited the way its content allows.
+    #[cfg(feature = "self-model")]
+    fn check_knowledge_source(
+        project: &Project,
+        store: &ObjectStore,
+        snapshot: SnapshotRef,
+        path: &str,
+        at: Option<crate::self_model::Lines>,
+    ) -> Result<(), crate::self_model::SelfError> {
+        use crate::self_model::SelfError;
+        let missing = || SelfError::PathNotInSnapshot { snapshot, path: path.to_owned() };
+        let address = project.world_manifest(snapshot).ok_or(SelfError::UnknownSnapshot(snapshot))?;
+        let manifest = store.read_manifest(address).map_err(|_| missing())?;
+        let entry = artifact::EntryPath::parse(path).ok_or_else(missing)?;
+        let digest = manifest.get(&entry).ok_or_else(missing)?;
+        let mut bytes = Vec::new();
+        store.read_blob(digest, &mut bytes).map_err(|_| missing())?;
+        match (std::str::from_utf8(&bytes), at) {
+            (Err(_), None) => Ok(()),
+            (Err(_), Some(_)) => Err(SelfError::LinesForBinary { snapshot, path: path.to_owned() }),
+            (Ok(_), None) => Err(SelfError::LinesMissing { snapshot, path: path.to_owned() }),
+            (Ok(text), Some(lines)) => {
+                let count = text.lines().count() as u32;
+                match lines.last <= count {
+                    true => Ok(()),
+                    false => Err(SelfError::LinesBeyondFile { snapshot, path: path.to_owned(), lines: count }),
+                }
+            }
+        }
+    }
+
+    /// The Knowledge source check over this session's object store, for a close on a clone.
+    #[cfg(feature = "self-model")]
+    fn knowledge_check(&self) -> Result<Box<crate::self_model::WorldCheck<'_>>, SessionError> {
+        let store = self.store()?;
+        let held = &self.project;
+        Ok(Box::new(move |snapshot, path: &str, at| Self::check_knowledge_source(held, &store, snapshot, path, at)))
+    }
+
     fn close_step_ending(&mut self, report: Report, unachieved: Option<WillRef>) -> Result<Closed, SessionError> {
+        self.close_step_ending_self(report, unachieved, None)
+    }
+
+    fn close_step_ending_self(
+        &mut self,
+        report: Report,
+        unachieved: Option<WillRef>,
+        self_update: SessionSelf<'_>,
+    ) -> Result<Closed, SessionError> {
         if let Some(will) = unachieved {
             self.check_unachieved_request(will)?;
         }
@@ -560,10 +630,23 @@ impl ProjectSession {
             .kind;
 
         match self.can_confirm_artifact() {
-            true => self.close_verify(report, unachieved),
+            true => self.close_verify(report, unachieved, self_update),
             false => {
                 self.require_clean(Gate::Step(cycle.step_ref(opened), kind))?;
                 // `Project` 가 복제본 위에서 닫고 성공했을 때만 갈아 끼운다 — 거절되면 그대로다.
+                #[cfg(feature = "self-model")]
+                if let Some(update) = self_update {
+                    let store = self.store()?;
+                    let mut next = self.project.clone();
+                    let held = &self.project;
+                    let check = |snapshot, path: &str, at| Self::check_knowledge_source(held, &store, snapshot, path, at);
+                    let closed = next.close_step_with_self(report, None, unachieved, update, &check)
+                        .map_err(SessionError::Action)?;
+                    self.project = next;
+                    return Ok(closed);
+                }
+                #[cfg(not(feature = "self-model"))]
+                let _ = self_update;
                 self.project
                     .close_step_ending(report, None, unachieved)
                     .map_err(SessionError::Action)
@@ -576,11 +659,22 @@ impl ProjectSession {
     /// 객체를 먼저 눕히고 그 다음에 도메인을 움직인다. 객체 확정 뒤에 도메인이나 저장이
     /// 실패하면 **객체는 미참조로 남을 수 있지만** 논리 상태의 부분 변경은 남지 않는다
     /// (Artifact Model §3.5·§10).
-    fn close_verify(&mut self, report: Report, unachieved: Option<WillRef>) -> Result<Closed, SessionError> {
+    fn close_verify(&mut self, report: Report, unachieved: Option<WillRef>, self_update: SessionSelf<'_>) -> Result<Closed, SessionError> {
         let world = self.capture_world(&self.root()?, &self.store()?)?;
         let mut next = self.project.clone();
-        let closed = next.close_step_ending(report.clone(), Some(world.clone()), unachieved)
-            .map_err(SessionError::Action)?;
+        #[cfg(feature = "self-model")]
+        let closing = match self_update {
+            Some(update) => {
+                let store = self.store()?;
+                let held = &self.project;
+                let check = |snapshot, path: &str, at| Self::check_knowledge_source(held, &store, snapshot, path, at);
+                next.close_step_with_self(report.clone(), Some(world.clone()), unachieved, update, &check)
+            }
+            None => next.close_step_ending(report.clone(), Some(world.clone()), unachieved),
+        };
+        #[cfg(not(feature = "self-model"))]
+        let closing = { let _ = self_update; next.close_step_ending(report.clone(), Some(world.clone()), unachieved) };
+        let closed = closing.map_err(SessionError::Action)?;
         self.require_verify_evidence(&report, &world)?;
         self.project = next;
         Ok(closed)
@@ -596,7 +690,7 @@ impl ProjectSession {
         attachments: Vec<crate::visual_report::image::VisualAttachment>,
         declaration: impl FnOnce(&[crate::visual_report::VisualAssetId]) -> crate::visual_report::VisualDeclaration,
     ) -> Result<Closed, SessionError> {
-        self.close_verify_with_images_ending_and_commit(report, attachments, declaration, None)
+        self.close_verify_with_images_ending_and_commit(report, attachments, declaration, None, None)
     }
 
     /// The same typed Verify close, ending the named Will as unachieved when one is given.
@@ -607,6 +701,7 @@ impl ProjectSession {
         attachments: Vec<crate::visual_report::image::VisualAttachment>,
         declaration: impl FnOnce(&[crate::visual_report::VisualAssetId]) -> crate::visual_report::VisualDeclaration,
         unachieved: Option<WillRef>,
+        self_update: SessionSelf<'_>,
     ) -> Result<Closed, SessionError> {
         use crate::visual_report::{file::AttachmentFile, project::ProjectVisualGraph};
         use crate::visual_report::registry::{ReportOwner, ReportVisuals};
@@ -663,7 +758,15 @@ impl ProjectSession {
             }
         }
         let mut next = self.project.clone();
-        let receipt = next.close_verify_with_registry(report.clone(), world.clone(), registry, unachieved).map_err(SessionError::Action)?;
+        let receipt = {
+            #[cfg(feature = "self-model")]
+            let check = self.knowledge_check()?;
+            #[cfg(feature = "self-model")]
+            let self_close = self_update.map(|update| (update, &*check));
+            #[cfg(not(feature = "self-model"))]
+            let self_close = self_update;
+            next.close_verify_with_registry(report.clone(), world.clone(), registry, unachieved, self_close)
+        }.map_err(SessionError::Action)?;
         self.require_verify_evidence(&report, &world)?;
         for file in &files { objects.put_visual(&file.image).map_err(|e| error(e.to_string()))?; }
         for file in &mut files { file.revalidate().map_err(error)?; }
@@ -680,6 +783,7 @@ impl ProjectSession {
     pub(crate) fn close_references_and_commit(
         &mut self, report: Report, uses: Vec<crate::visual_report::VisualUse>,
         unachieved: Option<WillRef>,
+        self_update: SessionSelf<'_>,
     ) -> Result<(), SessionError> {
         use crate::visual_report::registry::ReportVisuals;
         if let Some(will) = unachieved {
@@ -695,9 +799,20 @@ impl ProjectSession {
                 return Err(SessionError::Action(ActionError::Visual(crate::locale::text("session.visual.verify_needs_declaration").into())));
             }
             self.require_clean(Gate::Step(cycle.step_ref(opened), kind))?;
-            next.close_step_with_visuals_ending(report, None, ReportVisuals::References(uses), unachieved)
-                .map_err(SessionError::Action)?;
+            {
+                #[cfg(feature = "self-model")]
+                let check = self.knowledge_check()?;
+                #[cfg(feature = "self-model")]
+                let self_close = self_update.map(|update| (update, &*check));
+                #[cfg(not(feature = "self-model"))]
+                let self_close = self_update;
+                next.close_step_with_visuals_ending(report, None, ReportVisuals::References(uses), unachieved, self_close)
+            }.map_err(SessionError::Action)?;
         } else {
+            // Only a Step close carries a self update; a Cycle Report takes none.
+            if self_update.is_some() {
+                return Err(SessionError::Action(ActionError::SelfModel(crate::locale::text("cmd.self.not_a_step").into())));
+            }
             // The marker names a Step's Will. A Cycle Report never ends one.
             if let Some(asked) = unachieved {
                 return Err(SessionError::Action(ActionError::UnachievedWillMismatch { asked, active: None }));

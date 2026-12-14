@@ -457,15 +457,24 @@ impl GilServer {
         UNATTENDED.get_or_init(|| unattended::catalog(surface::connection_tools(true)))
     }
 }
+/// The self section (Knowledge, Memory, the pool every Step close answers) follows the workflow in a
+/// `self-model` build, in every mode; other builds have no `self` field and no such section.
+fn with_self(instructions: String) -> String {
+    #[cfg(feature = "self-model")]
+    return format!("{instructions}\n\n{}", include_str!("mcp/workflow_self.md"));
+    #[cfg(not(feature = "self-model"))]
+    instructions
+}
+
 impl ServerHandler for GilServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("gil", crate::CORE_VERSION))
-            .with_instructions(if self.monitor.unattended {
+            .with_instructions(with_self(if self.monitor.unattended {
                 unattended::INSTRUCTIONS.to_owned()
             } else if self.monitor.headless {
                 format!("This runner selected headless display. Automatic display instructions apply only to desktop sessions. Follow the receipt's next_action, including any wait for an answer or approval.\n\n{}", guidance::INSTRUCTIONS)
-            } else { guidance::INSTRUCTIONS.to_owned() })
+            } else { guidance::INSTRUCTIONS.to_owned() }))
     }
     fn get_tool(&self, name: &str) -> Option<Tool> {
         self.tools().iter().find(|t| t.name == name).cloned()

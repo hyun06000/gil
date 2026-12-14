@@ -83,6 +83,8 @@ pub fn tools() -> &'static [Tool] {
         let tools = super::records::catalog(tools);
         #[cfg(feature = "product-safety")]
         let tools = super::recovery::catalog(tools);
+        #[cfg(feature = "self-model")]
+        let tools = self_close(tools);
         #[cfg(feature = "will-end-history")]
         let tools = super::transition::catalog(unachieved_close(tools));
         #[cfg(all(feature = "tracking-policy", unix))]
@@ -135,6 +137,21 @@ fn unachieved_close(mut tools: Vec<Tool>) -> Vec<Tool> {
     tools
 }
 
+/// Adds the self update to `gil_close` — only in a build that keeps a self pool (formats 12–15).
+#[cfg(feature = "self-model")]
+fn self_close(mut tools: Vec<Tool>) -> Vec<Tool> {
+    let close = tools.iter_mut().find(|tool| tool.name == "gil_close").expect("close");
+    let mut raw = serde_json::to_value(&*close).expect("tool");
+    raw["inputSchema"]["properties"][super::actions::SELF_UPDATE] = json!({
+        "type": "string",
+        "description": "Optional on a format 12–15 project: the self update of this Step close, as YAML text. The world is the project's files only; everything else you learn or decide is your self. Keys: relations [{with, description}] registers a source (participant:U1 for the user, a document, a tool); new [{kind: knowledge|memory, form: claim|rule|when (memory only), when (the condition of a when memory), text, source, promote: true (optional)}]; manage {promote, keep, forget, demote, recall, revise}. Knowledge is a proposition about the tracked world, sourced {snapshot: snapshot:A3, path: evidence/x.txt, at: L4-L9} (text files need at; images and binaries are cited without at). Memory is a claim told by a relation, sourced {relation: relation:R1 or its with text, said_in: step:Cn/Sm or this}, or a rule/when you formed yourself, sourced {reflected_in: this}. New items start short-term. Every short-term item the close receipt and gil_context list must appear exactly once in promote, keep, forget or revise; long-term items can only be demoted (to short), never forgotten directly; revise [{id, text}] records a new short item replacing it (demote a long one first). Forgetting user-sourced memory needs {id, basis: step:Cn/Sm}, the closed Question where the user agreed or withdrew it. recall brings forgotten items back short. Refused, closing nothing, when any rule is broken. Only Step closes take it."
+    });
+    let description = raw["description"].as_str().unwrap_or_default().to_owned();
+    raw["description"] = json!(format!("{description} On a formats 12–15 project add self (YAML text) to record Knowledge/Memory and answer every short-term item; gil_context lists them."));
+    *close = serde_json::from_value(raw).expect("tool");
+    tools
+}
+
 pub fn resource() -> Resource {
     Resource::new(uri(), "gil-monitor").with_title("GIL Monitor").with_mime_type(MIME)
 }
@@ -163,6 +180,10 @@ pub fn valid_input(tool: &Tool, input: &Value) -> bool {
             let canonical = value.as_str().is_some_and(|text| text.parse::<crate::WillRef>().is_ok_and(|will| will.to_string() == text));
             if !canonical { return false; }
         }
+    }
+    // The self update is YAML text. Anything else would be dropped on the way to Core, so it is a wire error.
+    if tool.name == "gil_close" && input.get(super::actions::SELF_UPDATE).is_some_and(|value| !value.is_string()) {
+        return false;
     }
     if super::unattended::NAMES.contains(&tool.name.as_ref()) { return super::unattended::valid(tool.name.as_ref(), input); }
     #[cfg(feature = "product-safety")]
@@ -242,7 +263,8 @@ pub fn rejection(tool: &Tool, input: &Value) -> String {
     // An argument gil_close does not take is named: a Report field sent beside report was refused
     // as "invalid arguments" alone and resent twice (2026-11-30). Only the name is echoed.
     if tool.name == "gil_close" && let Some(object) = input.as_object() {
-        let known = ["project_root", "report", "expected_owner", "visuals", super::actions::UNACHIEVED_WILL];
+        let self_update = if cfg!(feature = "self-model") { super::actions::SELF_UPDATE } else { "" };
+        let known = ["project_root", "report", "expected_owner", "visuals", super::actions::UNACHIEVED_WILL, self_update];
         if let Some(name) = object.keys().find(|name| !known.contains(&name.as_str())).filter(|name| name.len() <= 64 && name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))) {
             return format!("gil_close: unknown argument '{name}'. gil_close takes {{project_root, report}}; a Report field such as '{name}' goes inside report with the others. Nothing was closed. Send the same call with it moved inside report.");
         }

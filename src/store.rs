@@ -71,11 +71,27 @@ pub const END_HISTORY_VISUAL_FORMAT: u32 = 9;
 pub const TRACKING_FORMAT: u32 = 10;
 /// Format 10 plus the visual registry; keeps the odd-format private-storage requirements.
 pub const TRACKING_VISUAL_FORMAT: u32 = 11;
+/// Format 8 plus each Journey's required self pool (`self`: Knowledge, Memory, Relations) and each
+/// revision's self change. Read and written only by a `self-model` build; created only by starting a
+/// new project there. Formats 4–11 are never converted to it (spec/proposals/Self_Knowledge_Memory_Objects_v0.2.md §9.2).
+pub const SELF_FORMAT: u32 = 12;
+/// Format 12 plus the visual registry; keeps the odd-format private-storage requirements.
+pub const SELF_VISUAL_FORMAT: u32 = 13;
+/// Format 10 plus the self pool: a tracked project started by a build with both `tracking-policy` and
+/// `self-model`. One format number is one shape, so the tracked shape with a pool gets its own number
+/// instead of reusing 12. Created only by a Monitor-approved new start there; nothing is converted to it.
+pub const SELF_TRACKING_FORMAT: u32 = 14;
+/// Format 14 plus the visual registry; keeps the odd-format private-storage requirements.
+pub const SELF_TRACKING_VISUAL_FORMAT: u32 = 15;
 
 /// The largest format this build reads. Anything above is `UnknownFormat`, before any structure
 /// is interpreted, so a build that does not know a shape can never rewrite it.
 pub const fn newest_known_format() -> u32 {
-    if cfg!(feature = "tracking-policy") {
+    if cfg!(all(feature = "self-model", feature = "tracking-policy")) {
+        SELF_TRACKING_VISUAL_FORMAT
+    } else if cfg!(feature = "self-model") {
+        SELF_VISUAL_FORMAT
+    } else if cfg!(feature = "tracking-policy") {
         TRACKING_VISUAL_FORMAT
     } else if cfg!(feature = "will-end-history") {
         END_HISTORY_VISUAL_FORMAT
@@ -102,7 +118,8 @@ pub const fn transition_target(format: u32) -> Option<u32> {
 
 /// Formats that carry the visual registry and therefore the private-storage contract.
 pub const fn is_visual_format(format: u32) -> bool {
-    matches!(format, VISUAL_FORMAT | CHAIN_VISUAL_FORMAT | END_HISTORY_VISUAL_FORMAT | TRACKING_VISUAL_FORMAT)
+    matches!(format, VISUAL_FORMAT | CHAIN_VISUAL_FORMAT | END_HISTORY_VISUAL_FORMAT | TRACKING_VISUAL_FORMAT | SELF_VISUAL_FORMAT
+        | SELF_TRACKING_VISUAL_FORMAT)
 }
 
 /// The format this Project is written in — **the Project's shape decides, not a setting.**
@@ -116,7 +133,15 @@ pub(crate) fn format_of(project: &Project) -> u32 {
     let visual = project.visual_state().is_some();
     #[cfg(feature = "tracking-policy")]
     if project.tracking().is_some() {
-        return if visual { TRACKING_VISUAL_FORMAT } else { TRACKING_FORMAT };
+        return match (project.records_self(), visual) {
+            (true, true) => SELF_TRACKING_VISUAL_FORMAT,
+            (true, false) => SELF_TRACKING_FORMAT,
+            (false, true) => TRACKING_VISUAL_FORMAT,
+            (false, false) => TRACKING_FORMAT,
+        };
+    }
+    if project.records_self() {
+        return if visual { SELF_VISUAL_FORMAT } else { SELF_FORMAT };
     }
     match (project.current_chain().is_some(), project.records_end_results(), visual) {
         (true, true, false) => END_HISTORY_FORMAT,
@@ -350,6 +375,9 @@ pub(crate) fn declared_format(text: &str, path: &Path) -> Result<u32, StoreError
         CHAIN_FORMAT | CHAIN_VISUAL_FORMAT if cfg!(feature = "chain-core") => Ok(head.format),
         END_HISTORY_FORMAT | END_HISTORY_VISUAL_FORMAT if cfg!(feature = "will-end-history") => Ok(head.format),
         TRACKING_FORMAT | TRACKING_VISUAL_FORMAT if cfg!(feature = "tracking-policy") => Ok(head.format),
+        SELF_FORMAT | SELF_VISUAL_FORMAT if cfg!(feature = "self-model") => Ok(head.format),
+        SELF_TRACKING_FORMAT | SELF_TRACKING_VISUAL_FORMAT
+            if cfg!(all(feature = "self-model", feature = "tracking-policy")) => Ok(head.format),
         found if found < FORMAT => Err(StoreError::PreviousFormat {
             found,
             current: FORMAT,
@@ -483,11 +511,24 @@ impl StoredState {
         // A key is judged by its **presence**, not by its value: `done_wills: null` in format 8 is
         // still the forbidden key, and so is `ended_wills: null` in format 4–7. The list the format
         // requires must be present and must be a list — absent or `null` is refused alike.
-        let end_history = matches!(self.format, END_HISTORY_FORMAT | END_HISTORY_VISUAL_FORMAT | TRACKING_FORMAT | TRACKING_VISUAL_FORMAT);
+        let end_history = matches!(self.format, END_HISTORY_FORMAT | END_HISTORY_VISUAL_FORMAT | TRACKING_FORMAT | TRACKING_VISUAL_FORMAT
+            | SELF_FORMAT | SELF_VISUAL_FORMAT | SELF_TRACKING_FORMAT | SELF_TRACKING_VISUAL_FORMAT);
+        // **12–15 ↔ `self`.** Every Journey carries a self pool in 12–15, and none does anywhere else;
+        // a self change on a revision exists only where the pool does.
+        #[cfg(feature = "self-model")]
+        {
+            let wants = matches!(self.format, SELF_FORMAT | SELF_VISUAL_FORMAT | SELF_TRACKING_FORMAT | SELF_TRACKING_VISUAL_FORMAT);
+            for (name, existence) in &self.existences {
+                let changes = existence.journey.revisions.values().any(|r| r.self_change.is_some());
+                if existence.journey.self_pool.is_some() != wants || (!wants && changes) {
+                    return Err(StoreError::SelfPool(crate::tr!("store.self_pool.shape", existence = name, format = self.format)));
+                }
+            }
+        }
         // **10/11 ↔ `tracking`.** The block is required in 10/11 and exists nowhere else.
         #[cfg(feature = "tracking-policy")]
         let tracking = {
-            let wants = matches!(self.format, TRACKING_FORMAT | TRACKING_VISUAL_FORMAT);
+            let wants = matches!(self.format, TRACKING_FORMAT | TRACKING_VISUAL_FORMAT | SELF_TRACKING_FORMAT | SELF_TRACKING_VISUAL_FORMAT);
             match (wants, self.tracking) {
                 (true, Some(stored)) => Some(crate::artifact::TrackingState::from_stored(stored)
                     .map_err(|e| StoreError::Tracking(e.to_string()))?),
@@ -510,7 +551,8 @@ impl StoredState {
         }
         let world = match (self.format, self.cycles, self.chains) {
             (CHAIN_FORMAT | CHAIN_VISUAL_FORMAT | END_HISTORY_FORMAT | END_HISTORY_VISUAL_FORMAT
-                | TRACKING_FORMAT | TRACKING_VISUAL_FORMAT, None, Some(stored)) => {
+                | TRACKING_FORMAT | TRACKING_VISUAL_FORMAT | SELF_FORMAT | SELF_VISUAL_FORMAT
+                | SELF_TRACKING_FORMAT | SELF_TRACKING_VISUAL_FORMAT, None, Some(stored)) => {
                 if stored.nodes.is_empty() || stored.next_id as usize != stored.nodes.len() + 1
                     || stored.current != format!("chain:C{}", stored.nodes.len()) {
                     return Err(StoreError::ChainState("serial Chain Current and allocator disagree".into()));
@@ -671,16 +713,33 @@ impl StoredExistence {
         }
 
         let mut revisions = BTreeMap::new();
+        #[cfg(feature = "self-model")]
+        let mut changes = BTreeMap::new();
         for (name, stored) in self.journey.revisions {
             // 판의 이름은 그 Journey 안에서만 뜻이 있다 — 소유자를 붙여 읽는다.
             let named: JourneyRef = read_ref(&format!("journey:{}@{name}", id.id()), "revisions.<name>")?;
+            #[cfg(feature = "self-model")]
+            if let Some(change) = &stored.self_change {
+                changes.insert(named.revision(), change.to_change()?);
+            }
             revisions.insert(named.revision(), stored.into_revision()?);
         }
-        Ok(Existence::restore(
-            id,
-            current,
-            Journey::restore(active, ended, revisions),
-        ))
+        #[cfg_attr(not(feature = "self-model"), allow(unused_mut))]
+        let mut journey = Journey::restore(active, ended, revisions);
+        #[cfg(feature = "self-model")]
+        if let Some(pool) = self.journey.self_pool {
+            let record = pool.into_record(changes)?;
+            record.check().map_err(|why| StoreError::SelfPool(crate::tr!("store.self_pool.invalid", existence = id, why = why)))?;
+            // The heads each revision names are the newest items recorded up to it.
+            for (number, revision) in journey.revisions() {
+                let upto = record.until(number);
+                if (revision.knowledge_head(), revision.memory_head(), revision.relations_head()) != upto.heads() {
+                    return Err(StoreError::SelfPool(crate::tr!("store.self_pool.heads", existence = id, revision = number)));
+                }
+            }
+            journey.set_self_record(Some(record));
+        }
+        Ok(Existence::restore(id, current, journey))
     }
 }
 
@@ -910,6 +969,10 @@ struct StoredJourney {
     #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     ended_wills: Option<Option<Vec<StoredEndedWill>>>,
     revisions: BTreeMap<String, StoredRevision>,
+    /// The self pool — formats 12–15 only, required there.
+    #[cfg(feature = "self-model")]
+    #[serde(rename = "self", default, skip_serializing_if = "Option::is_none")]
+    self_pool: Option<self_store::StoredSelfPool>,
 }
 
 /// A present key — its value `null` included — becomes `Some(_)`; only an absent key takes the
@@ -969,6 +1032,10 @@ struct StoredRevision {
     memory_head_ref: Option<String>,
     relations_head_ref: Option<String>,
     will_head_ref: Option<String>,
+    /// What this revision's close changed in the self pool — formats 12–15 only.
+    #[cfg(feature = "self-model")]
+    #[serde(rename = "self", default, skip_serializing_if = "Option::is_none")]
+    self_change: Option<self_store::StoredChange>,
 }
 
 /// Existence State 하나 — 내용이 없다.
@@ -1173,10 +1240,16 @@ impl StoredExistence {
                             memory_head_ref: revision.memory_head().map(|h| h.to_string()),
                             relations_head_ref: revision.relations_head().map(|h| h.to_string()),
                             will_head_ref: revision.will_head().map(|h| h.to_string()),
+                            #[cfg(feature = "self-model")]
+                            self_change: existence.journey().self_record()
+                                .and_then(|record| record.change(number))
+                                .map(self_store::StoredChange::from),
                         };
                         (name, stored)
                     })
                     .collect(),
+                #[cfg(feature = "self-model")]
+                self_pool: existence.journey().self_record().map(self_store::StoredSelfPool::from),
             },
         }
     }
@@ -1308,6 +1381,9 @@ pub enum StoreError {
     /// 형식 10/11 의 `tracking` 블록이 없거나, 꼴·연결·객체·승인 응답과 맞지 않거나, 이 빌드가 다루지 않는 모양이다.
     #[cfg_attr(not(feature = "tracking-policy"), allow(dead_code))]
     Tracking(String),
+    /// The self pool of formats 12–15 is missing, present in another format, or breaks its rules.
+    #[cfg_attr(not(feature = "self-model"), allow(dead_code))]
+    SelfPool(String),
     /// 저장된 것이 아직 없다. 잘못이 아니라 **아직 시작하지 않았다**는 사실이다.
     NotFound { path: String },
     /// 앞 형식의 파일을 만났다. 읽지 않고, 있다는 사실을 말한다.
@@ -1356,6 +1432,7 @@ impl fmt::Display for StoreError {
             StoreError::ChainState(why) => f.write_str(&crate::tr!("store.chain_state", why = why)),
             StoreError::EndHistory(why) => f.write_str(&crate::tr!("store.end_history", why = why)),
             StoreError::Tracking(why) => f.write_str(&crate::tr!("store.tracking", why = why)),
+            StoreError::SelfPool(why) => f.write_str(&crate::tr!("store.self_pool", why = why)),
             StoreError::VisualState(reason) => f.write_str(&crate::tr!("store.visual_state", reason = reason)),
             StoreError::NotFound { path } => f.write_str(&crate::tr!("store.not_found", path = path)),
             StoreError::LegacyFormat { path } => f.write_str(&crate::tr!("store.legacy_format", path = path)),
@@ -1399,6 +1476,7 @@ impl std::error::Error for StoreError {
             StoreError::Registry(source) => Some(source),
             StoreError::NotFound { .. }
             | StoreError::Tracking(_)
+            | StoreError::SelfPool(_)
             | StoreError::LegacyFormat { .. }
             | StoreError::UnknownFormat { .. }
             | StoreError::PreviousFormat { .. }
@@ -1406,6 +1484,224 @@ impl std::error::Error for StoreError {
             | StoreError::Manifest { .. }
             | StoreError::JourneyWithoutState
             | StoreError::VisualState(_) | StoreError::ChainState(_) | StoreError::EndHistory(_) => None,
+        }
+    }
+}
+
+/// The stored shapes of the self pool (formats 12–15).
+#[cfg(feature = "self-model")]
+mod self_store {
+    use std::collections::BTreeMap;
+
+    use serde::{Deserialize, Serialize};
+
+    use super::{StoreError, read_ref};
+    use crate::self_model::{Change, Forget, ItemId, Lines, MemoryForm, Relation, SelfItem, SelfRecord, Source};
+
+    #[derive(Debug, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub(super) struct StoredSelfPool {
+        /// Knowledge and Memory items, in the order they were recorded.
+        items: Vec<StoredItem>,
+        relations: Vec<StoredRelation>,
+    }
+
+    #[derive(Debug, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StoredItem {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        form: Option<MemoryForm>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        when: Option<String>,
+        text: String,
+        source: StoredSource,
+        formed_at: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replaces: Option<String>,
+    }
+
+    #[derive(Debug, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StoredSource {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        snapshot: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        relation: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        said_in: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reflected_in: Option<String>,
+    }
+
+    #[derive(Debug, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StoredRelation {
+        id: String,
+        with: String,
+        description: String,
+        formed_at: String,
+    }
+
+    #[derive(Debug, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct StoredForget {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        basis: Option<String>,
+    }
+
+    #[derive(Debug, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub(super) struct StoredChange {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        new_relations: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        new: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        promote: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        keep: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        forget: Vec<StoredForget>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        demote: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        recall: Vec<String>,
+    }
+
+    fn item(text: &str, field: &str) -> Result<ItemId, StoreError> {
+        ItemId::parse(text).filter(|id| id.id() == text).ok_or_else(|| StoreError::SelfPool(format!("{field}: {text:?} is not an item name such as K1 or M1")))
+    }
+
+    fn items(list: &[String], field: &str) -> Result<Vec<ItemId>, StoreError> {
+        list.iter().map(|text| item(text, field)).collect()
+    }
+
+    impl StoredChange {
+        pub(super) fn to_change(&self) -> Result<Change, StoreError> {
+            Ok(Change {
+                new_items: items(&self.new, "self.new")?,
+                new_relations: self.new_relations.iter()
+                    .map(|text| read_ref(&format!("relation:{text}"), "self.new_relations"))
+                    .collect::<Result<_, _>>()?,
+                promote: items(&self.promote, "self.promote")?,
+                keep: items(&self.keep, "self.keep")?,
+                forget: self.forget.iter().map(|f| Ok(Forget {
+                    id: item(&f.id, "self.forget.id")?,
+                    basis: f.basis.as_deref().map(|b| read_ref(b, "self.forget.basis")).transpose()?,
+                })).collect::<Result<_, StoreError>>()?,
+                demote: items(&self.demote, "self.demote")?,
+                recall: items(&self.recall, "self.recall")?,
+            })
+        }
+    }
+
+    impl From<&Change> for StoredChange {
+        fn from(change: &Change) -> Self {
+            let names = |list: &[ItemId]| list.iter().map(|id| id.id()).collect();
+            StoredChange {
+                new_relations: change.new_relations.iter().map(|r| r.id()).collect(),
+                new: names(&change.new_items),
+                promote: names(&change.promote),
+                keep: names(&change.keep),
+                forget: change.forget.iter().map(|f| StoredForget { id: f.id.id(), basis: f.basis.map(|b| b.to_string()) }).collect(),
+                demote: names(&change.demote),
+                recall: names(&change.recall),
+            }
+        }
+    }
+
+    impl StoredSelfPool {
+        pub(super) fn into_record(self, changes: BTreeMap<u32, Change>) -> Result<SelfRecord, StoreError> {
+            let mut out = Vec::new();
+            for stored in self.items {
+                let source = match (&stored.source.snapshot, &stored.source.relation, &stored.source.reflected_in) {
+                    (Some(snapshot), None, None) if stored.source.said_in.is_none() => Source::World {
+                        snapshot: read_ref(snapshot, "self.items.source.snapshot")?,
+                        path: stored.source.path.clone().filter(|p| !p.trim().is_empty())
+                            .ok_or_else(|| StoreError::SelfPool("self.items.source.path is missing".into()))?,
+                        at: stored.source.at.as_deref().map(|at| Lines::parse(at)
+                            .ok_or_else(|| StoreError::SelfPool(format!("self.items.source.at: {at:?}")))).transpose()?,
+                    },
+                    (None, Some(relation), None) if stored.source.path.is_none() && stored.source.at.is_none() => Source::Relation {
+                        relation: read_ref(relation, "self.items.source.relation")?,
+                        said_in: read_ref(stored.source.said_in.as_deref().unwrap_or(""), "self.items.source.said_in")?,
+                    },
+                    (None, None, Some(step)) if stored.source.path.is_none() && stored.source.at.is_none() && stored.source.said_in.is_none() =>
+                        Source::Reflection { reflected_in: read_ref(step, "self.items.source.reflected_in")? },
+                    _ => return Err(StoreError::SelfPool(format!("self.items {}: a source is exactly one shape", stored.id))),
+                };
+                let id = item(&stored.id, "self.items.id")?;
+                let shape_ok = match (id, stored.form, &source) {
+                    (ItemId::Knowledge(_), None, Source::World { .. }) => stored.when.is_none(),
+                    (ItemId::Memory(_), Some(MemoryForm::Claim), Source::Relation { .. }) => stored.when.is_none(),
+                    (ItemId::Memory(_), Some(MemoryForm::Rule), Source::Relation { .. } | Source::Reflection { .. }) => stored.when.is_none(),
+                    (ItemId::Memory(_), Some(MemoryForm::When), Source::Relation { .. } | Source::Reflection { .. }) =>
+                        stored.when.as_deref().is_some_and(|w| !w.trim().is_empty()),
+                    _ => false,
+                };
+                if !shape_ok || stored.text.trim().is_empty() {
+                    return Err(StoreError::SelfPool(format!("self.items {}: kind, form, condition and source disagree", stored.id)));
+                }
+                let replaces = stored.replaces.as_deref().map(|r| item(r, "self.items.replaces")).transpose()?;
+                if replaces.is_some_and(|old| old.is_knowledge() != id.is_knowledge()) {
+                    return Err(StoreError::SelfPool(format!("self.items {}: replaces an item of the other kind", stored.id)));
+                }
+                out.push(SelfItem {
+                    id, form: stored.form, when: stored.when, text: stored.text, source,
+                    formed_at: read_ref(&stored.formed_at, "self.items.formed_at")?,
+                    replaces,
+                });
+            }
+            let mut relations = Vec::new();
+            for stored in self.relations {
+                if stored.with.trim().is_empty() || stored.description.trim().is_empty() {
+                    return Err(StoreError::SelfPool(format!("self.relations {}: with and description are required", stored.id)));
+                }
+                relations.push(Relation {
+                    id: read_ref(&format!("relation:{}", stored.id), "self.relations.id")?,
+                    with: stored.with, description: stored.description,
+                    formed_at: read_ref(&stored.formed_at, "self.relations.formed_at")?,
+                });
+            }
+            Ok(SelfRecord::restore(out, relations, changes))
+        }
+    }
+
+    impl From<&SelfRecord> for StoredSelfPool {
+        fn from(record: &SelfRecord) -> Self {
+            StoredSelfPool {
+                items: record.items().iter().map(|item| StoredItem {
+                    id: item.id.id(),
+                    form: item.form,
+                    when: item.when.clone(),
+                    text: item.text.clone(),
+                    source: match &item.source {
+                        Source::World { snapshot, path, at } => StoredSource {
+                            snapshot: Some(snapshot.to_string()), path: Some(path.clone()), at: at.map(|a| a.to_string()),
+                            relation: None, said_in: None, reflected_in: None,
+                        },
+                        Source::Relation { relation, said_in } => StoredSource {
+                            snapshot: None, path: None, at: None,
+                            relation: Some(relation.to_string()), said_in: Some(said_in.to_string()), reflected_in: None,
+                        },
+                        Source::Reflection { reflected_in } => StoredSource {
+                            snapshot: None, path: None, at: None, relation: None, said_in: None,
+                            reflected_in: Some(reflected_in.to_string()),
+                        },
+                    },
+                    formed_at: item.formed_at.to_string(),
+                    replaces: item.replaces.map(ItemId::id),
+                }).collect(),
+                relations: record.relations().iter().map(|r| StoredRelation {
+                    id: r.id.id(), with: r.with.clone(), description: r.description.clone(), formed_at: r.formed_at.to_string(),
+                }).collect(),
+            }
         }
     }
 }

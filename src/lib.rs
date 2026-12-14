@@ -194,6 +194,8 @@ mod root;
 pub mod say;
 mod rules;
 mod session;
+#[cfg(feature = "self-model")]
+pub mod self_model;
 #[cfg(feature = "product-safety")]
 mod recovery_mode;
 mod approval_source;
@@ -263,7 +265,7 @@ pub use session::{
 pub use root::{RootError, open_project_root, open_project_root_read_only};
 pub use status::where_now;
 pub use story::{story, story_of};
-pub use store::{FORMAT, VISUAL_FORMAT, CHAIN_FORMAT, CHAIN_VISUAL_FORMAT, END_HISTORY_FORMAT, END_HISTORY_VISUAL_FORMAT, TRACKING_FORMAT, TRACKING_VISUAL_FORMAT, newest_known_format, is_visual_format, transition_target, LEGACY_WALK_PATH, STATE_PATH, StoreError, load, said_path, save};
+pub use store::{FORMAT, VISUAL_FORMAT, CHAIN_FORMAT, CHAIN_VISUAL_FORMAT, END_HISTORY_FORMAT, END_HISTORY_VISUAL_FORMAT, TRACKING_FORMAT, TRACKING_VISUAL_FORMAT, SELF_FORMAT, SELF_VISUAL_FORMAT, SELF_TRACKING_FORMAT, SELF_TRACKING_VISUAL_FORMAT, newest_known_format, is_visual_format, transition_target, LEGACY_WALK_PATH, STATE_PATH, StoreError, load, said_path, save};
 pub use validate::{GrammarError, Subject};
 pub use walk::{NextDirectionError, NodeId, RestoreError, StepNode, Walk, WalkError};
 pub use will::{ActionContract, ContractError, DONE_WHEN, NEXT_ACTION, OBJECTIVE, Will};

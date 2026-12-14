@@ -39,6 +39,8 @@ r["conditions"] = {
     "dockerfile_edited": "python3 installed in the task image" if task == "react-lead-form" else None,
     "trials_per_condition_in_this_job": 1,
     "cost_limit_usd": os.environ.get("TB_BUDGET_USD") or "5",
+    # The GIL arms' build: with the self pool (feature self-model) or without it.
+    "gil_self_model": os.environ.get("TB_SELF_MODEL") == "true",
     "official_metric": "rewards.reward (binary); the count of passed checks is our own supplementary reading",
 }
 if arm == "on":

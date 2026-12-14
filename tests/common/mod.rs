@@ -605,6 +605,15 @@ pub fn historical_done_list(file: &mut serde_norway::Value) {
     use serde_norway::{Mapping, Value};
     for (_, existence) in file["existences"].as_mapping_mut().expect("existences") {
         let journey = existence["journey"].as_mapping_mut().expect("journey");
+        // A self-model build starts format 12, whose Journey carries a self pool that formats 4–11
+        // never had. Only an empty pool is dropped — the fixture must not lose a recorded item.
+        if let Some(pool) = journey.remove(Value::from("self")) {
+            assert!(pool["items"].as_sequence().is_some_and(Vec::is_empty) && pool["relations"].as_sequence().is_some_and(Vec::is_empty),
+                "only an empty self pool may be dropped from a historical fixture");
+            for (_, revision) in journey.get_mut(Value::from("revisions")).and_then(Value::as_mapping_mut).expect("revisions") {
+                assert!(revision.get("self").is_none(), "a revision of a historical fixture changed no self pool");
+            }
+        }
         let renamed: Mapping = journey.iter().map(|(key, value)| {
             if key.as_str() != Some("ended_wills") { return (key.clone(), value.clone()); }
             let done = value.as_sequence().expect("end history").iter().map(|record| {
@@ -622,7 +631,8 @@ pub fn historical_done_list(file: &mut serde_norway::Value) {
 
 /// The format a project STARTED by this build declares, without the visual registry.
 pub fn started_format() -> u32 {
-    if cfg!(feature = "will-end-history") { gil::END_HISTORY_FORMAT }
+    if cfg!(feature = "self-model") { gil::SELF_FORMAT }
+    else if cfg!(feature = "will-end-history") { gil::END_HISTORY_FORMAT }
     else if cfg!(feature = "chain-core") { gil::CHAIN_FORMAT }
     else { gil::FORMAT }
 }
