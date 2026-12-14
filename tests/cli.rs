@@ -571,6 +571,22 @@ fn a_walk_that_is_not_here_says_where_it_is() {
     );
 }
 
+/// 전각 공백으로 들여쓴 응답이 첫 글자부터 저장되고, 새 프로세스의 `gil context` 도 그대로
+/// 읽는다 (#242). 일반 공백으로 들여쓴 대조군과 같은 값이다.
+#[test]
+fn a_full_width_indented_response_is_stored_whole() {
+    for (label, indent) in [("ascii", " "), ("wide", "\u{3000}")] {
+        let dir = scratch(&format!("cli-indent-{label}"));
+        ok(&dir, &["start"], None);
+        open_action(&dir, "question");
+        ok(&dir, &["close"], Some(&format!("question: 배송이 필요한가요?\nchoices: 필요 / 불필요\nresponse: |\n{indent}절대 배송하지 마세요\n")));
+        let stored = std::fs::read_to_string(dir.join(gil::STATE_PATH)).unwrap();
+        assert!(stored.contains("절대 배송하지 마세요"), "{label}: {stored}");
+        let context = ok(&dir, &["context"], None);
+        assert!(context.contains("절대 배송하지 마세요"), "{label}: {context}");
+    }
+}
+
 #[test]
 fn a_walk_above_is_not_borrowed_from_outside_the_project() {
     // 위로 거슬러 오르는 것은 **가장 가까운 것 하나**다. 옆 프로젝트의 걷기를 끌어오면 안 된다.
@@ -2057,6 +2073,27 @@ fn help_without_a_project_points_at_start() {
     );
 }
 
+/// `gil start --help` 는 시작하는 법을 묻는 것이지 시작이 아니다 (#228).
+/// 빈 폴더에서 도움말을 읽어도 폴더는 비어 있고, 그 뒤의 `gil start` 가 첫 Interview 를 연다.
+#[test]
+fn start_help_explains_start_without_creating_anything() {
+    for flag in ["--help", "-h"] {
+        // A truly empty folder: `scratch` pre-sows `.gil/artifacts` for record fixtures.
+        let dir = std::env::temp_dir().join(format!("gil-test-start-help{flag}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let said = ok(&dir, &["start", flag], None);
+        assert_eq!(said, gil::locale::text_in(gil::Locale::Ko, "cmd.start_help"), "{flag}");
+        assert!(said.contains("gil start") && said.contains(".gil/"), "{said}");
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert!(left.is_empty(), "gil start {flag} left {left:?}");
+        let started = ok(&dir, &["start"], None);
+        assert!(started.starts_with("프로젝트를 시작했다."), "{started}");
+        assert!(dir.join(gil::STATE_PATH).is_file());
+        assert!(ok(&dir, &["status"], None).contains("interview"), "the first Interview is open");
+    }
+}
+
 // ── Receipt 가 닫기 전에 계약을 알려 준다 ─────────────────────────────────
 
 #[test]
@@ -2231,4 +2268,37 @@ fn a_question_after_an_executed_experiment_is_told_to_show_the_result_first() {
     // 새 세션이 같은 자리를 읽어도 첫 수가 같은 말을 한다.
     let context = ok(&dir, &["context"], None);
     assert!(context.contains("결과물을 먼저 보여 준다"), "{context}");
+}
+
+/// 서버 명령에 붙은 `--help`·`-h` 는 연결하는 법을 묻는 것이다 (#229). stdin 을 열어 둔 채여도
+/// 서버를 띄우지 않고 사용법만 내고 끝난다. 도움말 없는 `gil serve` 는 여전히 MCP 를 연다.
+#[test]
+fn server_help_prints_usage_and_exits_even_with_stdin_open() {
+    use std::time::{Duration, Instant};
+    let dir = scratch("serve-help");
+    let usage = gil::locale::text_in(gil::Locale::Ko, "cmd.serve_help");
+    for args in [&["serve", "--help"][..], &["serve", "-h"], &["mcp", "--serve", "--help"], &["mcp", "--serve", "-h"], &["mcp", "--help"]] {
+        let mut child = Command::new(GIL).args(args).current_dir(&dir)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let stdin = child.stdin.take(); // held open: a server would wait on it
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let status = loop {
+            if let Some(status) = child.try_wait().unwrap() { break status; }
+            if Instant::now() > deadline { child.kill().ok(); panic!("gil {args:?} waited on stdin instead of printing usage"); }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        drop(stdin);
+        let out = child.wait_with_output().unwrap();
+        assert!(status.success(), "gil {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(String::from_utf8(out.stdout).unwrap(), usage, "gil {args:?}");
+    }
+    // The server itself still answers: one initialize request, then EOF ends it.
+    let mut child = Command::new(GIL).arg("serve").current_dir(&dir)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(br#"{"jsonrpc":"2.0","id":7,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}
+"#).unwrap();
+    let out = child.wait_with_output().unwrap();
+    let reply: serde_json::Value = serde_json::from_str(String::from_utf8(out.stdout).unwrap().lines().next().unwrap()).unwrap();
+    assert_eq!(reply["id"], 7);
+    assert_eq!(reply["result"]["serverInfo"]["name"], "gil");
 }
