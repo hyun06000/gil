@@ -98,7 +98,7 @@ fn a_new_project_is_format_12_and_starts_with_an_empty_pool() {
 }
 
 #[test]
-fn every_step_close_answers_each_short_item_in_the_same_transaction() {
+fn a_step_close_decides_short_items_in_the_same_transaction() {
     let (mut project, question) = interview_with_self();
     assert_eq!(pool(&project), [("M1".into(), "short")]);
     let journey = project.current_existence().current_journey();
@@ -106,18 +106,17 @@ fn every_step_close_answers_each_short_item_in_the_same_transaction() {
     assert_eq!(revision.memory_head().map(|m| m.to_string()), Some("memory:M1".into()));
     assert_eq!(revision.relations_head().map(|r| r.to_string()), Some("relation:R1".into()));
 
-    // An unanswered short item refuses the close — the ordinary close included — and changes nothing.
+    // A close that names no item — the ordinary close included — keeps every short item short.
     open(&mut project, NodeKind::Interpretation);
-    let before = frozen(&project);
-    let plain = report(&project, NodeKind::Interpretation);
-    let err = project.close_action_step(plain).unwrap_err();
-    assert!(matches!(&err, ActionError::SelfModel(said) if said.contains("M1")), "{err}");
-    assert_eq!(frozen(&project), before);
+    let mut trial = project.clone();
+    let plain = report(&trial, NodeKind::Interpretation);
+    trial.close_action_step(plain).unwrap();
+    assert_eq!(pool(&trial), [("M1".into(), "short")]);
 
     close_with(&mut project, NodeKind::Interpretation, r#"
 new:
   - { kind: knowledge, text: "README names the input folder", source: { snapshot: snapshot:A1, path: README.md, at: L1 } }
-manage: { promote: [M1] }
+manage: { promote: [memory:M1] }
 "#).unwrap();
     assert_eq!(pool(&project), [("K1".into(), "short"), ("M1".into(), "long")]);
     assert_ne!(project.current_existence().current_journey(), journey, "the close raised one revision");
@@ -320,21 +319,24 @@ fn the_cli_carries_the_update_and_the_context_shows_the_pool() {
     assert!(closed.status.success(), "{}", said(&closed));
     // The receipt names what the next Step close must answer.
     // (The CLI speaks the default language; the line is checked by what every language keeps.)
-    assert!(said(&closed).contains("manage(promote, keep, forget, revise): K1") || said(&closed).contains("manage (promote, keep, forget or revise): K1"), "{}", said(&closed));
-    assert!(said(&closed).contains("  K1 knowledge (snapshot:A1 notes.txt L1-L2)"), "{}", said(&closed));
+    assert!(said(&closed).contains("manage(promote, forget, revise): knowledge:K1") || said(&closed).contains("manage: promote, forget or revise): knowledge:K1"), "{}", said(&closed));
+    assert!(said(&closed).contains("  knowledge:K1 (snapshot:A1 notes.txt L1-L2)"), "{}", said(&closed));
 
     let context = said(&gil(&root, &["context"], ""));
-    assert!(context.contains("K1 knowledge (snapshot:A1 notes.txt L1-L2) two currencies"), "{context}");
+    assert!(context.contains("knowledge:K1 (snapshot:A1 notes.txt L1-L2) two currencies"), "{context}");
 
-    // The next close must answer K1.
+    // A close that does not name K1 keeps it short; a later close decides it.
     let open = gil(&root, &["open", "analysis"], "objective: read\nnext_action: read\ndone_when: read\n");
     assert!(open.status.success(), "{}", said(&open));
     let analysis = "hypothesis_fit: yes\nproblem_solved: yes\nsuccess_condition_met: yes\nguardrail_triggered: no\ninterpretation: two currencies seen in notes.txt\n";
-    let unanswered = gil(&root, &["close"], analysis);
-    assert!(!unanswered.status.success() && said(&unanswered).contains("K1"), "{}", said(&unanswered));
-    let answered = gil(&root, &["close", "--self", "manage: { promote: [K1] }"], analysis);
+    let kept = gil(&root, &["close"], analysis);
+    assert!(kept.status.success() && said(&kept).contains("knowledge:K1"), "{}", said(&kept));
+    let open = gil(&root, &["open", "outcome"], "objective: judge\nnext_action: judge\ndone_when: judged\n");
+    assert!(open.status.success(), "{}", said(&open));
+    let outcome = "verdict: success\nlesson: notes.txt lists the currencies\nnext_direction.action: close_cycle\nnext_direction.reason: done\n";
+    let answered = gil(&root, &["close", "--self", "manage: { promote: [knowledge:K1] }"], outcome);
     assert!(answered.status.success(), "{}", said(&answered));
-    assert!(said(&answered).contains("gil_close self") && !said(&answered).contains("  K1 knowledge"), "{}", said(&answered));
+    assert!(said(&answered).contains("gil_close self") && !said(&answered).contains("  knowledge:K1"), "{}", said(&answered));
 }
 
 // ── MCP stdio ──────────────────────────────────────────────────────────────
@@ -401,8 +403,9 @@ fn the_mcp_close_offers_self_and_refuses_what_core_refuses() {
     std::fs::write(root.join("run.txt"), "checked").unwrap();
     let settings = common::scratch("self-mcp-settings");
     let mut mcp = Mcp::serve(&settings);
-    // The instructions carry the self section: what goes in `self`, and that every Step close answers the pool.
-    assert!(mcp.instructions.contains("### Self: what you know and remember") && mcp.instructions.contains("exactly once"), "{}", mcp.instructions);
+    // The instructions carry the self section: what goes in `self`, how items are named, and what is kept.
+    assert!(mcp.instructions.contains("### Self: what you know and remember") && mcp.instructions.contains("memory:M1")
+        && mcp.instructions.contains("a lesson"), "{}", mcp.instructions);
 
     let tools = mcp.request("tools/list", serde_json::json!({}));
     let close = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "gil_close").unwrap().clone();
@@ -419,12 +422,12 @@ fn the_mcp_close_offers_self_and_refuses_what_core_refuses() {
     assert_eq!(closed["result"]["structuredContent"]["ok"], true, "{closed}");
     let context = mcp.call("gil_context", serde_json::json!({"project_root": root}));
     let text = context["result"]["structuredContent"]["said"].as_str().unwrap();
-    assert!(text.contains("K1 knowledge (snapshot:A1 notes.txt L1)"), "{text}");
+    assert!(text.contains("knowledge:K1 (snapshot:A1 notes.txt L1)"), "{text}");
 }
 
 /// A project with the visual registry (format 13) closes its Verify through the typed close
 /// (`expected_owner` + `visuals`), and a later Step through typed references: both carry `self`, and
-/// both refuse a close that leaves a short-term item unanswered without writing anything.
+/// both refuse a self update that breaks a rule without writing anything.
 #[cfg(all(feature = "visual-authoring", unix))]
 #[test]
 fn the_typed_visual_close_carries_the_same_self_update() {
@@ -454,18 +457,18 @@ fn the_typed_visual_close_carries_the_same_self_update() {
     let record = load(common::spec(), &state).unwrap();
     assert_eq!(pool(&record), [("M1".into(), "short")]);
 
-    // The Analysis closes through typed references: without self it is refused and writes nothing.
+    // The Analysis closes through typed references: a self naming no such item is refused and writes nothing.
     ok_open(&mut mcp, &root, "analysis");
     let analysis = load(common::spec(), &state).unwrap().active_will().unwrap().target().to_string();
     let body = "hypothesis_fit: yes\nproblem_solved: yes\nsuccess_condition_met: yes\nguardrail_triggered: no\ninterpretation: two currencies seen\n";
     let mut references = serde_json::json!({"project_root": root, "report": body, "expected_owner": {"kind": "step", "ref": analysis},
-        "visuals": {"attachments": [], "uses": []}});
+        "visuals": {"attachments": [], "uses": []}, "self": "manage: { promote: [memory:M9] }"});
     let before = std::fs::read(&state).unwrap();
     let refused = mcp.call("gil_close", references.clone());
     assert_eq!(refused["result"]["structuredContent"]["code"], "self_refused", "{refused}");
-    assert!(refused["result"]["structuredContent"]["said"].as_str().unwrap().contains("M1"), "{refused}");
+    assert!(refused["result"]["structuredContent"]["said"].as_str().unwrap().contains("memory:M9"), "{refused}");
     assert_eq!(std::fs::read(&state).unwrap(), before);
-    references["self"] = serde_json::json!("manage: { promote: [M1] }");
+    references["self"] = serde_json::json!("manage: { promote: [memory:M1] }");
     let closed = mcp.call("gil_close", references);
     assert_eq!(closed["result"]["structuredContent"]["confirmed"], true, "{closed}");
     assert_eq!(pool(&load(common::spec(), &state).unwrap()), [("M1".into(), "long")]);

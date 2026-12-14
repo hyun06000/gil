@@ -808,12 +808,13 @@ fn write_current_will(out: &mut String, project: &Project) {
     write_last_ended(out, project);
 }
 
-/// One pool item as the context and the close receipt list it: id, kind, source, text.
+/// One pool item as the context and the close receipt list it: qualified id, form, source, text.
 #[cfg(feature = "self-model")]
 fn self_line(record: &crate::self_model::SelfRecord, id: crate::self_model::ItemId) -> String {
     use crate::self_model::Source;
     let item = record.item(id).expect("the pool names recorded items");
-    let kind = item.form.map_or("knowledge", |form| form.as_str());
+    // The qualified id already says knowledge; a memory adds its form (claim, rule, when).
+    let kind = item.form.map_or(String::new(), |form| format!(" {}", form.as_str()));
     let source = match &item.source {
         Source::Relation { relation, said_in } => {
             let with = record.relation(*relation).map_or(String::new(), |r| format!(" {}", r.with));
@@ -822,7 +823,7 @@ fn self_line(record: &crate::self_model::SelfRecord, id: crate::self_model::Item
         other => other.to_string(),
     };
     let when = item.when.as_deref().map_or(String::new(), |when| format!("when {} → ", indent_more(when)));
-    format!("  {} {kind} ({source}) {when}{}\n", item.id, indent_more(&item.text))
+    format!("  {}{kind} ({source}) {when}{}\n", item.id, indent_more(&item.text))
 }
 
 /// The self part of a Step close receipt: the short-term items the next Step close must answer, or,
@@ -835,7 +836,7 @@ pub(crate) fn self_receipt(project: &Project) -> Option<String> {
     if short.is_empty() {
         return Some(text("receipt.self_empty").to_owned());
     }
-    let mut out = tr!("receipt.self_short", ids = short.iter().map(|id| id.id()).collect::<Vec<_>>().join(", "));
+    let mut out = tr!("receipt.self_short", ids = short.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "));
     for id in short { out.push_str(&self_line(record, id)); }
     Some(out)
 }
@@ -871,7 +872,7 @@ fn write_self(out: &mut String, project: &Project) {
     if released > 0 {
         out.push_str(&tr!("ctx.self_released", count = released));
     }
-    let answer = short.iter().map(|id| id.id()).collect::<Vec<_>>().join(", ");
+    let answer = short.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
     out.push_str(&tr!("ctx.self_how", short = if answer.is_empty() { "-".to_owned() } else { answer }));
 }
 

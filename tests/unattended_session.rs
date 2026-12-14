@@ -285,11 +285,11 @@ fn a_tracked_scope_start_is_approved_by_the_runner_and_recorded_as_unattended() 
 }
 
 /// A tracked-scope start in a self-model build is format 14: the tracked shape plus the self pool. The
-/// agent's own `gil_close.self` records what the user said as short-term Memory, the next close must
-/// answer it, and the context shows it — the path the benchmark runner's model walks.
+/// agent's own `gil_close.self` records what the user said as short-term Memory, which stays short until a
+/// close decides it, and the context shows it — the path the benchmark runner's model walks.
 #[cfg(all(feature = "self-model", feature = "tracking-policy", not(feature = "world-cycles")))]
 #[test]
-fn a_tracked_scope_start_keeps_a_self_pool_that_every_close_answers() {
+fn a_tracked_scope_start_keeps_a_self_pool_that_closes_decide() {
     let mut r = rig("unattended-self", &[("app.py", "print('hi')\n")], json!({"start_kind":"tracked_scope", "locale":"en"}));
     ok(r.model("gil_start_prepare", json!({"rules":".env\n"})), "prepare");
     let waits = pending(&mut r);
@@ -305,26 +305,27 @@ fn a_tracked_scope_start_keeps_a_self_pool_that_every_close_answers() {
 
     ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
     let before = record_bytes(&r.record);
-    let unanswered = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":INTERPRETATION}})), "a close that leaves M1 unanswered");
-    assert!(everything(&unanswered).contains("M1"), "{unanswered}");
-    // Only self was refused: the refusal says so and shows no Report skeleton to rewrite.
-    assert!(everything(&unanswered).contains("Only the self update was refused") && !everything(&unanswered).contains("Rewrite the report object"), "{unanswered}");
+    // A broken self update is refused alone: the refusal says the report is fine and shows no
+    // Report skeleton to rewrite.
+    let broken = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":INTERPRETATION,"self":"manage: { promote: [memory:M9] }"}})), "a self naming no such item");
+    assert!(everything(&broken).contains("memory:M9"), "{broken}");
+    assert!(everything(&broken).contains("Only the self update was refused") && !everything(&broken).contains("Rewrite the report object"), "{broken}");
     assert_eq!(record_bytes(&r.record), before, "a refused close records nothing");
-    ok(r.model("gil_close", json!({"report":INTERPRETATION, "self":"manage: { keep: [M1] }"})), "M1 kept short");
+    // A close that names no item keeps memory:M1 short.
+    ok(r.model("gil_close", json!({"report":INTERPRETATION})), "a close without self");
     let context = r.context();
     assert!(context.contains("M1") && context.contains("the report is per item"), "{context}");
 
-    // A plan proposal takes no self and is not refused for the short-term M1 (the benchmark run of
-    // 2026-12-14 deadlocked there: no call at the open Synthesis could answer the pool). The
-    // Synthesis close answers it.
+    // A plan proposal takes no self and is not refused for the short-term memory:M1 (the benchmark
+    // run of 2026-12-14 deadlocked there). The Synthesis close may decide it.
     ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
     ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &["step:C1/S1".to_owned(), "step:C1/S2".to_owned()], &[])})), "a proposal with M1 short");
     let waits = pending(&mut r);
     ok(decide(&mut r, "plan", &waits[0]["digest"], "approve"), "runner approves the plan");
     let read = r.read();
-    let still = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":read["close_report"]}})), "the Synthesis close without self");
-    assert!(everything(&still).contains("M1"), "{still}");
-    ok(r.model("gil_close", json!({"report":read["close_report"], "self":"manage: { promote: [M1] }"})), "the Synthesis close carries self");
+    ok(r.model("gil_close", json!({"report":read["close_report"], "self":"manage: { promote: [memory:M1] }"})), "the Synthesis close carries self");
+    let context = r.context();
+    assert!(context.contains("memory:M1 claim"), "{context}");
 }
 
 /// A build with the world Cycles begins every new project with a Survey, a tracked-scope start too:

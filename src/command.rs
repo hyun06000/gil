@@ -859,7 +859,7 @@ fn close(ctx: &Invocation<'_>, extra: &[String]) -> Result<String, String> {
     // A self update rides only on a Step close in this slice: Cycle and Chain closes do not carry one yet.
     #[cfg(feature = "self-model")]
     if self_update.is_some() && !matches!(place(&session), Place::CloseThisStep) {
-        return Err(refusal(text("cmd.self.what"), text("cmd.self.not_a_step"), text("cmd.self.todo"), "gil status"));
+        return Err(refusal(text("cmd.self.what"), text("cmd.self.not_a_step"), text("cmd.self.not_a_step_todo"), "gil status"));
     }
     match place(&session) {
         #[cfg(feature = "self-model")]

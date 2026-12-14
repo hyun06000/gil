@@ -75,9 +75,14 @@ impl ItemId {
     }
 }
 
+/// The qualified name, `knowledge:K3` / `memory:M7`: what every receipt, refusal and context line
+/// shows, so a self item is never read as a plan's major problem `M1`.
 impl fmt::Display for ItemId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.id())
+        match self {
+            ItemId::Knowledge(k) => k.fmt(f),
+            ItemId::Memory(m) => m.fmt(f),
+        }
     }
 }
 
@@ -483,15 +488,9 @@ fn check_change(before: &BTreeMap<ItemId, Tier>, change: &Change, items: &[SelfI
         }
         once(id)?;
     }
-    // Every short item is answered exactly once: promote, keep, forget or revise.
-    let unanswered: Vec<ItemId> = before
-        .iter()
-        .filter(|(id, tier)| **tier == Tier::Short && !named.contains(*id))
-        .map(|(id, _)| *id)
-        .collect();
-    if !unanswered.is_empty() {
-        return Err(SelfError::Unanswered(unanswered));
-    }
+    // A short item this close does not name stays short: `keep` is the default, not a duty
+    // (decided 2026-12-15 after the benchmark run 49300871992, where answering every item at every
+    // close became 98–155 keep-only closes and a dozen refusals per trial).
     Ok(())
 }
 
@@ -509,14 +508,6 @@ pub struct SelfUpdate {
     pub manage: Manage,
 }
 
-impl SelfUpdate {
-    /// An update that keeps every short-term item of `record` and records nothing new.
-    pub(crate) fn keeping(record: Option<&SelfRecord>) -> SelfUpdate {
-        let keep = record.map(|record| record.pool().into_iter()
-            .filter(|(_, tier)| *tier == Tier::Short).map(|(id, _)| id.id()).collect()).unwrap_or_default();
-        SelfUpdate { manage: Manage { keep, ..Manage::default() }, ..SelfUpdate::default() }
-    }
-}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -889,7 +880,6 @@ pub enum SelfError {
     ForgetDemoted(ItemId),
     UserSourcedNeedsBasis(ItemId),
     BasisNotQuestion { id: ItemId, basis: StepRef },
-    Unanswered(Vec<ItemId>),
 }
 
 impl fmt::Display for SelfError {
@@ -919,8 +909,6 @@ impl fmt::Display for SelfError {
             SelfError::ForgetDemoted(id) => tr!("self.forget_demoted", id = id),
             SelfError::UserSourcedNeedsBasis(id) => tr!("self.user_sourced_basis", id = id),
             SelfError::BasisNotQuestion { id, basis } => tr!("self.basis_not_question", id = id, basis = basis),
-            SelfError::Unanswered(ids) => tr!("self.unanswered",
-                ids = ids.iter().map(|id| id.id()).collect::<Vec<_>>().join(", ")),
         };
         f.write_str(&said)
     }
@@ -997,14 +985,19 @@ new:
     }
 
     #[test]
-    fn every_short_item_is_answered_exactly_once() {
+    fn a_short_item_not_named_stays_short_and_one_is_decided_at_most_once() {
         let (mut record, mut issued) = started();
-        let err = apply(&mut record, &mut issued, 2, "manage: { keep: [K1] }").unwrap_err();
-        assert_eq!(err, SelfError::Unanswered(vec![ItemId::parse("M1").unwrap()]));
+        // Naming nothing keeps everything short and records no change.
+        let changes = record.changes().count();
+        apply(&mut record, &mut issued, 2, "").unwrap();
+        assert_eq!((record.changes().count(), tiers(&record)[1].1), (changes, "short"));
         let err = apply(&mut record, &mut issued, 2, "manage: { keep: [K1, M1], promote: [K1] }").unwrap_err();
         assert_eq!(err, SelfError::Repeated(ItemId::parse("K1").unwrap()));
-        apply(&mut record, &mut issued, 2, "manage: { promote: [K1], keep: [M1] }").unwrap();
+        // The qualified name is read as well as the bare one, and the refusal shows the qualified one.
+        apply(&mut record, &mut issued, 2, "manage: { promote: [knowledge:K1] }").unwrap();
         assert_eq!(tiers(&record)[0], ("K1".into(), "long"));
+        assert_eq!(tiers(&record)[1], ("M1".into(), "short"));
+        assert!(SelfError::Repeated(ItemId::parse("M1").unwrap()).to_string().contains("memory:M1"));
     }
 
     #[test]

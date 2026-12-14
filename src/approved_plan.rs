@@ -823,7 +823,7 @@ impl Project {
             .unwrap()
             .report()?;
         validation
-            .close_proposal_check(report)
+            .close_action_step(report)
             .map_err(|e| bad(&e.to_string()))?;
         *self = next;
         Ok(p)

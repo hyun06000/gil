@@ -1279,19 +1279,6 @@ impl Project {
         self.close_step_with(report, None, None, None, None)
     }
 
-    /// The trial close a plan proposal runs on a copy, to check the Synthesis grammar and lineage
-    /// before the person is asked. The self pool is not what is being proposed: its short items are
-    /// answered at the real `gil_close`, which the proposal cannot carry. So the trial keeps every
-    /// short item; a proposal is never refused for a pool the agent has no way to answer here.
-    pub(crate) fn close_proposal_check(&mut self, report: Report) -> Result<Closed, ActionError> {
-        #[cfg(feature = "self-model")]
-        if self.records_self() {
-            let keep = crate::self_model::SelfUpdate::keeping(self.current_existence().journey().self_record());
-            return self.close_step_with_self(report, None, None, &keep, &|_, _, _| Ok(()));
-        }
-        self.close_action_step(report)
-    }
-
     /// 실행형 Step 을 닫으며 **지목한 약속을 미달성으로 끝낸다.**
     ///
     /// 닫기의 조건은 달성 닫기와 하나도 다르지 않다 — Report 문법·승인 계획·소유가 그대로
