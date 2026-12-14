@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GIL Revisit · Interactive Codex replay</title>
+<meta name="description" content="Approve a plan, see a poster crop fail, then use GIL Revisit to restore the original and try a better layout. Interactive replay, no installation required.">
+<link rel="icon" href="data:,"><!--styles--></head>
+<body>
+<div class="workspace">
+<section id="chat" aria-label="Codex conversation replay">
+<header class="chrome">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16M6 8h1M6 11h1"/></svg>
+<strong>Night Waves · Poster design</strong><span class="badge">Codex replay</span>
+</header>
+<div id="messages" aria-live="polite"></div>
+<div class="compose"><button id="send"></button><div class="composerline"><span>Codex</span><small>Scripted reply</small><span class="sendicon">↑</span></div></div>
+</section>
+<section id="right" aria-label="GIL Monitor">
+<header class="chrome"><strong class="tab">📝 &nbsp;GIL Monitor</strong><button id="expand" title="Toggle full panel" aria-label="Toggle full panel">⤢</button></header>
+<div id="panel"><!--monitor--></div>
+</section>
+</div>
+<nav><strong>GIL</strong><span id="label">Session replay</span><button id="switch">Monitor</button>
+<div id="seek"></div>
+<button id="reset">↺ Restart</button>
+<button id="compare">Compare</button>
+<a href="https://github.com/hyun06000/gil" target="_blank" rel="noopener">GitHub ↗</a></nav>
+<dialog><header class="chrome"><strong id="caption"></strong><button id="close" aria-label="Close">×</button></header><div id="large"></div></dialog>
+<!--scripts--></body></html>
