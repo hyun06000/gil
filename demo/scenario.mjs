@@ -88,3 +88,11 @@ export function position(count){
  view.world.baseline_snapshot_ref='snapshot:A'+(count<7?1:count<=9?2:count<12?1:count<17?3:4)
  return {view,details:Object.fromEntries(Object.entries(details).filter(([ref])=>visible.has(ref)))}
 }
+
+// Session 2 reads the recorded verification reports, never the prior chat.
+export function handoff(details){
+ return ['step:C2/S3','step:C3/S3'].map(ref=>{
+   const field=details[ref].report.fields[0]
+   return {ref,title:field.name,summary:field.value}
+ })
+}

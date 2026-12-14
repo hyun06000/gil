@@ -18,7 +18,7 @@ Check at desktop and phone widths. Replay the return arrow, visit the recovery a
 
 The left conversation, reply button and plan approval are scripted. The right panel embeds the shared Monitor UI with a local GIL_HOST. The evidence adapter provides in-memory image chunks to the MCP app's visual renderer. Neither a live Codex host nor an MCP server is involved.
 
-Approve the plan on the right. After the crop fails, send the suggested Revisit reply on the left, then send the layout request. On narrow screens use Monitor and Chat to switch views. The footer jumps to a checkpoint or restarts the replay.
+Approve the plan on the right. After the crop fails, send the suggested Revisit reply on the left. Start a new Codex session after recovery. The replay clears chat while retaining the same 14-step Monitor graph. Send Continue. The two links open the C2/S3 and C3/S3 verification reports. Play the retry to add the new layout. This session switch is scripted and uses only the in-memory fixture. It does not launch Codex or restore a real session. Once the new layout passes, select the highlighted C2/S3 node or use the suggested action to open Evidence. Compare the preserved crop with C4/S3. Both reports remain on the 19-node graph. The header links to the repository, the recorded Codex session and installation instructions. On narrow screens use Monitor and Chat to switch views. The footer jumps to a checkpoint or restarts the replay.
 
 ## GitHub Pages
 
