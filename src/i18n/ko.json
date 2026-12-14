@@ -135,6 +135,7 @@
   "cmd.mcp_missing_why": "이 명령은 스스로 서서 stdin 을 기다리는 자리라, 실수로 서면 터미널이 멈춘 것처럼 보인다.",
   "cmd.mcp_only_serve": "`gil mcp` 는 `--serve` 하나만 안다.",
   "cmd.mcp_unknown": "{other} 는 `gil mcp` 가 아는 것이 아니다.",
+  "cmd.serve_help": "gil serve (= gil mcp --serve) — GIL 의 MCP 서버를 stdio 로 실행한다.\n\nAgent Host 가 연결할 때 부르는 명령이다. 실행하면 stdin 이 닫힐 때까지 JSON-RPC 요청을 기다리며, 사람이 읽을 출력은 내지 않는다. 터미널에서 직접 실행하면 멈춘 것처럼 보인다.\n\nHost 설정에 적는 명령\n  gil serve\n  gil mcp --serve   (같은 서버)\n\n이 도움말은 서버를 실행하지 않고 stdin 을 읽지 않는다.\n",
   "cmd.plan_document_not_saved": "승인 계획 문서를 {path} 에 저장하지 못했다(그 자리에 다른 내용의 파일이나 링크가 있거나 쓸 수 없다). 있던 것은 바꾸지 않았다. gil_plan_read.document 를 bytes 그대로 다른 경로에 직접 저장하고 그 경로를 plan_document 에 적는다.",
   "cmd.plan_document_saved": "승인 계획 문서를 {path} 에 bytes 그대로 저장했다. 이 파일을 고치거나 다시 쓰지 않는다. Verify Report 의 plan_document 에 {path} 를 적고, 실제 작업의 관측 결과는 별도 파일로 저장해 evidence_files 에 적는다.",
   "cmd.misspelled": "이름을 잘못 적었다.",
