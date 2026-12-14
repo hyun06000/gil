@@ -281,6 +281,7 @@ pub(super) fn run(
         replaced: counts.0,
         created: counts.1,
         deleted: counts.2,
+        kept: None,
     };
     if result.no_op {
         return Ok(result);

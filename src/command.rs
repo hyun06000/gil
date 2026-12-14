@@ -12,7 +12,6 @@ use crate::{
     SessionError, StoreError, context, render_monitor_html,
     render_monitor_text, story_of, with_help,
 };
-#[cfg(not(feature = "product-safety"))]
 use crate::Usage;
 use crate::locale::text;
 use crate::tr;
@@ -119,7 +118,11 @@ fn run(ctx: &Invocation<'_>, args: &[String]) -> Result<String, String> {
         }
         "context" => {
             let session = open_session(ctx)?;
-            Ok(format!("{}{}", context(session.project()), crate::project_resume::status(&session.root().map_err(say)?)))
+            let root = session.root().map_err(say)?;
+            // A CLI process starts in the default language; the resumed Project's remembered
+            // language decides how it is described, as it already does for the MCP call.
+            Ok(crate::locale::with(crate::locale::for_project(&root), ||
+                format!("{}{}", context(session.project()), crate::project_resume::status(&root))))
         }
         "monitor" => monitor(ctx, args.get(1)),
         "mcp" => mcp(args.get(1).map(String::as_str)),
@@ -261,6 +264,11 @@ fn say(err: SessionError) -> String {
 // ── 명령 ───────────────────────────────────────────────────────────────────
 
 fn start(ctx: &Invocation<'_>) -> Result<String, String> {
+    // tracking-policy 개발 구성: 최초 시작은 Monitor 승인을 거치는 준비 경로뿐이다(CLI 에는 Monitor 가 없다).
+    // 기존 전체 관측 시작으로 물러서지 않는다.
+    if cfg!(feature = "tracking-policy") {
+        return Err(text("cmd.start_tracking_monitor_only").into());
+    }
     // 위에 이미 기록이 있으면 여기서 새로 시작하지 않는다 — 그러면 한 프로젝트에
     // 기록이 둘이 되고, 어느 쪽에 적히는지는 서 있는 자리가 정하게 된다.
     match find_gil(ctx)? {
@@ -300,6 +308,14 @@ fn start(ctx: &Invocation<'_>) -> Result<String, String> {
 /// Development Agent entry: exact root, no migration, no recovery of creation remnants.
 #[cfg(feature = "visual-authoring")]
 pub(crate) fn start_visual_action(root: &Path) -> Result<String, String> {
+    // A build with the world Cycles begins every new project with a Survey: the user answers what
+    // they know of the given data and code, or that there is none.
+    let start_rules = || -> Result<RuleSet, String> {
+        let rules = rules()?;
+        #[cfg(feature = "world-cycles")]
+        let rules = rules.beginning_with_survey();
+        Ok(rules)
+    };
     let ctx = Invocation { root: Root::Exact(root), input: Input::Body("") };
     #[cfg(windows)]
     let externalized = crate::project_state::externalize_inline_if_needed(root)?;
@@ -346,10 +362,10 @@ pub(crate) fn start_visual_action(root: &Path) -> Result<String, String> {
         let storage_root = crate::project_state::external_storage_root(root)?;
         std::fs::create_dir_all(&storage_root)
             .map_err(|e| tr!("cmd.visual.windows_store", e = e))?;
-        ProjectSession::start_visual_guided(rules()?, root, &storage_root)
+        ProjectSession::start_visual_guided(start_rules()?, root, &storage_root)
     };
     #[cfg(not(windows))]
-    let session = ProjectSession::start_visual_guided(rules()?, root, root);
+    let session = ProjectSession::start_visual_guided(start_rules()?, root, root);
     let session = session
         .map_err(|e| tr!("cmd.visual.start_unknown", e = e))?;
     Ok(start_receipt(&ctx, &session))
@@ -357,7 +373,7 @@ pub(crate) fn start_visual_action(root: &Path) -> Result<String, String> {
 
 /// Safe post-start inspection: no recovery, temporary-object reaping, or bootstrap lock.
 #[cfg(feature = "visual-authoring")]
-pub(crate) fn visual_read_action(root: &Path, command: &str) -> Result<String, String> {
+fn visual_read_session(root: &Path) -> Result<crate::ReadOnlySession, String> {
     #[cfg(windows)]
     let state = crate::project_state::state_for_root(root)?;
     #[cfg(not(windows))]
@@ -379,11 +395,27 @@ pub(crate) fn visual_read_action(root: &Path, command: &str) -> Result<String, S
     #[cfg(not(windows))]
     let session = ProjectSession::open_read_only(rules()?, &state)
         .map_err(|e| e.to_string())?;
+    Ok(session)
+}
+
+#[cfg(feature = "visual-authoring")]
+pub(crate) fn visual_read_action(root: &Path, command: &str) -> Result<String, String> {
+    let session = visual_read_session(root)?;
     match command {
         "status" => Ok(session.status_said()),
         "context" => Ok(format!("{}{}", context(session.project()), crate::project_resume::status(root))),
         _ => Err(text("cmd.visual.read_disallowed").into()),
     }
+}
+
+/// Both parts describe the same loaded revision, using the usual profile-specific read boundary.
+pub(crate) fn headless_context(root: &Path) -> Result<(String, String), String> {
+    #[cfg(feature = "visual-authoring")]
+    let session = visual_read_session(root)?;
+    #[cfg(not(feature = "visual-authoring"))]
+    let session = open_session(&Invocation { root: Root::Exact(root), input: Input::Body("") })?;
+    let project = session.project();
+    Ok((format!("{}{}", context(project), crate::project_resume::status(root)), crate::context::next_call(project)))
 }
 
 fn start_receipt(ctx: &Invocation<'_>, session: &ProjectSession) -> String {
@@ -434,12 +466,12 @@ fn place(session: &Session) -> Place {
     // **되돌아온 자리가 먼저다.** 그 자리도 닫힌 Cycle 이지만, 거기서 여는 것은 평범한
     // 자식이 아니라 갈래다 — 두 자리를 한 갈래로 묶으면 `revisit_from` 이 사라진다.
     if cycles.pending_revisit().is_some() {
-        return Place::Branch(CycleKind::ALL.to_vec());
+        return Place::Branch(session.project().offered_cycle_kinds());
     }
 
     if cycle.is_closed() {
         return match cycles.why_not_open_child() {
-            None => Place::Cycle(CycleKind::ALL.to_vec()),
+            None => Place::Cycle(session.project().offered_cycle_kinds()),
             Some(why) => Place::Nothing(why.to_string()),
         };
     }
@@ -490,7 +522,7 @@ fn open_with(ctx: &Invocation<'_>, mut session: Session, name: Option<&String>) 
                 "gil close",
             ))
         }
-        Place::CloseThisChain => Err(session.project().current_chain().unwrap().close_hint()),
+        Place::CloseThisChain => Err(chain_hint(session.project())),
         Place::CloseThisCycle => Err(refusal(
             text("cmd.not_open_place"),
             text("cmd.cycle_judged.why"),
@@ -509,6 +541,41 @@ fn open_with(ctx: &Invocation<'_>, mut session: Session, name: Option<&String>) 
     }
 }
 
+/// Where GIL saves the approved plan document when a Verify opens.
+#[cfg(feature = "approved-plan")]
+pub(crate) const PLAN_DOCUMENT_PATH: &str = "plan/approved-plan.md";
+
+/// Saves the bound plan document at [`PLAN_DOCUMENT_PATH`] and says what was done. Never follows a
+/// link and never replaces a file that holds something else: then the agent is told to save it.
+/// A file that holds the document of another revision of this project's plan is GIL's own earlier
+/// save — a new Interview approved a new revision since — and is replaced with the bound one.
+#[cfg(feature = "approved-plan")]
+fn save_plan_document(root: &std::path::Path, document: &str, revisions: &[String]) -> String {
+    let at = root.join(PLAN_DOCUMENT_PATH);
+    let folder = at.parent().expect("a path with a folder");
+    let plain_folder = match std::fs::symlink_metadata(folder) {
+        Ok(found) => found.file_type().is_dir(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => std::fs::create_dir(folder).is_ok(),
+        Err(_) => false,
+    };
+    let saved = plain_folder && match std::fs::symlink_metadata(&at) {
+        Ok(found) => found.file_type().is_file() && std::fs::read(&at).is_ok_and(|bytes| {
+            bytes == document.as_bytes()
+                || (revisions.iter().any(|earlier| earlier.as_bytes() == bytes) && std::fs::write(&at, document).is_ok())
+        }),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            use std::io::Write;
+            std::fs::OpenOptions::new().write(true).create_new(true).open(&at)
+                .and_then(|mut file| { file.write_all(document.as_bytes())?; file.sync_all() }).is_ok()
+        }
+        Err(_) => false,
+    };
+    match saved {
+        true => tr!("cmd.plan_document_saved", path = PLAN_DOCUMENT_PATH),
+        false => tr!("cmd.plan_document_not_saved", path = PLAN_DOCUMENT_PATH),
+    }
+}
+
 fn open_step(ctx: &Invocation<'_>,
     session: &mut Session,
     name: Option<&String>,
@@ -516,12 +583,21 @@ fn open_step(ctx: &Invocation<'_>,
 ) -> Result<String, String> {
     let kind = match name {
         Some(name) => NodeKind::parse(name).ok_or_else(|| {
-            refusal(
-                &tr!("cmd.unknown_kind", name = format!("{name:?}")),
-                text("cmd.misspelled"),
-                &tr!("cmd.now_openable", names = names(openable)),
-                "gil open",
-            )
+            // A Cycle kind named inside an open Cycle is not a misspelling: it opens once this Cycle closes.
+            match CycleKind::parse(name) {
+                Some(cycle) => refusal(
+                    &tr!("cmd.cannot_open_with", name = format!("{name:?}")),
+                    &tr!("cmd.cycle_not_step", cycle = cycle, here = session.project().cycles().current().id().to_ref()),
+                    &tr!("cmd.now_openable", names = names(openable)),
+                    "gil open",
+                ),
+                None => refusal(
+                    &tr!("cmd.unknown_kind", name = format!("{name:?}")),
+                    text("cmd.misspelled"),
+                    &tr!("cmd.now_openable", names = names(openable)),
+                    "gil open",
+                ),
+            }
         })?,
         // 갈 곳이 하나면 묻지 않는다 — 아는 것을 다시 묻는 것은 마찰이다.
         None => match openable {
@@ -539,7 +615,13 @@ fn open_step(ctx: &Invocation<'_>,
 
     // 실행형 자리는 **무엇을 하려는지 적지 않으면 열지 않는다.** 그 계약은 Report 와 같은
     // field 문법으로 stdin 에 오지만 Close Report 가 아니다 — 행동 계약이다.
-    let hint = contract_skeleton(kind);
+    // Over MCP the contract is an object, so the skeleton a refusal shows is that object.
+    let hint = match ctx {
+        Invocation { root: Root::Exact(root), input: Input::Body(_) } => tr!("cmd.skeleton_mcp_open",
+            json = serde_json::to_string_pretty(&serde_json::json!({"project_root":root, "kind":kind.as_str(),
+                "contract":{crate::OBJECTIVE:"…", crate::NEXT_ACTION:"…", crate::DONE_WHEN:"…"}})).unwrap()),
+        _ => contract_skeleton(kind),
+    };
     let contract = read_contract(ctx, &hint)?;
 
     let opened = session
@@ -560,7 +642,33 @@ fn open_step(ctx: &Invocation<'_>,
     let setup = if kind == crate::NodeKind::Verify {
         crate::project_resume::ensure(&session.root().map_err(say)?)
     } else { String::new() };
-    Ok(opened_step(session, opened) + &setup)
+    let mut receipt = opened_step(session, opened);
+    // The approved plan document a Verify must keep beside its evidence is saved by GIL itself, byte
+    // for byte: an agent that retypes it cannot be relied on to reproduce it. Opening is already
+    // durable; a failed save changes nothing about it and the receipt says what to do instead.
+    #[cfg(feature = "approved-plan")]
+    if kind == NodeKind::Verify && let Some(document) = session.project().plan_document() {
+        receipt.push_str(&save_plan_document(&session.root().map_err(say)?, &document, &session.project().plan_documents()));
+        receipt.push('\n');
+    }
+    if kind == NodeKind::Verify && matches!(ctx.input, Input::Body(_)) && session.project().visual_state.is_some() {
+        receipt.push_str(text("guide.opened.verify_visual"));
+        receipt.push('\n');
+        receipt.push_str(&crate::visual_report::image::limits_guidance());
+        receipt.push('\n');
+    }
+    if kind == NodeKind::Synthesis && matches!(ctx.input, Input::Body(_)) {
+        let project = session.project();
+        let cycle = project.current_cycle();
+        let here = cycle.step_now_open().expect("just opened a Synthesis");
+        let refs: Vec<_> = cycle.steps().lineage(here).expect("open step lineage").into_iter()
+            .filter(|node| node.is_closed() && matches!(node.kind, NodeKind::Question | NodeKind::Interpretation))
+            .map(|node| cycle.step_ref(node.id).to_string()).collect();
+        receipt.push_str(&crate::mcp::synthesis_open_guidance(
+            cycle.step_ref(here), &refs, project.approved_plan().is_some(), project.exploration_contract(),
+        ));
+    }
+    Ok(receipt + &setup)
 }
 
 /// Cycle 하나를 연다 — **평범한 자식인지 갈래인지는 부르는 쪽이 이미 판정했다.**
@@ -664,7 +772,7 @@ fn cycle_choices(session: &Session, kinds: &[CycleKind]) -> String {
         .map(|kind| {
             let description = rules
                 .cycle_rules(*kind)
-                .map(|rules| rules.description.as_str())
+                .map(|rules| crate::locale::spec(&rules.description))
                 .unwrap_or_default();
             format!("{:<width$}  {description}", kind.as_str(), width = width)
         })
@@ -718,11 +826,20 @@ fn close(ctx: &Invocation<'_>, extra: &[String]) -> Result<String, String> {
         Place::CloseThisStep => close_step(ctx, &mut session, unachieved),
         Place::CloseThisCycle => close_cycle(ctx, &mut session),
         Place::CloseThisChain => {
-            let hint = session.project().current_chain().unwrap().close_hint();
+            let hint = chain_hint(session.project());
             let report = read_report(ctx, &hint)?;
             let id = session.close_chain(report).map_err(|err| format!("{err}\n{hint}"))?;
             write(&session)?;
-            Ok(tr!("cmd.closed_chain", lead = text("receipt.closed_lead"), id = id, verdict = session.project().current_chain().unwrap().report().unwrap().get("verdict").unwrap()))
+            let chain = session.project().current_chain().unwrap();
+            let report = chain.report().unwrap();
+            let mut said = tr!("cmd.closed_chain", lead = text("receipt.closed_lead"), id = id, verdict = report.get("verdict").unwrap());
+            match report.get("next_direction.action") {
+                Some("open_chain") => said.push_str(text("cmd.closed_chain_next.open_chain")),
+                Some("revisit") => said.push_str(&tr!("cmd.closed_chain_next.revisit", target = report.get("next_direction.target_cycle_ref").unwrap_or(""))),
+                Some("end") => said.push_str(text("cmd.closed_chain_next.end")),
+                _ => {}
+            }
+            Ok(said)
         },
         Place::Step(openable) => Err(refusal(
             text("cmd.nothing_to_close"),
@@ -765,10 +882,9 @@ fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<cr
         .expect("열려 있는 자리가 있다");
     let kind = node.kind;
     let here = cycle.step_ref(node.id);
-    let contract = cycle
-        .step_contract(node.id, kind)
+    let contract = step_contract(cycle)
         .expect("열린 자리의 종류는 문법이 선언한 것이다");
-    let mut hint = skeleton_for(&contract, cycle, Some(ctx));
+    let mut hint = skeleton_for(&contract, cycle, Some(ctx), Some(session.project()));
     if kind == crate::NodeKind::Verify && session.project().visual_state.is_some() {
         hint.push_str(&typed_verify_hint(session.project(), here));
     }
@@ -821,7 +937,7 @@ fn close_cycle(ctx: &Invocation<'_>, session: &mut Session) -> Result<String, St
     let here = cycle.id().to_ref();
     let kind = cycle.kind();
     let contract = cycle.close_contract().expect("문법이 이 Cycle Kind 를 선언했다");
-    let hint = skeleton_for(&contract, cycle, Some(ctx));
+    let hint = skeleton_for(&contract, cycle, Some(ctx), Some(session.project()));
 
     let report = read_report(ctx, &hint)?;
     let closed = session.close_cycle(report).map_err(|err| {
@@ -845,13 +961,17 @@ fn close_cycle(ctx: &Invocation<'_>, session: &mut Session) -> Result<String, St
 /// 인수를 받지 않는다. 목표는 지금 위치가 이미 정했고(Artifact Model §8.1), 파일을 골라
 /// 되돌리는 것은 **부분 복원**이라 어느 Snapshot 에도 속하지 않는 세계를 만든다.
 /// 확인 절차도 두지 않는다 — 안전성은 물어보는 데서 오지 않고 원자성에서 온다(§8.8).
-#[cfg(feature = "product-safety")]
-fn restore(_ctx: &Invocation<'_>, _extra: Option<&String>) -> Result<String, String> {
-    Err(product_artifact_rollback_refusal("restore"))
-}
-
-#[cfg(not(feature = "product-safety"))]
 fn restore(ctx: &Invocation<'_>, extra: Option<&String>) -> Result<String, String> {
+    // A product build restores only where the tracked scope is approved: there the files a restore
+    // may touch are exactly the tracked ones. A whole-folder project is still refused before anything.
+    #[cfg(feature = "product-safety")]
+    {
+        #[cfg(all(feature = "tracking-policy", unix))]
+        let tracked = open_session(ctx).is_ok_and(|session| session.project().tracking().is_some());
+        #[cfg(not(all(feature = "tracking-policy", unix)))]
+        let tracked = false;
+        if !tracked { return Err(product_artifact_rollback_refusal("restore")); }
+    }
     if let Some(extra) = extra {
         // Domain 명령이 서기 전의 거절도 복구할 Topic 이 있다 — 사용법 하나면 풀린다.
         return Err(with_help(
@@ -886,7 +1006,6 @@ fn restore(ctx: &Invocation<'_>, extra: Option<&String>) -> Result<String, Strin
 ///
 /// 개별 파일 목록을 기본 출력에 늘어놓지 않는다. 되돌린 파일이 수백 개일 때 그 목록은
 /// 다음 수를 가린다. raw manifest·blob 주소도 내보이지 않는다 — 공개 표면은 `snapshot:A*` 다.
-#[cfg(not(feature = "product-safety"))]
 fn restored(session: &Session, done: &crate::Restored) -> String {
     let mut out = match done.no_op {
         true => tr!("cmd.restore_noop", world = done.world),
@@ -904,6 +1023,9 @@ fn restored(session: &Session, done: &crate::Restored) -> String {
             out
         }
     };
+    if let Some(kept) = &done.kept {
+        out.push_str(&tr!("cmd.restore_kept", path = kept.display()));
+    }
 
     // **없는 것을 지어내지 않는다.** 열린 자리가 없는 합법적 경계면 Cycle 만 말한다.
     out.push_str(text("cmd.current_position"));
@@ -939,8 +1061,37 @@ fn restored(session: &Session, done: &crate::Restored) -> String {
 fn revisit(ctx: &Invocation<'_>, extra: Option<&String>) -> Result<String, String> {
     if extra.is_some() { return Err(text("cmd.revisit_no_arg_short").into()); }
     let mut session = open_session(ctx)?;
+    // A closed Outcome inside the open Cycle that recorded a revisit goes back inside this Cycle.
+    let cycle = session.project().cycles().current();
+    if !cycle.is_closed() && cycle.clone().revisit_step().is_ok() {
+        return revisit_step_product(ctx, session);
+    }
     let result = session.resume_revisit()?;
     Ok(tr!("cmd.revisited_preserved", result = result))
+}
+
+/// Going back inside the open Cycle: the position returns to the Step the Outcome named and the
+/// tracked files to that position's world, keeping a copy of what the restore takes away. The move is
+/// written only after the files are back, so a refused restore leaves the record where it was.
+#[cfg(feature = "product-safety")]
+fn revisit_step_product(ctx: &Invocation<'_>, mut session: Session) -> Result<String, String> {
+    #[cfg(all(feature = "tracking-policy", unix))]
+    let tracked = session.project().tracking().is_some();
+    #[cfg(not(all(feature = "tracking-policy", unix)))]
+    let tracked = false;
+    if !tracked { return Err(text("cmd.step_revisit_untracked").into()); }
+    // Both ends are closed Steps (the Outcome left, the Define returned to), so name the position as it is.
+    let position = |cycle: &crate::Cycle| cycle.steps().current().map(|id| cycle.step_ref(id).to_string()).unwrap_or_default();
+    let from = position(session.project().cycles().current());
+    session.revisit_step().map_err(say)?;
+    let target = position(session.project().cycles().current());
+    let done = session.restore().map_err(|err| err.to_string())?;
+    write(&session)?;
+    let _ = ctx;
+    let mut out = tr!("cmd.step_revisited", marker = text("receipt.marker.step_revisited"), from = from, target = target);
+    out.push_str(&restored(&session, &done));
+    out.push_str(&next_block(session.project()));
+    Ok(out)
 }
 
 #[cfg(not(feature = "product-safety"))]
@@ -1208,7 +1359,7 @@ fn close_help(ctx: &Invocation<'_>) -> Result<String, String> {
         Place::CloseThisStep => step_contract(cycle),
         Place::CloseThisCycle => cycle_contract(cycle),
         Place::CloseThisChain => {
-            let hint = session.project().current_chain().unwrap().close_hint();
+            let hint = chain_hint(session.project());
             return Ok(if matches!(ctx.input, Input::Body(_)) {
                 hint.replacen(&format!("{}.", text("receipt.marker.chain_report")), text("cmd.chain_report_mcp"), 1)
             } else { hint });
@@ -1231,7 +1382,7 @@ fn close_help(ctx: &Invocation<'_>) -> Result<String, String> {
     let Some(contract) = contract else {
         return Ok(text("cmd.help_no_contract").to_string());
     };
-    let mut skeleton = skeleton_for(&contract, cycle, Some(ctx));
+    let mut skeleton = skeleton_for(&contract, cycle, Some(ctx), Some(session.project()));
     if session.project().visual_state.is_some() {
         if let Some(id) = cycle.step_now_open().filter(|id| cycle.steps().node(*id).is_some_and(|n| n.kind == NodeKind::Verify)) {
             skeleton.push_str(&typed_verify_hint(session.project(), cycle.step_ref(id)));
@@ -1279,7 +1430,7 @@ fn open_help(ctx: &Invocation<'_>) -> Result<String, String> {
             out.push_str(text("cmd.help_close_first"));
             Ok(out)
         }
-        Place::CloseThisChain => Ok(session.project().current_chain().unwrap().close_hint()),
+        Place::CloseThisChain => Ok(chain_hint(session.project())),
         Place::CloseThisCycle => Ok(text("cmd.help_not_open_cycle").to_string()),
         Place::Nothing(why) => Ok(tr!("cmd.help_not_open_nothing", why = why)),
         // 실행형 Step — **행동 계약이 필요하다.**
@@ -1335,7 +1486,7 @@ fn no_project_yet(command: &str) -> String {
 /// 이미 있는 것이고, 없다면 그것은 `gil context` 의 몫이다.
 fn opened_step(session: &Session, opened: crate::Opened) -> String {
     let cycle = session.project().cycles().current();
-    let contract = cycle.contract_of_kind(opened.kind);
+    let contract = step_contract(cycle);
     let will = session
         .project()
         .active_will()
@@ -1359,12 +1510,92 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     #[cfg(feature = "approved-plan")]
     if opened.kind == crate::NodeKind::Synthesis && session.project().exploration_contract() {
         out.push_str(&tr!("cmd.opened_synthesis_requirements", marker = text("receipt.marker.exploration")));
+        // The plan is drawn from the top: the major problems the Interpretation listed are put back
+        // here, each to become an item (or a few where the request judges its parts separately).
+        // Smaller steps are not items: each Experiment's Define takes the smallest act toward one.
+        // Splitting items down to atomic pieces (2026-11-27/28) made many tiny Experiments whose
+        // successes each saw only part of an item (round 4, 2026-11-30).
+        if !session.project().plan_approved_in_chain() && let Some(listed) = session.project().listed_major_problems() {
+            out.push_str(&tr!("cmd.opened_synthesis_tree", majors = indent(listed.trim())));
+        }
+    }
+    // A later Interview's Interpretation sees what is still unsolved and what each last attempt
+    // reflected, where it is asked what has not been tried.
+    #[cfg(feature = "approved-plan")]
+    if opened.kind == crate::NodeKind::Interpretation && session.project().exploration_contract() && session.project().plan_approved_in_chain() {
+        let unsolved = session.project().unsolved_items();
+        if !unsolved.is_empty() {
+            let cycles = session.project().cycles();
+            let lines: String = unsolved.iter().map(|(item, last)| {
+                let place = if item.part_of.is_empty() { String::new() } else { format!(" [{}]", item.part_of) };
+                let tried = last.and_then(|at| cycles.nodes().iter().find(|cycle| cycle.id().to_ref() == at)).map(|cycle| {
+                    let report = cycle.report();
+                    let said = |field: &str| report.and_then(|r| r.get(field)).map(|v| v.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect::<String>()).unwrap_or_default();
+                    format!("{} {}: {}", cycle.id().to_ref(), said("verdict"), said("reflection"))
+                }).unwrap_or_else(|| "no Experiment".into());
+                // A failure on the item's own observation is told apart from one on an input the
+                // work made: only the first shows the item unmet.
+                let on_item = session.project().failures_on_item(&item.id);
+                let made: Vec<_> = session.project().failures_seen(&item.id).into_iter().filter(|at| !on_item.contains(at)).collect();
+                let refs = |list: &[crate::StepRef]| list.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+                let mut failed = if on_item.is_empty() { String::new() } else { tr!("cmd.unsolved_failed_here", refs = refs(&on_item)) };
+                if !made.is_empty() { failed.push_str(&tr!("cmd.unsolved_failed_made", refs = refs(&made))); }
+                // What each Experiment since the last Interview said its next question was for and
+                // what it gave up, read together here where the direction is chosen.
+                let short = |said: &str| said.chars().take(160).collect::<String>();
+                let directions: String = session.project().directions_since_interview(&item.id).iter().map(|(cycle, verdict, next_from, gave_up)|
+                    tr!("cmd.unsolved_direction", cycle = cycle, verdict = verdict, next_from = short(next_from), gave_up = short(gave_up))).collect();
+                format!("  {}{place}: {}\n    {tried}\n{failed}{directions}", item.id, item.question)
+            }).collect();
+            out.push_str(&tr!("cmd.opened_interpretation_unsolved", lines = lines));
+        }
+        // Before the Chain goes on or closes, the work is looked at as a whole: what each item's
+        // Experiments showed, and what the folder holds that the record does not. Item checks one
+        // at a time left a method the grader calls unwritten, and a folder left in the project made
+        // the submission refused (2026-11-29).
+        let outside = session.outside_record();
+        let outside = if outside.is_empty() { text("cmd.outside_record_none").to_owned() }
+            else { outside.iter().map(|path| format!("    {path}\n")).collect() };
+        out.push_str(&chain_ledger(session.project()));
+        out.push_str(&tr!("cmd.opened_interpretation_whole", outside = outside));
     }
     #[cfg(feature = "approved-plan")]
     if opened.kind == crate::NodeKind::Define && session.project().exploration_contract() {
         if let Some(item) = session.project().current_plan_item() {
             out.push_str(&tr!("cmd.opened_define_requirement", marker = text("receipt.marker.exploration"), item = item.id));
+            // The item this Define serves, in full: a plan view outside a Synthesis names items by
+            // id, place and question only.
+            out.push_str(&tr!("cmd.opened_define_item", question = item.question, observation = item.done_when,
+                command = if item.command.is_empty() { "—" } else { &item.command }, source = if item.source.is_empty() { "—" } else { &item.source }));
         }
+    }
+    #[cfg(feature = "approved-plan")]
+    if opened.kind == crate::NodeKind::Analysis && session.project().exploration_contract() && cycle.kind() == CycleKind::Experiment {
+        out.push_str(text("cmd.opened_analysis_boolean"));
+        // The item this Experiment serves, as approved: what was seen is set beside it.
+        if let Some(item) = session.project().current_plan_item() {
+            out.push_str(&tr!("cmd.opened_analysis_item", item = item.id, observation = item.done_when));
+        }
+    }
+    #[cfg(feature = "approved-plan")]
+    if matches!(opened.kind, crate::NodeKind::Verify | crate::NodeKind::Analysis) && session.project().exploration_contract() && cycle.kind() == CycleKind::Experiment {
+        out.push_str(text("guide.report_fields"));
+    }
+    #[cfg(feature = "approved-plan")]
+    if session.project().exploration_contract() {
+        match opened.kind {
+            crate::NodeKind::Verify if cycle.kind() == CycleKind::Experiment => out.push_str(text("guide.verify_change")),
+            crate::NodeKind::Outcome if cycle.kind() == CycleKind::Experiment => {
+                out.push_str(text("guide.outcome_changed"));
+                // Asked at every Outcome, not once: where the next question comes from and what
+                // this Experiment traded away. A KS trial closed 44 Experiments as successes while
+                // raising one cutoff 40 → 176 against inputs it made just past the last cutoff, and
+                // cut its time steps 8192 → 512 to stay under the limit (2026-12-06).
+                out.push_str(text("guide.outcome_direction"));
+            }
+            _ => {}
+        }
+        if opened.kind == crate::NodeKind::Hypothesis { out.push_str(text("guide.hypothesis_change")); }
     }
     if cycle.kind() == CycleKind::Interview {
         out.push_str(text("cmd.opened_interview_note"));
@@ -1385,6 +1616,85 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     } else if opened.kind == NodeKind::Define {
         out.push_str(text("cmd.opened_define_note"));
     }
+    // World-first order: what the work itself wrote is said again where it is used, in its own
+    // words. The first plan is drawn where the work will be judged; a question after it and every
+    // check of an item are set beside what that plan said must be running; a Hypothesis reads
+    // what the Explore saw happen before the judged part, and after a failure the ways the first
+    // Hypothesis named. A general sentence shown 22 times moved nothing (2026-12-09).
+    #[cfg(feature = "world-cycles")]
+    if session.project().world_first() {
+        let project = session.project();
+        let none = |said: &str| crate::approved_plan::said_none(said).is_some();
+        let planned = project.planned("needs_running");
+        if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Interpretation && !project.plan_approved_in_chain() && project.explored("input_kinds").is_some() {
+            out.push_str(text("cmd.opened_world_plan_note"));
+        }
+        if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Synthesis && project.plan_approved_in_chain() {
+            out.push_str(text("cmd.opened_synthesis_kept"));
+        }
+        if cycle.kind() == CycleKind::Interview && opened.kind == NodeKind::Question && project.plan_approved_in_chain() {
+            if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_question_planned", planned = planned.trim())); }
+            // By when the work is needed, in the user's words: a Chain closed with an hour left
+            // and no word of the time in sight since its first minute (2026-12-09).
+            if let Some(deadline) = project.surveyed("deadline").filter(|said| !none(said)) {
+                out.push_str(&tr!("cmd.opened_question_deadline", deadline = deadline.trim()));
+            }
+        }
+        if cycle.kind() == CycleKind::Experiment {
+            if let Some(item) = project.current_plan_item() {
+                let failures = project.failures_seen(&item.id);
+                let refs = failures.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+                match opened.kind {
+                    NodeKind::Hypothesis => {
+                        if let Some(before) = project.explored("before_judged").filter(|said| !none(said)) {
+                            out.push_str(&tr!("cmd.opened_hypothesis_before", before = before.trim()));
+                        }
+                        match project.first_way(&item.id, "other_ways") {
+                            None => out.push_str(text("cmd.opened_hypothesis_ways")),
+                            Some(ways) if !failures.is_empty() => out.push_str(&tr!("cmd.opened_hypothesis_own_ways", refs = refs, ways = ways.trim(),
+                                switch = project.first_way(&item.id, "switch_when").unwrap_or_default().trim())),
+                            Some(_) => {}
+                        }
+                        // What the Explore saw only at run time, and what the plan said the work
+                        // measures then, are read where a method is taken.
+                        if let Some(at_run_time) = project.explored("only_at_run_time").filter(|said| !said.trim().is_empty() && !none(said)) {
+                            match project.first_way(&item.id, "on_arrival") {
+                                None => out.push_str(&tr!("cmd.opened_hypothesis_arrival", at_run_time = at_run_time.trim(),
+                                    checks = project.planned("checks_itself").unwrap_or_default().trim(),
+                                    how_much = project.explored("how_much").unwrap_or_default().trim())),
+                                Some(arrival) if !failures.is_empty() => out.push_str(&tr!("cmd.opened_hypothesis_own_arrival", arrival = arrival.trim())),
+                                Some(_) => {}
+                            }
+                        }
+                    }
+                    NodeKind::Analysis => {
+                        if let Some(said) = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Verify && node.is_closed())
+                            .and_then(|node| node.report.as_ref()?.get("changed_unplanned")).filter(|said| !said.trim().is_empty() && !none(said)) {
+                            out.push_str(&tr!("cmd.opened_analysis_unplanned", said = said.trim()));
+                        }
+                        if let Some(arrival) = project.first_way(&item.id, "on_arrival").filter(|said| !none(said)) {
+                            out.push_str(&tr!("cmd.opened_analysis_arrival", arrival = arrival.trim()));
+                        }
+                        if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_analysis_planned", planned = planned.trim())); }
+                        out.push_str(text("cmd.opened_analysis_check"));
+                        // What the Explore read of how the work is met where it is judged, beside
+                        // the request's own sentence: the check is held against these.
+                        let read = |field: &str| project.explored(field).filter(|said| !said.trim().is_empty()).unwrap_or_else(|| "—".into());
+                        out.push_str(&tr!("cmd.opened_analysis_differs", source = if item.source.is_empty() { "—" } else { item.source.trim() },
+                            before = read("before_judged").trim(), at_run_time = read("only_at_run_time").trim(), how_much = read("how_much").trim()));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    match (cycle.kind(), opened.kind) {
+        (CycleKind::Survey, NodeKind::Question) => out.push_str(text("cmd.opened_survey_question_note")),
+        (CycleKind::Survey, NodeKind::Interpretation) => out.push_str(text("cmd.opened_survey_noting_note")),
+        (CycleKind::Explore, NodeKind::Verify) => out.push_str(text("cmd.opened_explore_observe_note")),
+        (CycleKind::Explore, NodeKind::Analysis) => out.push_str(text("cmd.opened_explore_reading_note")),
+        _ => {}
+    }
     if opened.kind == NodeKind::Outcome {
         out.push_str(text("cmd.opened_outcome_note"));
     }
@@ -1395,6 +1705,17 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
     {
         out.push_str(text("cmd.opened_close_needs"));
         out.push_str(&contract.constraints("  "));
+        // What the exploration contract asks beyond the grammar is listed here too: left out, every
+        // trial was refused for the same fields on its first Experiment and again after each
+        // context compaction (2026-11-30).
+        let mut extra = serde_json::json!({});
+        exploration_fields(&mut extra, opened.kind.as_str(), Some(session.project()));
+        let listed = contract.field_names();
+        if let Some(extra) = extra.as_object() {
+            for (field, hint) in extra.iter().filter(|(field, _)| !listed.contains(&field.as_str())) {
+                out.push_str(&format!("  {field}: {}\n", hint.as_str().unwrap_or_default().replace('\n', " ")));
+            }
+        }
     }
     // **`실행` 블록을 두지 않는다.** 여기서 `gil close` 를 강조하면 실제 작업 전에 Node 부터
     // 닫는 오류가 난다(Agent UX Model §4.2) — 다음 수는 CLI 가 아니라 실제 세계에 있다.
@@ -1427,14 +1748,23 @@ fn opened_cycle(session: &Session) -> String {
         }
     }
     out.push_str(&tr!("cmd.entry_world", snapshot = cycle.entry_snapshot()));
+    out.push_str(&visual_project(session.project()));
     out.push_str(&next_block(session.project()));
     out
+}
+
+/// One line for a project that keeps image reports, and nothing for one that does not: the
+/// guidance on citing images rides on this line. Told in every project, it led agents to send
+/// expected_owner where no image is kept (2026-11-30).
+fn visual_project(project: &crate::Project) -> String {
+    if project.visual_state.is_none() { return String::new(); }
+    tr!("cmd.visual_project", marker = text("receipt.marker.visual_project"), format = crate::store::format_of(project))
 }
 
 fn closed_step(session: &Session, closed: &crate::Closed) -> String {
     let project = session.project();
     // 방금 낸 판을 한 줄로 적는다 — 방금 제출한 Report 도 Will 전체도 되풀이하지 않는다.
-    let next = next_block(project);
+    let next = format!("{}{}", visual_project(project), next_block(project));
     match closed.result {
         // 형식 4–7 과 달성 닫기의 receipt 는 이전과 같은 글자다.
         crate::EndResult::Achieved => tr!("cmd.closed_step", lead = text("receipt.closed_lead"), step = closed.step, kind = closed.kind, journey = closed.journey, next = next),
@@ -1475,15 +1805,19 @@ fn closed_cycle(session: &Session, closed: &crate::ClosedCycle) -> String {
     }
     match cycles.why_not_open_child() {
         None => {
-            if kind == CycleKind::Interview {
-                out.push_str(text("cmd.closed_interview_note"));
+            match kind {
+                CycleKind::Interview => out.push_str(text("cmd.closed_interview_note")),
+                CycleKind::Survey => out.push_str(text("cmd.closed_survey_note")),
+                CycleKind::Explore => out.push_str(text("cmd.closed_explore_note")),
+                CycleKind::Experiment => {}
             }
-            out.push_str(&tr!("cmd.closed_openable", heading = text("receipt.openable_heading"), choices = cycle_choices(session, &CycleKind::ALL)));
+            out.push_str(&tr!("cmd.closed_openable", heading = text("receipt.openable_heading"), choices = cycle_choices(session, &session.project().offered_cycle_kinds())));
             if exploration {
-                out.push_str(&note(match kind {
-                    CycleKind::Interview => "cmd.exploration_after_interview",
-                    CycleKind::Experiment => "cmd.exploration_after_success",
-                }));
+                match kind {
+                    CycleKind::Interview => out.push_str(&note("cmd.exploration_after_interview")),
+                    CycleKind::Experiment => out.push_str(&note("cmd.exploration_after_success")),
+                    CycleKind::Survey | CycleKind::Explore => {}
+                }
             }
         }
         Some(why) => {
@@ -1512,9 +1846,21 @@ fn next_block(project: &crate::Project) -> String {
             _ => {}
         }
     }
+    // A closed Outcome that recorded a revisit inside this Cycle: going back is the next move.
+    if !cycle.is_closed() && cycle.clone().revisit_step().is_ok() {
+        let target = cycle.steps().current().and_then(|at| cycle.steps().node(at)).and_then(|node| node.report.as_ref())
+            .and_then(|report| report.get("next_direction.target_node_ref")).unwrap_or_default().to_string();
+        out.push_str(&tr!("cmd.next_step_revisit", marker = text("receipt.marker.revisit"), target = target));
+        return out;
+    }
+    // A failed Outcome that chose to keep the world: the next move is a new Hypothesis below it.
+    if !cycle.is_closed() && cycle.steps().carried_forward_here() && openable.as_slice() == [NodeKind::Hypothesis] {
+        out.push_str(&tr!("cmd.next_carry_forward", marker = text("receipt.marker.carry_forward")));
+        return out;
+    }
     out.push_str(&match openable.as_slice() {
         [] if cycle.can_close() => {
-            let report = cycle.close_contract().map(|contract| skeleton_of(&contract, cycle)).unwrap_or_default();
+            let report = cycle.close_contract().map(|contract| skeleton_for(&contract, cycle, None, Some(project))).unwrap_or_default();
             tr!("cmd.next_close_cycle", marker = text("receipt.marker.close_cycle"), report = report)
         }
         [] => tr!("cmd.next_blocked", marker = text("receipt.marker.blocked")),
@@ -1553,7 +1899,7 @@ fn step_description(cycle: &crate::Cycle, kind: NodeKind) -> &str {
     cycle
         .rules()
         .rules(cycle.kind(), kind)
-        .map(|rules| rules.description.as_str())
+        .map(|rules| crate::locale::spec(&rules.description))
         .unwrap_or_default()
 }
 
@@ -1580,10 +1926,10 @@ fn indent(text: &str) -> String {
 fn step_contract(cycle: &crate::Cycle) -> Option<CloseContract> {
     let walk = cycle.steps();
     let node = walk.node(walk.current()?)?;
-    match node.is_closed() {
-        true => None,
-        false => cycle.step_contract(node.id, node.kind),
-    }
+    if node.is_closed() { return None; }
+    let mut contract = cycle.step_contract(node.id, node.kind)?;
+    if node.kind == NodeKind::Verify { contract.include_evidence_files(); }
+    Some(contract)
 }
 
 /// Cycle 자신을 닫는 계약 — `outcome_ref` 는 **가리켜야 하는 그 주소**가 이미 정해져 있다.
@@ -1591,11 +1937,176 @@ fn cycle_contract(cycle: &crate::Cycle) -> Option<CloseContract> {
     cycle.close_contract()
 }
 
-/// 그 계약의 골격. Cycle Report 의 `outcome_ref` 만 값을 미리 채워 준다.
-fn skeleton_of(contract: &CloseContract, cycle: &crate::Cycle) -> String {
-    skeleton_for(contract, cycle, None)
+/// The Chain Report as it is to be written here: the grammar's own fields, and under the exploration
+/// contract the shared form (analysis, reflection, direction) with what the record shows per item.
+fn chain_hint(project: &crate::Project) -> String {
+    let mut hint = project.current_chain().unwrap().close_hint();
+    #[cfg(feature = "approved-plan")]
+    if project.exploration_contract() {
+        hint.push_str(text("chain.close_hint_more"));
+        hint.push_str(&chain_ledger(project));
+    }
+    hint
 }
-fn skeleton_for(contract: &CloseContract, cycle: &crate::Cycle, ctx: Option<&Invocation<'_>>) -> String {
+
+/// What the record shows for each item of the Chain's plan: the Experiments linked to it and how
+/// each was judged. Facts for the Chain Report's analysis; the judgment stays the agent's.
+#[cfg(feature = "approved-plan")]
+fn chain_ledger(project: &crate::Project) -> String {
+    let Some((state, chain)) = project.approved_plan().zip(project.current_chain()) else { return String::new() };
+    let Some(plan) = state.active(chain) else { return String::new() };
+    let mut lines = String::new();
+    for item in &plan.draft.items {
+        let judged: Vec<String> = state.linked(&item.id).filter_map(|link| {
+            let cycle = chain.cycles().nodes().iter().find(|cycle| cycle.id().to_ref().to_string() == link.cycle_ref)?;
+            let against = cycle.steps().nodes().iter().rev().find(|node| node.kind == crate::NodeKind::Analysis)
+                .and_then(|node| node.report.as_ref()).and_then(|report| report.get("against_item"))
+                .map(|said| format!(" — against the item: {}", said.split_whitespace().collect::<Vec<_>>().join(" "))).unwrap_or_default();
+            Some(format!("{} {}{against}", link.cycle_ref, cycle.report().and_then(|report| report.get("verdict")).unwrap_or("open")))
+        }).collect();
+        let place = if item.part_of.is_empty() { String::new() } else { format!(" [{}]", item.part_of) };
+        lines.push_str(&format!("  {}{place}: {}\n", item.id, if judged.is_empty() { "no Experiment".to_owned() } else { judged.join(", ") }));
+    }
+    tr!("chain.close_ledger", lines = lines)
+}
+
+/// The fields an exploration Chain asks of a Verify and an Analysis beyond the grammar's own, shown
+/// in the skeleton a refusal carries: an agent rewrites its Report from that skeleton, so a field
+/// that is required but missing from it is left out again and again.
+fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Option<&crate::Project>) {
+    #[cfg(feature = "approved-plan")]
+    if let (Some(project), Some(fields)) = (project.filter(|p| p.exploration_contract()), report.as_object_mut()) {
+        let interview = project.current_cycle().kind() == CycleKind::Interview;
+        // The two world-reading kinds say in the skeleton what each field holds.
+        match (project.current_cycle().kind(), subject) {
+            (CycleKind::Survey, kind) if kind.contains("interpretation") => {
+                fields.insert("told_given".into(), "none | what the user said is given: data, code, how it is run, where the real input comes from".into());
+                fields.insert("real_input".into(), "none | what the user said about the input the delivered work will really receive: who makes it, its kinds and sizes".into());
+                fields.insert("judged_by".into(), "none | what the user said will run the delivered work and decide the result, and by what measure".into());
+                fields.insert("reference".into(), "none | what the user named to compare against or build on (a library and version, a tool, an earlier result) and where it can be got".into());
+                fields.insert("look_first".into(), "none | where the user said to look first".into());
+                fields.insert("keep_out".into(), "none | traps the user named and what must not be touched".into());
+                fields.insert("deadline".into(), "none: the user was asked and named no time | by when the user needs the work or how long there is, in their words, and what they said is taken as the result when the time runs out".into());
+                fields.insert("user_unknown".into(), "none | what the user said they do not know".into());
+            }
+            (CycleKind::Explore, kind) if kind.contains("analysis") => {
+                fields.insert("given".into(), "files, tools, reference implementation, existing test setup".into());
+                fields.insert("ran".into(), "what was run and what it showed, citing the evidence files".into());
+                fields.insert("reference".into(), "none named | what the request names to compare against or build on, where it was got (outside the project folder) and what running it showed".into());
+                fields.insert("only_at_run_time".into(), "none | what exists only when the delivered work runs, and what the delivered work itself can call or measure of it then; what calls its entry point when it is judged, from where, and what is not running there".into());
+                fields.insert("before_judged".into(), "none: nothing of the delivered work runs before the part that is judged | what happens before the judged or measured part begins in which the delivered work is already called or its inputs are built through it (objects constructed through its classes, set-up, loading), and what it could have ready by then".into());
+                fields.insert("how_much".into(), "not said: the request does not say how much the work is handed when it is judged | what the request says of it (how many, how many different values, how large), in its words".into());
+                fields.insert("input_kinds".into(), "one line per kind of real input the request's words allow (each answer of a yes/no, each form, each size): <kind> — seen in <evidence file> | not seen".into());
+                fields.insert("by_answer".into(), "none: the delivered work returns no fixed set of answers | one line per answer it can return on the real input (True / False, accept / reject, each class): <answer> — an input made to give it, seen in <evidence file>, with the request's measure on it | not seen".into());
+                fields.insert("measure".into(), "none | per kind, what the request's own measure (time, error, pass or fail) came to on the reference or the existing code; kinds that differ in it are different problems".into());
+                fields.insert("not_seen".into(), "none | <kind> — what the next Verify gets, generates or builds to see it (the delivered work not existing yet is no reason for none)".into());
+                fields.insert("cannot_be_seen".into(), "none | <kind> — why nothing got, generated or built here can show it".into());
+                fields.insert("told_vs_seen".into(), "none | what the Survey was told that was confirmed, seen otherwise, or not checked".into());
+                fields.insert("unanswered".into(), "none | what the world does not answer and the user must be asked".into());
+            }
+            _ => {}
+        }
+        if subject.contains("verify") {
+            fields.insert("command".into(), "…".into());
+            fields.insert("observed".into(), "…".into());
+            if project.plan_document().is_some() { fields.insert("plan_document".into(), PLAN_DOCUMENT_PATH.into()); }
+        }
+        if interview && subject.contains("interpretation") && project.plan_approved_in_chain() && !project.unsolved_items().is_empty() {
+            fields.insert("untried".into(), "for each unsolved problem, a method not yet tried (a stand-in for a check that cannot be made here counts) | none".into());
+            fields.insert("why_nothing_more".into(), "with untried none only: why nothing more can be tried".into());
+        }
+        if interview && subject.contains("interpretation") && project.plan_approved_in_chain() && project.unsolved_items().is_empty() {
+            fields.insert("untried".into(), "nothing is unsolved: leave this out to close the Chain, or name what must still run first (such as the whole check on the final files); it becomes a new item".into());
+        }
+        if interview && subject.contains("interpretation") && project.plan_approved_in_chain() {
+            fields.insert("whole_check".into(), "when this may close the Chain: the cycle:C… of the Experiment that ran the whole deliverable as it will be judged on the files as they are now, and what it showed".into());
+            fields.insert("outside_record".into(), "for each path the receipt listed outside the record: belongs in what is delivered or not | none".into());
+        }
+        if interview && subject.contains("interpretation") && !project.plan_approved_in_chain() {
+            fields.insert("major_problems".into(), "M1: <a result the request asks for> — judged by <what shows it is done>\nM2: …".into());
+            fields.insert("anti_goals".into(), "what would make this a failure even though it runs".into());
+            fields.insert("edge_cases".into(), "inputs and conditions the request implies but does not spell out, one per line".into());
+            fields.insert("hardest".into(), "the part most likely to fail, and why".into());
+            fields.insert("not_observable_here".into(), "none | what cannot be observed here, what that leaves unknown about the real input, and what the delivered work does about it when it runs (what it measures then, how it adjusts, what margin it keeps)".into());
+        }
+        #[cfg(feature = "world-cycles")]
+        if project.world_first() {
+            if interview && subject.contains("interpretation") && !project.plan_approved_in_chain() && project.explored("input_kinds").is_some() {
+                fields.insert("needs_running".into(), "none: the delivered work does its work in the process that calls it | everything that must be running or present where it is called (a server, a service, another process, a file made elsewhere), each with whether the Explore's only_at_run_time saw it there".into());
+                fields.insert("checks_itself".into(), "what the delivered work measures on its real input when it runs (a residual, a held-out part, a count against what was expected) and what it does when the measure is bad | none — why nothing of the real input can be measured then".into());
+            }
+            let item = project.current_plan_item().filter(|_| project.current_cycle().kind() == CycleKind::Experiment);
+            if let Some(item) = item.filter(|_| subject.contains("hypothesis")) {
+                if project.first_way(&item.id, "other_ways").is_none() {
+                    fields.insert("asks".into(), "what the problem itself asks of any method, read from its own terms before a method is taken (what makes it stiff, slow, large or ambiguous, what is fixed before the judged part begins)".into());
+                    fields.insert("other_ways".into(), "ways of another kind than the one taken, one per line, each with what it would cost and what it would gain | none — why the problem allows one kind only".into());
+                    fields.insert("switch_when".into(), "the result that would move this work to which of those ways".into());
+                    if project.explored("only_at_run_time").is_some_and(|said| !said.trim().is_empty() && crate::approved_plan::said_none(&said).is_none()) {
+                        fields.insert("on_arrival".into(), "what the delivered work measures on the input it first meets when it runs, over the whole of what is judged and not only where it begins; what it does when that measure is bad; how much of the time it is allowed it uses, what its time grows with as it is handed more (per point, per different value), and what it does when that would pass the limit | none — why this item meets nothing first at run time".into());
+                    }
+                } else if !project.failures_seen(&item.id).is_empty() {
+                    fields.insert("switch_answer".into(), "came: <the measure beside what switch_when named>, and the way taken now or why the one in hand stays | not come: <the measure that shows it>".into());
+                    fields.insert("largest_left".into(), "of what the failed check still shows (time, error, failing cases), the largest part and where it was measured | none: the failure was not a measure".into());
+                }
+            }
+            if item.is_some() && subject.contains("analysis") {
+                if project.planned("needs_running").is_some() {
+                    fields.insert("started_or_replaced".into(), "none | everything this check started for itself (a server, a service, another process) or put a stand-in in place of (a mock, a stub, a fake), each by name".into());
+                }
+                fields.insert("spread".into(), "none: the condition is not a number against a line | the values of the same check run again on the same inputs, lowest to highest; a range that crosses the line is not met".into());
+                fields.insert("check_differs".into(), "none: this check meets the work as the request's sentence and the Explore's lines say it is met | each difference: what its input was built through, how much it was handed, what it measured, against what those lines say".into());
+                fields.insert("check_checked".into(), "none: <the file the request came with, or the item's command, that is the check> | for a check made here (a test, a harness, an input this work wrote): the known-right answer put through it and what the check said of it, seen in <evidence file> | not checked".into());
+            }
+        }
+        if subject.contains("hypothesis") {
+            fields.insert("change".into(), "what you will change, in which files".into());
+        }
+        #[cfg(feature = "world-cycles")]
+        if project.world_first() && subject.contains("verify") && project.current_cycle().kind() == CycleKind::Experiment && project.current_plan_item().is_some() {
+            fields.insert("changed_unplanned".into(), "none: this Verify changed only the files the Hypothesis's change named | for each other file it changed: what changed and why, and which check ran after it on an input that holds what the change looks at".into());
+        }
+        if subject.contains("outcome") && project.current_cycle().kind() == CycleKind::Experiment {
+            fields.insert("changed".into(), "on failure: what this Experiment changed in the files".into());
+            fields.insert("next_from".into(), "the sentence of the request the next question (after a failure: the next Hypothesis) serves, in the request's words | none: it follows only from a test this work made, and why it is still worth doing".into());
+            fields.insert("gave_up".into(), "none | what this Experiment gave up for what it gained, and whether the request makes that trade".into());
+            // An Outcome hands on to the Cycle Report, or goes back inside this Cycle to its Define to
+            // try another Hypothesis; the skeleton offers both, as the grammar does.
+            fields.insert("next_direction.action".into(), "close_cycle | revisit | carry_forward".into());
+            if let Some(define) = crate::StepRef::new(project.current_cycle().id().to_ref(), 1) {
+                fields.insert("next_direction.target_node_ref".into(), format!("with revisit only: {define}").into());
+            }
+            fields.insert("verdict".into(), "success | failure | inconclusive".into());
+        }
+        // The Cycle Report repeats the Outcome's verdict, and the verdict decides the direction: a
+        // failure goes back to the Cycle this one was opened from, a success hands on.
+        let cycle = project.current_cycle();
+        if subject.starts_with("cycle:") && cycle.kind() == CycleKind::Experiment
+            && let Some(verdict) = cycle.steps().nodes().iter().rev().filter(|node| node.kind == NodeKind::Outcome)
+                .find_map(|node| node.report.as_ref()).and_then(|report| report.get("verdict")) {
+            fields.insert("verdict".into(), verdict.into());
+            fields.insert("analysis".into(), "what was established and what was not, against the Define".into());
+            fields.insert("reflection".into(), "why it went that way; what you would do differently".into());
+            if verdict == "failure" {
+                fields.insert("next_direction.action".into(), "revisit".into());
+                if let Some(parent) = cycle.parent() {
+                    fields.insert("next_direction.target_cycle_ref".into(), parent.to_ref().to_string().into());
+                }
+            } else {
+                fields.insert("next_direction.action".into(), "open_child".into());
+            }
+        }
+        if subject.contains("analysis") && project.current_cycle().kind() == CycleKind::Experiment {
+            for answer in ["problem_solved", "success_condition_met"] { fields.insert(answer.into(), "true | false | unknown".into()); }
+            fields.insert("unverified".into(), "none | what was not seen".into());
+            if project.current_plan_item().is_some() {
+                fields.insert("against_item".into(), "same as the item's observation | what of it this did not show, and how what was seen is weaker or different".into());
+            }
+        }
+    }
+    let _ = (report, subject, project);
+}
+
+fn skeleton_for(contract: &CloseContract, cycle: &crate::Cycle, ctx: Option<&Invocation<'_>>, project: Option<&crate::Project>) -> String {
     let last = cycle
         .steps()
         .current()
@@ -1607,9 +2118,25 @@ fn skeleton_for(contract: &CloseContract, cycle: &crate::Cycle, ctx: Option<&Inv
         _ => None,
     };
     let mut hint = match ctx {
-        Some(Invocation { root: Root::Exact(root), input: Input::Body(_) }) => tr!("cmd.skeleton_mcp",
-            json = serde_json::to_string_pretty(&serde_json::json!({"project_root":root,"report":contract.report_body(fill)})).unwrap()),
-        _ => contract.skeleton(fill),
+        Some(Invocation { root: Root::Exact(root), input: Input::Body(_) }) => {
+            let mut report = crate::mcp::body::to_object(&contract.report_body(fill));
+            exploration_fields(&mut report, contract.subject(), project);
+            tr!("cmd.skeleton_mcp", json = serde_json::to_string_pretty(&serde_json::json!({"project_root":root,"report":report})).unwrap())
+        }
+        // The receipt after a close shows the same fields a refusal's skeleton would: without the
+        // Cycle Report's analysis and reflection every trial was refused once for them (2026-12-01).
+        _ => {
+            let mut hint = contract.skeleton(fill);
+            if project.is_some() {
+                let mut report = crate::mcp::body::to_object(&contract.report_body(fill));
+                let grammar: Vec<String> = report.as_object().map(|fields| fields.keys().cloned().collect()).unwrap_or_default();
+                exploration_fields(&mut report, contract.subject(), project);
+                let more: String = report.as_object().into_iter().flatten().filter(|(name, _)| !grammar.contains(name))
+                    .map(|(name, value)| format!("  {name}: {}\n", value.as_str().unwrap_or("…"))).collect();
+                if !more.is_empty() { hint = hint.replacen("  EOF", &format!("{more}  EOF"), 1); }
+            }
+            hint
+        }
     };
     if contract.subject().contains("outcome") {
         hint.push_str(text("cmd.skeleton_outcome"));
