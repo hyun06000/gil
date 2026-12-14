@@ -8,20 +8,35 @@ expected.push(JSON.parse(readFileSync(new URL('../../src/mcp/handoff-tool.json',
 const authoring = JSON.parse(readFileSync(new URL('../../src/mcp/authoring-schema.json', import.meta.url)));
 const migration = JSON.parse(readFileSync(new URL('../../src/mcp/migration-tools.json', import.meta.url)));
 
-// Explicit product-safety surface: verify the private consent boundary before normalizing.
+// The wire takes gil_open's contract and gil_close's report as objects of string fields (src/mcp/body.rs);
+// the committed catalogs keep the text form the Core reads. Check the object form, then compare the rest.
+const BODY = {gil_open: 'contract', gil_close: 'report'};
+function fromWire(tool, committed) {
+  const field = BODY[tool?.name];
+  const wire = tool?.inputSchema?.properties?.[field];
+  // A schema already put back in the committed form (a caller's normalization) is compared as it is.
+  if (!field || !wire || !committed?.properties?.[field] || wire.type !== 'object') return tool?.inputSchema;
+  assert.ok(wire.additionalProperties && /Never one text/.test(wire.description), `${tool.name}: '${field}' names its object form`);
+  const schema = structuredClone(tool.inputSchema);
+  schema.properties[field] = structuredClone(committed.properties[field]);
+  return schema;
+}
+
+// Explicit product-safety surface: the one App-only recovery read. Going back after a failure is the
+// model's own gil_revisit and waits for no person (2026-12-11), so no apply tool or capability exists.
 export function withoutRecoveryTools(tools) {
-  const names = ['gil_revisit_review', 'gil_revisit_apply'];
+  const names = ['gil_revisit_review'];
+  assert.equal(tools.filter(t => t.name === 'gil_revisit_apply').length, 0, 'a recovery approval tool is offered');
   for (const name of names) {
     const found = tools.filter(t => t.name === name);
     assert.equal(found.length, 1, `missing/duplicate ${name}`);
-    const tool = found[0], apply = name.endsWith('_apply');
+    const tool = found[0];
     assert.deepEqual(tool._meta?.ui?.visibility, ['app']);
-    assert.deepEqual(tool.annotations, {readOnlyHint: !apply, destructiveHint: apply, openWorldHint: false});
+    assert.deepEqual(tool.annotations, {readOnlyHint: true, destructiveHint: false, openWorldHint: false});
     assert.equal(tool.inputSchema.additionalProperties, false);
-    const keys = apply ? ['scope_id', 'digest', 'token'] : ['scope_id'];
-    assert.deepEqual([...tool.inputSchema.required].sort(), [...keys].sort());
-    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), [...keys].sort());
-    for (const key of keys) assert.deepEqual(tool.inputSchema.properties[key], {type:'string'});
+    assert.deepEqual([...tool.inputSchema.required].sort(), ['scope_id']);
+    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ['scope_id']);
+    assert.deepEqual(tool.inputSchema.properties.scope_id, {type:'string'});
   }
   return tools.filter(t => !names.includes(t.name));
 }
@@ -50,7 +65,7 @@ export function checkAuthoringTools(tools, platform = process.platform) {
   assert.deepEqual(read._meta?.ui?.visibility, ['model']);
   assert.deepEqual(read.annotations, {readOnlyHint:true, destructiveHint:false, openWorldHint:false});
   const close = tools.find(t => t.name === 'gil_close');
-  assert.deepEqual(close.inputSchema, authoring.close);
+  assert.deepEqual(fromWire(close, authoring.close), authoring.close);
   assert.equal(close.outputSchema, undefined);
   const normalized = structuredClone(tools.filter(t => t.name !== 'gil_report_visuals' && t.name !== 'gil_prepare_workspace' && !migration.some(m=>m.name===t.name)));
   normalized.find(t => t.name === 'gil_close').inputSchema = expected.find(t => t.name === 'gil_close').inputSchema;
@@ -64,7 +79,7 @@ export function checkDefaultTools(tools) {
     'missing, duplicate or unexpected tool');
   for (const contract of expected) {
     const actual = tools.find(t => t.name === contract.name);
-    assert.deepEqual(actual.inputSchema, contract.inputSchema, `${contract.name}: input contract`);
+    assert.deepEqual(fromWire(actual, contract.inputSchema), contract.inputSchema, `${contract.name}: input contract`);
     assert.deepEqual(actual._meta?.ui?.visibility, contract._meta.ui.visibility,
       `${contract.name}: Host visibility boundary`);
     assert.deepEqual(actual.annotations, contract.annotations, `${contract.name}: annotations`);
@@ -133,4 +148,71 @@ export function checkExplorationTools(tools, platform = process.platform) {
       }
     }
   }
+}
+
+// The Mac preview (`exploration-flow` profile) also carries the world-first add-on (`world-cycles`):
+// every new project begins with a Survey, and gil_start keeps an optional begin_with that only
+// names survey. Check that input exactly, set it aside, then check the unchanged exploration surface.
+export function checkWorldFirstExplorationTools(tools, platform = process.platform) {
+  const starts = tools.filter(t => t.name === 'gil_start');
+  assert.equal(starts.length, 1, 'missing/duplicate gil_start');
+  const schema = starts[0].inputSchema;
+  const field = schema?.properties?.begin_with;
+  assert.ok(field, 'gil_start: the world Cycles keep begin_with');
+  assert.deepEqual(Object.keys(field).sort(), ['description', 'enum', 'type']);
+  assert.equal(field.type, 'string');
+  assert.deepEqual(field.enum, ['survey']);
+  assert.match(field.description, /every new project begins with a Survey/);
+  assert.ok(!(schema.required ?? []).includes('begin_with'), 'gil_start: begin_with stays optional');
+  const rest = structuredClone(tools);
+  delete rest.find(t => t.name === 'gil_start').inputSchema.properties.begin_with;
+  checkExplorationTools(rest, platform);
+}
+
+// The product build: every approved feature in one executable, with two kinds of new project.
+// Checked here: the selection input of gil_start, the tracked-scope preparation and scope tools
+// with their App-only approval boundary, the explicit format-transition pair, and — after those
+// additions are verified and set aside — the unchanged exploration/approved-plan/authoring surface.
+export function checkProductTools(tools, platform = process.platform) {
+  const model = {
+    gil_start_prepare: false, gil_start_status: true, gil_start_cancel: false,
+    gil_scope_propose: false, gil_scope_status: true,
+    gil_format_transition_check: true, gil_format_transition_apply: false,
+  };
+  const app = {
+    gil_start_review: true, gil_start_decide: false, gil_start_apply: false, gil_start_list: true,
+    gil_scope_review: null, gil_scope_decide: false, gil_scope_retry: false, gil_scope_halt: false, gil_scope_release: false,
+  };
+  for (const [name, read] of [...Object.entries(model), ...Object.entries(app)]) {
+    const found = tools.filter(t => t.name === name);
+    assert.equal(found.length, 1, `missing/duplicate ${name}`);
+    const tool = found[0];
+    assert.deepEqual(tool._meta?.ui?.visibility, [Object.hasOwn(app, name) ? 'app' : 'model'], `${name}: approval boundary`);
+    assert.equal(tool.inputSchema.additionalProperties, false, `${name}: closed input`);
+    assert.ok(tool.inputSchema.required.includes(Object.hasOwn(app, name) ? 'scope_id' : 'project_root'), `${name}: addressed by ${Object.hasOwn(app, name) ? 'scope' : 'root'}`);
+    if (read !== null && !name.startsWith('gil_format_transition_')) assert.equal(tool.annotations.readOnlyHint, read, `${name}: read-only hint`);
+    // No model tool carries an approval value: the capability exists only in App-only inputs.
+    if (!Object.hasOwn(app, name)) assert.ok(!Object.keys(tool.inputSchema.properties).includes('token'), `${name}: model tool with a capability input`);
+  }
+  for (const name of ['gil_start_decide', 'gil_start_apply', 'gil_scope_decide', 'gil_scope_retry', 'gil_scope_release']) {
+    assert.ok(tools.find(t => t.name === name).inputSchema.required.includes('token'), `${name}: requires the App capability`);
+  }
+  const rest = structuredClone(tools.filter(t => !Object.hasOwn(model, t.name) && !Object.hasOwn(app, t.name)));
+  const start = rest.find(t => t.name === 'gil_start');
+  assert.ok(start, 'gil_start');
+  const kind = start.inputSchema.properties.start_kind;
+  assert.deepEqual(kind?.enum, ['tracked_scope', 'image_reports'], 'both kinds of new project are selectable');
+  assert.equal(kind.type, 'string');
+  assert.deepEqual(start.inputSchema.required, ['project_root'], 'the selection is explicit input, not a schema default');
+  assert.equal(start.outputSchema, undefined, 'one tool answers a preparation or a receipt');
+  for (const hidden of ['format 9', 'format 10', 'format 11', 'tracking-policy', 'visual-authoring', 'exploration-flow']) {
+    assert.ok(!start.description.includes(hidden), `gil_start description exposes ${hidden}`);
+  }
+  delete start.inputSchema.properties.start_kind;
+  const close = rest.find(t => t.name === 'gil_close');
+  const unachieved = close.inputSchema.properties.unachieved_will;
+  assert.deepEqual({type: unachieved?.type, pattern: unachieved?.pattern}, {type: 'string', pattern: '^will:W[1-9][0-9]*$'},
+    'the unachieved end names one canonical Will');
+  if (!Object.hasOwn(authoring.close.properties ?? {}, 'unachieved_will')) delete close.inputSchema.properties.unachieved_will;
+  checkExplorationTools(rest, platform);
 }

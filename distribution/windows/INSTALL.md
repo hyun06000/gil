@@ -161,7 +161,7 @@ Codex와 Claude Desktop이 모두 같은 고정 launcher를 등록했다면 업�
 각 Host의 새 연결부터 같은 선택 버전을 사용한다. Companion 머리줄의 `Core <버전>`은 다음 새 연결이 받을
 Core다.
 
-기존 실패 프로젝트는 [공통 복구 절차](../INSTALL-GUIDE.md#실패-후-revisit가-막힌-기존-프로젝트-이어가기)를 따른다.
+기존 실패 프로젝트는 [공통 복구 절차](../INSTALL-GUIDE.md#실패-뒤-되돌아가기)를 따른다.
 Windows에서도 같은 Monitor 버튼을 쓰며 작업 폴더와 기록 저장소가 같은 볼륨이어야 한다.
 
 ## 연결 해제와 제거

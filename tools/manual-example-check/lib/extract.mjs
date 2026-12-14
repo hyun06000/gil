@@ -24,12 +24,24 @@ function setPath(value, path, next) {
   parent[path.at(-1)] = next;
 }
 
-/** Every `항목 X  <question> — done_when: <done_when>` line, in document order. */
+/**
+ * Every `항목 X  <question> — observation: … — part_of: … — command: … — source: …` line, in
+ * document order. The item is the object the wire takes.
+ */
 function itemLines(excerpt) {
   const items = [];
   for (const line of excerpt.split('\n')) {
-    const m = /^\s*항목 ([A-Z][A-Za-z0-9_-]*)\s{2,}(.+?) — done_when: (.+?)\s*$/.exec(line);
-    if (m) items.push({ id: m[1], question: m[2], done_when: m[3] });
+    const m = /^\s*항목 ([A-Z][A-Za-z0-9_-]*)\s{2,}(.+?) — (observation: .+?)\s*$/.exec(line);
+    if (!m) continue;
+    const item = { id: m[1], question: m[2] };
+    for (const part of m[3].split(' — ')) {
+      const f = /^(observation|part_of|command|source): (.+)$/.exec(part);
+      need(f, `item ${m[1]}: ${JSON.stringify(part)} is not a field`);
+      need(item[f[1]] === undefined, `item ${m[1]}: ${f[1]} appears twice`);
+      item[f[1]] = f[2];
+    }
+    for (const f of ['observation', 'command', 'source']) need(item[f] !== undefined, `item ${item.id}: no ${f}`);
+    items.push(item);
   }
   return items;
 }
@@ -44,7 +56,7 @@ const PARSERS = {
     }
     return { input: value, placeholders: spec.placeholders ?? [], verbatim: spec.verbatim_content ?? [] };
   },
-  /** `항목 X  <question> — done_when: <done_when>` lines of an illustrative proposal. */
+  /** `항목 X  <question> — observation: …` items of an illustrative proposal, with their field lines. */
   item_lines(excerpt, spec) {
     const items = itemLines(excerpt);
     need(items.length === spec.count, `found ${items.length} item lines, mapping expects ${spec.count}`);

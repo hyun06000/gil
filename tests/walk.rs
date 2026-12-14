@@ -514,6 +514,11 @@ fn a_failure_may_point_back_at_an_ancestor_that_can_branch() {
 
     let mut checked = 0;
     for kind in can_branch {
+        // 이 걷기에는 앞선 Outcome 이 없다 — 나아간 Outcome 으로의 되돌아감은
+        // `a_revisit_still_goes_back_through_a_carried_forward_outcome` 이 잰다.
+        if kind == NodeKind::Outcome {
+            continue;
+        }
         let mut walk = walk_with_an_open_outcome();
         let target = first_of_kind(&walk, kind);
         let report = outcome_report(&walk)
@@ -1574,4 +1579,110 @@ fn nothing_opens_after_the_walk_reaches_the_exit() {
         assert!(walk.open(kind).is_err(), "{kind} 가 끝 경계 뒤에서 열렸다");
     }
     assert_eq!(snapshot(&walk), after);
+}
+
+// ── 2026-12-13: 실패한 Outcome 이 세계를 지닌 채 나아간다(Step 계층만) ─────────────────────
+
+fn close_outcome_with(walk: &mut Walk, verdict: &str, action: &str) -> Result<(), WalkError> {
+    let report = outcome_report(walk)
+        .with("verdict", verdict)
+        .with(ACTION, action)
+        .with(REASON, "실패한 Verify 가 바꾼 것은 다음 가설의 바탕이다");
+    walk.close(report)
+}
+
+#[test]
+fn a_failed_outcome_that_carries_forward_opens_only_a_hypothesis_below_it() {
+    let mut walk = walk_with_an_open_outcome();
+    let outcome = walk.current().unwrap();
+    close_outcome_with(&mut walk, "failure", "carry_forward").expect("실패 + carry_forward 는 닫힌다");
+
+    assert!(walk.carried_forward_here());
+    assert!(!walk.at_exit(), "나아가겠다고 적은 Outcome 은 끝 경계가 아니다");
+    offered_is_what_opens(&walk, "carry_forward 를 적은 Outcome");
+    assert_eq!(walk.openable_here(), vec![NodeKind::Hypothesis]);
+    assert_eq!(walk.revisit(), Err(WalkError::NothingToRevisit), "나아감은 되돌아감이 아니다");
+
+    let before = snapshot(&walk);
+    assert_eq!(
+        walk.open(NodeKind::Verify),
+        Err(WalkError::CarryForwardOpensHypothesis { at: outcome, opened: NodeKind::Verify })
+    );
+    assert_eq!(snapshot(&walk), before, "거절된 열기가 걷기를 바꿨다");
+
+    walk.open(NodeKind::Hypothesis).expect("Outcome 아래에 새 가설이 열린다");
+    let hypothesis = at(&walk);
+    assert_eq!(hypothesis.parent, Some(outcome), "새 가설의 부모는 그 Outcome 이다");
+    assert_eq!(hypothesis.revisit_from, None, "되돌아감의 출처가 아니다");
+}
+
+#[test]
+fn carrying_forward_goes_on_to_another_verify_and_a_later_outcome_can_close_the_cycle() {
+    let mut walk = walk_with_an_open_outcome();
+    close_outcome_with(&mut walk, "failure", "carry_forward").unwrap();
+    for kind in [NodeKind::Hypothesis, NodeKind::Verify, NodeKind::Analysis] {
+        step(&mut walk, kind);
+    }
+    walk.open(NodeKind::Outcome).unwrap();
+    close_outcome_with(&mut walk, "success", "close_cycle").unwrap();
+    assert!(walk.at_exit(), "두 번째 Outcome 이 close_cycle 이면 끝 경계다");
+}
+
+#[test]
+fn carry_forward_is_only_a_failure_direction_without_a_target() {
+    let mut walk = walk_with_an_open_outcome();
+    let before = snapshot(&walk);
+    assert!(
+        matches!(close_outcome_with(&mut walk, "success", "carry_forward"), Err(WalkError::Grammar(_))),
+        "성공은 나아가는 방향을 적지 않는다"
+    );
+    assert_eq!(snapshot(&walk), before);
+
+    let define = first_of_kind(&walk, NodeKind::Define);
+    let report = outcome_report(&walk)
+        .with("verdict", "failure")
+        .with(ACTION, "carry_forward")
+        .with(TARGET, walk.step_ref(define).to_string())
+        .with(REASON, "갈 곳을 함께 적었다");
+    assert!(matches!(
+        expect_next_direction_error(&mut walk, report),
+        NextDirectionError::TargetNotAllowed(_)
+    ));
+}
+
+#[test]
+fn an_outcome_that_did_not_carry_forward_opens_no_hypothesis_below_it() {
+    for (verdict, action) in [("failure", "close_cycle"), ("success", "close_cycle")] {
+        let mut walk = walk_with_an_open_outcome();
+        let outcome = walk.current().unwrap();
+        close_outcome_with(&mut walk, verdict, action).unwrap();
+        assert!(!walk.carried_forward_here());
+        assert_eq!(
+            walk.open(NodeKind::Hypothesis),
+            Err(WalkError::OutcomeDidNotCarryForward { at: outcome }),
+            "{verdict} + {action}"
+        );
+        offered_is_what_opens(&walk, "close_cycle 을 적은 Outcome");
+    }
+}
+
+#[test]
+fn a_revisit_still_goes_back_through_a_carried_forward_outcome() {
+    // 나아간 뒤에도 되돌아감은 그대로다 — 나아간 자리의 Outcome 도 조상으로 지목할 수 있다.
+    let mut walk = walk_with_an_open_outcome();
+    let first = walk.current().unwrap();
+    close_outcome_with(&mut walk, "failure", "carry_forward").unwrap();
+    for kind in [NodeKind::Hypothesis, NodeKind::Verify, NodeKind::Analysis] {
+        step(&mut walk, kind);
+    }
+    walk.open(NodeKind::Outcome).unwrap();
+    let report = outcome_report(&walk)
+        .with("verdict", "failure")
+        .with(ACTION, "revisit")
+        .with(TARGET, walk.step_ref(first).to_string())
+        .with(REASON, "나아간 자리로 돌아가 다른 가설을 쓴다");
+    walk.close(report).expect("나아간 Outcome 으로 되돌아감을 적는다");
+    walk.revisit().unwrap();
+    assert_eq!(walk.current(), Some(first));
+    assert_eq!(walk.openable_here(), vec![NodeKind::Hypothesis]);
 }

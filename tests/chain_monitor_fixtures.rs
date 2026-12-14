@@ -297,7 +297,7 @@ mod product {
             self.app("gil_plan_decide", json!({"revision":proposal["revision"],"digest":proposal["digest"],"token":token(&review).unwrap(),"decision":"approve"}));
             // This is synthetic App input. Keep the Core receipt as returned, never claim a real click.
             let read = self.model("gil_plan_read", json!({}));
-            self.close(read["close_report"].as_str().unwrap());
+            self.model("gil_close", json!({"report":read["close_report"]}));
             let outcome = self.open("outcome");
             self.close(&format!("verdict: success\nlesson: Synthetic scope agreed\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: Continue synthetic scenario"));
             let action = if closing.is_some() {
@@ -397,7 +397,7 @@ mod product {
             let p = &structured(&review)["proposal"];
             r.app("gil_plan_decide", json!({"revision":p["revision"],"digest":p["digest"],"token":token(&review).unwrap(),"decision":"approve"}));
             let read = r.model("gil_plan_read", json!({}));
-            r.close(read["close_report"].as_str().unwrap());
+            r.model("gil_close", json!({"report":read["close_report"]}));
             let outcome = r.open("outcome");
             r.close(&format!("verdict: success\nlesson: Synthetic scope agreed\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: Begin experiment"));
             r.close(&format!("verdict: success\noutcome_ref: {outcome}\nhandoff_summary: Synthetic App approval, not human consent\nnext_direction.action: open_child\nnext_direction.reason: Begin experiment"));

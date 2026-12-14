@@ -133,7 +133,7 @@ Define의 `problem`·`success_condition`이 항목과 **뜻으로** 같은 문�
 - `payload_invalid`: 구간은 검토됐지만 파서가 선언된 필드를 읽지 못한다. `<ID>.payload`를 고친다.
 - 미매핑 영역: 매핑된 구간 밖에 새 코드 블록이나 Manual 예시 절이 생겼다. 실행 사례를 더하거나 `semantic_only`/`not_executed`로 이유와 함께 등록한다.
 - 문서 간 불일치: `consistency` 항목. `step/define/smallest`가 인용한 승인 항목 A의 문제(`DOC-ITEM-A-WORDING`)와 완료 조건
-  (`DOC-ITEM-A-DONE-WHEN`)은 `cycle/interview/clarify`의 항목 A와 글자 그대로 같아야 한다. 다르면 `mismatch`로 실패하며
+  (`DOC-ITEM-A-OBSERVATION`)은 `cycle/interview/clarify`의 항목 A와 글자 그대로 같아야 한다. 다르면 `mismatch`로 실패하며
   지문을 새로 적어도 통과하지 않는다. 불일치를 허용 예외(`acknowledged`)로 기록하는 길은 없다 — 매핑이 그 키를 거절한다. 두 문서를 고친다.
 
 원문이 최신 매핑과 다르면 `run`은 어떤 사례도 실행하지 않는다(모든 사례 `not_run`, 종료 코드 1).

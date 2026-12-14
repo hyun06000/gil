@@ -45,22 +45,24 @@ test('default close cannot silently become the experimental authoring surface', 
   assert.throws(() => checkDefaultTools(tools));
 });
 
-test('product recovery requires both strict App-only tools and never model consent', () => {
+test('product recovery offers one strict App-only read and no approval tool', () => {
   const recovery = (apply) => ({ name: `gil_revisit_${apply ? 'apply' : 'review'}`,
     _meta:{ui:{visibility:['app']}}, annotations:{readOnlyHint:!apply,destructiveHint:apply,openWorldHint:false},
     inputSchema:{type:'object', additionalProperties:false, required:apply ? ['scope_id','digest','token'] : ['scope_id'],
       properties:Object.fromEntries((apply ? ['scope_id','digest','token'] : ['scope_id']).map(k=>[k,{type:'string'}]))} });
-  const tools = [...catalog, recovery(false), recovery(true)];
+  const tools = [...catalog, recovery(false)];
   checkDefaultTools(withoutRecoveryTools(tools));
-  for (const mutate of [ t=>t._meta.ui.visibility.push('model'), t=>t.annotations.destructiveHint=false,
+  for (const mutate of [ t=>t._meta.ui.visibility.push('model'), t=>t.annotations.readOnlyHint=false,
     t=>t.inputSchema.required.pop(), t=>t.inputSchema.properties.path={type:'string'} ]) {
     const bad=structuredClone(tools); mutate(bad.at(-1)); assert.throws(()=>withoutRecoveryTools(bad));
   }
   assert.throws(()=>withoutRecoveryTools(catalog));
+  assert.throws(()=>withoutRecoveryTools([...tools, recovery(false)]));
+  // Going back waits for no person (2026-12-11): an approval tool is no longer part of the surface.
   assert.throws(()=>withoutRecoveryTools([...tools, recovery(true)]));
 });
 
-import {checkExplorationTools} from './tool-contract.mjs';
+import {checkExplorationTools, checkWorldFirstExplorationTools} from './tool-contract.mjs';
 test('exploration keeps approval boundaries and requires exactly two read-only original-record tools', () => {
   const schemas=JSON.parse(readFileSync(new URL('../../src/mcp/authoring-schema.json', import.meta.url)));
   const tools=structuredClone(catalog);
@@ -84,4 +86,16 @@ test('exploration keeps approval boundaries and requires exactly two read-only o
     const bad=structuredClone(tools); mutate(bad.at(-1)); assert.throws(()=>checkExplorationTools(bad));
   }
   const bad=structuredClone(tools);bad.find(t=>t.name==='gil_plan_decide')._meta.ui.visibility=['model'];assert.throws(()=>checkExplorationTools(bad));
+
+  // The Mac preview adds the world Cycles' begin_with input to gil_start and nothing else.
+  const world=structuredClone(tools);
+  world.find(t=>t.name==='gil_start').inputSchema.properties.begin_with={type:'string',enum:['survey'],description:'Not needed: every new project begins with a Survey. Accepted only as survey.'};
+  checkWorldFirstExplorationTools(world);
+  assert.throws(()=>checkExplorationTools(world), /gil_start: input contract/);
+  assert.throws(()=>checkWorldFirstExplorationTools(tools), /begin_with/);
+  for(const mutate of [f=>f.enum=['interview','survey'],f=>f.type='boolean',f=>f.default='survey',f=>f.description='Start with a survey.']) {
+    const bad=structuredClone(world); mutate(bad.find(t=>t.name==='gil_start').inputSchema.properties.begin_with); assert.throws(()=>checkWorldFirstExplorationTools(bad));
+  }
+  const required=structuredClone(world); required.find(t=>t.name==='gil_start').inputSchema.required.push('begin_with'); assert.throws(()=>checkWorldFirstExplorationTools(required));
+  const extra=structuredClone(world); extra.at(-1).inputSchema.properties.extra={type:'string'}; assert.throws(()=>checkWorldFirstExplorationTools(extra));
 });

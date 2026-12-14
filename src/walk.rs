@@ -250,6 +250,15 @@ impl Walk {
                     node: node.id,
                     source,
                 })?;
+            // Outcome 아래의 가설은 그 Outcome 이 세계를 지닌 채 나아가겠다고 적었을 때만 난다.
+            if let Some(parent) = node.parent
+                && let Err(err) = self.after_outcome(Some(parent), node.kind)
+            {
+                return Err(RestoreError::NextDirection {
+                    node: node.id,
+                    source: Box::new(err),
+                });
+            }
 
             if let Some(from) = node.revisit_from {
                 // 갈래의 첫 Node 는 언제나 가설이다.
@@ -379,6 +388,9 @@ impl Walk {
         if self.pending_revisit.is_some() && kind != NodeKind::Hypothesis {
             return Err(WalkError::ExpectedHypothesis { opened: kind });
         }
+
+        // 닫힌 Outcome 아래로 무엇이 열리는지는 그 Outcome 이 적은 다음 방향이 정한다.
+        self.after_outcome(self.current, kind)?;
 
         // 판정이 먼저다 — 거절되면 Node 도, 이름도 생기지 않는다.
         self.rules.validate_open(self.kind, self.here(), kind)?;
@@ -641,9 +653,46 @@ impl Walk {
     ///
     /// [`Cycle::status`]: crate::Cycle::status
     pub fn at_exit(&self) -> bool {
-        self.rules
-            .validate_open(self.kind, self.here(), NodeKind::CycleExit)
-            .is_ok()
+        self.after_outcome(self.current, NodeKind::CycleExit).is_ok()
+            && self
+                .rules
+                .validate_open(self.kind, self.here(), NodeKind::CycleExit)
+                .is_ok()
+    }
+
+    /// 지금 자리가 `carry_forward` 를 적고 닫힌 Outcome 인가 — 다음은 그 아래의 새 가설이다.
+    pub fn carried_forward_here(&self) -> bool {
+        self.current.and_then(|id| self.node(id)).is_some_and(|node| {
+            node.kind == NodeKind::Outcome
+                && node.status == NodeStatus::Closed
+                && node.report.as_ref().and_then(|report| report.get(NEXT_ACTION)) == Some(ACTION_CARRY_FORWARD)
+        })
+    }
+
+    /// 닫힌 Outcome 아래로 `kind` 가 날 수 있는가 — **그 Outcome 이 적은 다음 방향**으로 판정한다.
+    ///
+    /// 문법은 Outcome 아래에 끝 경계와 가설을 함께 허락한다. 둘 중 무엇인지는 반성이 정한다:
+    /// `carry_forward` 를 적었으면 실패한 Verify 가 남긴 세계를 복원하지 않고 그 위에 새 가설을
+    /// 열고(끝 경계는 아직 아니다), 그렇지 않으면 가설은 이 자리 아래에 나지 않는다. 세계를
+    /// 복원하는 되돌아감([`Walk::revisit`])은 그대로다 — 이것은 되돌아감이 아니라 나아감이다.
+    fn after_outcome(&self, parent: Option<NodeId>, kind: NodeKind) -> Result<(), WalkError> {
+        let Some(node) = parent.and_then(|id| self.node(id)) else {
+            return Ok(());
+        };
+        if node.kind != NodeKind::Outcome || node.status != NodeStatus::Closed {
+            return Ok(());
+        }
+        let carries = node
+            .report
+            .as_ref()
+            .and_then(|report| report.get(NEXT_ACTION))
+            == Some(ACTION_CARRY_FORWARD);
+        match (carries, kind) {
+            (true, NodeKind::Hypothesis) | (false, NodeKind::CycleExit) => Ok(()),
+            (true, _) => Err(WalkError::CarryForwardOpensHypothesis { at: node.id, opened: kind }),
+            (false, NodeKind::Hypothesis) => Err(WalkError::OutcomeDidNotCarryForward { at: node.id }),
+            (false, _) => Ok(()), // 그 밖의 것은 문법이 거절한다.
+        }
     }
 
     /// 이 걷기가 따르는 Grammar.
@@ -713,6 +762,8 @@ impl Walk {
 const NEXT_ACTION: &str = "next_direction.action";
 const NEXT_TARGET: &str = "next_direction.target_node_ref";
 const ACTION_REVISIT: &str = "revisit";
+/// 실패한 Outcome 이 세계를 복원하지 않고 그 위에서 새 가설로 나아가겠다는 방향(Step 계층만).
+const ACTION_CARRY_FORWARD: &str = "carry_forward";
 
 /// 이 Report 가 **되돌아가겠다고 적었다면** 그 갈 곳의 이름.
 ///
@@ -762,7 +813,7 @@ fn suggest(raw: &str, cycle: CycleRef) -> String {
     let digits: String = raw.chars().filter(char::is_ascii_digit).collect();
     match digits.parse::<u32>().ok().and_then(|n| StepRef::new(cycle, n)) {
         Some(step) => step.to_string(),
-        None => format!("step:{}/S<번호>", cycle.id()),
+        None => format!("step:{}/S{}", cycle.id(), crate::locale::text("walk.shape_number")),
     }
 }
 
@@ -831,6 +882,10 @@ pub enum WalkError {
     VerifyNeedsAWorld { at: NodeId },
     /// Verify 가 아닌 자리에 세계를 적으려 했다.
     OnlyVerifyConfirmsAWorld { at: NodeId, kind: NodeKind },
+    /// 세계를 지닌 채 나아가겠다고 적은 Outcome 아래에 가설이 아닌 것을 열려 했다.
+    CarryForwardOpensHypothesis { at: NodeId, opened: NodeKind },
+    /// 나아가겠다고 적지 않은 Outcome 아래에 가설을 열려 했다.
+    OutcomeDidNotCarryForward { at: NodeId },
 }
 
 impl From<GrammarError> for WalkError {
@@ -857,6 +912,8 @@ impl fmt::Display for WalkError {
             WalkError::ExpectedHypothesis { opened } => f.write_str(&crate::tr!("walk.expected_hypothesis", opened = opened)),
             WalkError::VerifyNeedsAWorld { at } => f.write_str(&crate::tr!("walk.verify_needs_world", at = at.raw())),
             WalkError::OnlyVerifyConfirmsAWorld { at, kind } => f.write_str(&crate::tr!("walk.only_verify_confirms", at = at.raw(), kind = kind)),
+            WalkError::CarryForwardOpensHypothesis { at, opened } => f.write_str(&crate::tr!("walk.carry_forward_opens_hypothesis", at = at.raw(), opened = opened)),
+            WalkError::OutcomeDidNotCarryForward { at } => f.write_str(&crate::tr!("walk.outcome_did_not_carry_forward", at = at.raw())),
         }
     }
 }
@@ -872,7 +929,9 @@ impl std::error::Error for WalkError {
             | WalkError::NothingToRevisit
             | WalkError::ExpectedHypothesis { .. }
             | WalkError::VerifyNeedsAWorld { .. }
-            | WalkError::OnlyVerifyConfirmsAWorld { .. } => None,
+            | WalkError::OnlyVerifyConfirmsAWorld { .. }
+            | WalkError::CarryForwardOpensHypothesis { .. }
+            | WalkError::OutcomeDidNotCarryForward { .. } => None,
         }
     }
 }

@@ -37,10 +37,13 @@ export const CALLS = {
   per_closed_step: 2,
 };
 
-/** Which recovery path a declared feature set is expected to take (the run decides from the tool list). */
-export function recoveryForFeatures(features) {
-  const list = Array.isArray(features) ? features : String(features ?? '').split(',').map((f) => f.trim());
-  return list.includes('product-safety') ? 'app_approval' : 'model_revisit';
+/**
+ * Which recovery path a declared feature set is expected to take (the run decides from the tool list).
+ * Every current build goes back with the model's own gil_revisit (2026-12-11); the App approval path
+ * stays readable for Cores built before that, which list gil_revisit_apply.
+ */
+export function recoveryForFeatures(_features) {
+  return 'model_revisit';
 }
 
 export function estimateCalls(scale, reads, recovery = 'model_revisit') {

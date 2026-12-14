@@ -1,7 +1,8 @@
 //! M4-R approval modes of closed-failure recovery over the real `gil mcp --serve` stdio process.
 //!
-//! Opt-in build only (`recovery-auto-approval`): the Core reads a per-Project setting beside the
-//! record and may stand in for the Monitor click. Checked here: manual stays the default and the
+//! Opt-in build only (`recovery-auto-approval`). Since 2026-12-11 no recovery waits for a Monitor
+//! click, so the setting below no longer decides anything; the history of the modes follows.
+//! Originally the Core read a per-Project setting beside the record and could stand in for the Monitor click. Checked here: manual stays the default and the
 //! explicit manual setting keeps the click requirement; damaged, forged or linked settings are
 //! manual and never repaired; a valid automatic setting completes the recovery without any App
 //! token, records the setting edition as the approval source, passes the same refusals as the
@@ -19,7 +20,6 @@
 #[path = "support_wave1/mod.rs"]
 mod support;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 use support::*;
@@ -44,13 +44,6 @@ impl Rig {
     }
     fn read(&mut self) -> Value {
         structured(&ok(self.model("gil_plan_read", json!({})), "gil_plan_read")).clone()
-    }
-    fn context(&mut self) -> String {
-        said(&ok(self.model("gil_context", json!({})), "context"))
-    }
-    /// The Monitor's canonical view; `recovery_approval` is the mode shown to the user.
-    fn monitor_mode(&mut self) -> Value {
-        structured(&ok(self.app("gil_monitor_read", json!({})), "monitor read"))["recovery_approval"].clone()
     }
     fn setting_path(&self) -> PathBuf {
         self.record.parent().unwrap().join(SETTING_FILE)
@@ -103,6 +96,7 @@ impl Rig {
         let v = ok(self.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
         step_ref(&v, "verify")
     }
+    #[allow(dead_code)]
     fn finish_experiment(&mut self, n: u32, item: &str, verify: &str, document: &str) {
         fs::create_dir_all(self.root.join("plan")).unwrap();
         fs::create_dir_all(self.root.join("evidence")).unwrap();
@@ -175,7 +169,6 @@ fn tree(at: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
     out
 }
 
-fn sha256(bytes: &[u8]) -> String { format!("{:x}", Sha256::digest(bytes)) }
 
 fn automatic(revision: u32) -> Value { json!({"schema_version":1,"mode":"automatic","revision":revision}) }
 fn manual(revision: u32) -> Value { json!({"schema_version":1,"mode":"manual","revision":revision}) }
@@ -197,172 +190,6 @@ fn completed_with(frame: &Value, source: &str) {
     assert!(!frame.to_string().contains("revisitApprovalToken"), "a token leaked into model content: {frame}");
 }
 
-fn source_record(r: &Rig, view: &Value) -> Value {
-    let archive = r.root.join(view["archive"].as_str().unwrap());
-    serde_json::from_slice(&fs::read(archive.join("source.json")).unwrap()).unwrap()
-}
-
-#[test]
-fn manual_is_the_default_and_an_explicit_manual_setting_keeps_the_click_requirement() {
-    let (mut r, _settings) = failed("mode-manual", None);
-    let record = record_bytes(&r.record);
-    let files = tree(&r.root);
-    assert_eq!(r.monitor_mode(), json!({"mode":"manual","basis":"default"}));
-    refused(r.model("gil_revisit", json!({})), "no setting, no click");
-    untouched(&r, &record, &files);
-
-    let bytes = r.set_setting(manual(1));
-    assert_eq!(r.monitor_mode(), json!({"mode":"manual","basis":"setting","revision":1}));
-    refused(r.model("gil_revisit", json!({})), "explicit manual, no click");
-    untouched(&r, &record, &files);
-    assert_eq!(fs::read(r.setting_path()).unwrap(), bytes, "reading rewrote the setting");
-
-    // The Monitor path is unchanged and now records its source.
-    let review = ok(r.app("gil_revisit_review", json!({})), "review");
-    let t = review["result"]["_meta"]["gil/revisitApprovalToken"].as_str().unwrap().to_owned();
-    let v = structured(&review).clone();
-    assert_eq!(v["state"], "awaiting_approval");
-    assert_eq!(v["approval_mode"], json!({"mode":"manual","basis":"setting","revision":1}));
-    untouched(&r, &record, &files);
-    let done = ok(r.app("gil_revisit_apply", json!({"digest":v["digest"],"token":t})), "button");
-    assert_eq!(structured(&done)["state"], "completed");
-    assert_eq!(structured(&done)["approval_source"], "monitor_button");
-    assert_eq!(fs::read_to_string(r.root.join("report.txt")).unwrap(), "baseline report");
-    let source = source_record(&r, &v);
-    assert_eq!(source["approval_source"], "monitor_button");
-    assert_eq!(source["human_click"], true);
-    assert_eq!(source["pending_state_sha256"], v["pending_state_sha256"]);
-    assert_eq!(source["digest"], v["digest"]);
-    assert!(source.get("setting").is_none(), "a manual click must not name a setting: {source}");
-    // approval.json keeps the exact pre-existing shape: the mode is not inside the stored plan.
-    let approval: Value = serde_json::from_slice(&fs::read(r.root.join(v["archive"].as_str().unwrap()).join("approval.json")).unwrap()).unwrap();
-    assert!(approval.get("approval_mode").is_none(), "{approval}");
-    assert_eq!(approval["state"], "approved");
-}
-
-#[test]
-fn damaged_forged_or_linked_settings_are_manual_and_never_repaired() {
-    let (mut r, _settings) = failed("mode-damaged", None);
-    let record = record_bytes(&r.record);
-    let files = tree(&r.root);
-    let cases: Vec<Vec<u8>> = vec![
-        serde_json::to_vec(&json!({"schema_version":2,"mode":"automatic","revision":1})).unwrap(),
-        serde_json::to_vec(&json!({"schema_version":1,"mode":"auto","revision":1})).unwrap(),
-        serde_json::to_vec(&json!({"schema_version":1,"mode":"automatic","revision":0})).unwrap(),
-        serde_json::to_vec(&json!({"schema_version":1,"mode":"automatic","revision":1,"approved":"yes"})).unwrap(),
-        serde_json::to_vec(&json!({"mode":"automatic"})).unwrap(),
-        b"{".to_vec(),
-        vec![b' '; 4097],
-    ];
-    for bad in cases {
-        fs::write(r.setting_path(), &bad).unwrap();
-        let mode = r.monitor_mode();
-        assert_eq!(mode["mode"], "manual", "{}", String::from_utf8_lossy(&bad[..bad.len().min(80)]));
-        assert_eq!(mode["basis"], "unreadable");
-        refused(r.model("gil_revisit", json!({})), "damaged setting is not automatic");
-        untouched(&r, &record, &files);
-        assert_eq!(fs::read(r.setting_path()).unwrap(), bad, "the Core repaired or rewrote a damaged setting");
-    }
-    // A valid automatic setting reached only through a link is not this Project's setting.
-    fs::remove_file(r.setting_path()).unwrap();
-    let elsewhere = r.root.join("elsewhere-recovery-approval.json");
-    fs::write(&elsewhere, serde_json::to_vec(&automatic(1)).unwrap()).unwrap();
-    let files = tree(&r.root);
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(&elsewhere, r.setting_path()).unwrap();
-    #[cfg(windows)]
-    std::os::windows::fs::symlink_file(&elsewhere, r.setting_path()).unwrap();
-    let mode = r.monitor_mode();
-    assert_eq!(mode["mode"], "manual");
-    assert_eq!(mode["basis"], "unreadable");
-    refused(r.model("gil_revisit", json!({})), "linked setting");
-    untouched(&r, &record, &files);
-    assert!(fs::symlink_metadata(r.setting_path()).unwrap().file_type().is_symlink());
-}
-
-#[test]
-fn a_valid_automatic_setting_recovers_without_a_click_and_binds_the_setting_edition() {
-    let (mut r, settings) = failed("mode-automatic", None);
-    let record = record_bytes(&r.record);
-    let files = tree(&r.root);
-    let objects = tree(&r.record.parent().unwrap().join("artifacts"));
-    let bytes = r.set_setting(automatic(2));
-    assert_eq!(r.monitor_mode(), json!({"mode":"automatic","basis":"setting","revision":2}));
-
-    // Reads and the Monitor's own review show the mode but start nothing.
-    let context = r.context();
-    assert!(context.contains("gil_revisit") || context.contains("Monitor"), "{context}");
-    let review = ok(r.app("gil_revisit_review", json!({})), "review in automatic mode");
-    let v = structured(&review).clone();
-    assert_eq!(v["state"], "awaiting_approval");
-    assert_eq!(v["approval_mode"]["mode"], "automatic");
-    untouched(&r, &record, &files);
-    // The setting is not a licence to skip the recovery: the next Experiment stays gated.
-    refused(r.model("gil_open", json!({"kind":"experiment"})), "automatic mode does not bypass recovery");
-    untouched(&r, &record, &files);
-    assert_eq!(fs::read(r.setting_path()).unwrap(), bytes);
-
-    let done = ok(r.model("gil_revisit", json!({})), "automatic approval");
-    completed_with(&done, "automatic_setting");
-    assert_eq!(fs::read_to_string(r.root.join("report.txt")).unwrap(), "baseline report");
-    assert!(!r.root.join("evidence.md").exists());
-    let archive = r.root.join(v["archive"].as_str().unwrap());
-    for name in ["approval.json", "files.json", "source.json"] {
-        assert!(archive.join(name).is_file(), "{name} missing");
-    }
-    let source = source_record(&r, &v);
-    assert_eq!(source["approval_source"], "automatic_setting");
-    assert_eq!(source["human_click"], false);
-    assert_eq!(source["setting"]["file"], SETTING_FILE);
-    assert_eq!(source["setting"]["revision"], 2);
-    assert_eq!(source["setting"]["sha256"], sha256(&bytes), "the approval must bind the exact setting bytes");
-    assert_eq!(source["pending_state_sha256"], v["pending_state_sha256"]);
-    assert_eq!(source["digest"], v["digest"]);
-    assert_eq!(source["from"], v["from"]);
-    assert_eq!(source["target"], v["target"]);
-    let mappings: Value = serde_json::from_slice(&fs::read(archive.join("files.json")).unwrap()).unwrap();
-    let evidence = mappings.as_array().unwrap().iter().find(|x| x["path"] == "evidence.md").unwrap();
-    assert!(fs::read_to_string(archive.join(evidence["saved_as"].as_str().unwrap())).unwrap().contains("incomplete daily"));
-
-    // Preservation identical to the manual path: failure graph, snapshots, plan and self survive.
-    assert_eq!(objects, tree(&r.record.parent().unwrap().join("artifacts")));
-    let old: Value = serde_norway::from_slice(&record).unwrap();
-    let new: Value = serde_norway::from_slice(&record_bytes(&r.record)).unwrap();
-    for field in ["format", "next_will_id", "current_existence_ref", "existences", "existence_states", "artifacts", "visuals"] {
-        assert_eq!(old[field], new[field], "automatic recovery changed preserved {field}");
-    }
-    assert_eq!(old["chains"]["nodes"][0]["approved_plan"], new["chains"]["nodes"][0]["approved_plan"]);
-    assert_eq!(old["chains"]["nodes"][0]["cycles"]["nodes"], new["chains"]["nodes"][0]["cycles"]["nodes"]);
-
-    // A duplicate request converges without a second approval or a second preservation area.
-    let again = ok(r.model("gil_revisit", json!({})), "duplicate request");
-    completed_with(&again, "automatic_setting");
-    assert_eq!(fs::read_dir(r.archive_dir()).unwrap().count(), 1);
-    assert_eq!(source_record(&r, &v), source);
-    let context = r.context();
-    let next = context.split("[지금 바로 할 호출]\n").nth(1).unwrap().lines().next().unwrap();
-    assert!(next.contains("되돌아왔다") && next.contains("gil_open"), "{next}");
-
-    // The next attempt fails again; the same setting approves the second recovery on its own.
-    r.c = Client::serve(&settings);
-    assert_eq!(r.monitor_mode()["mode"], "automatic", "a valid setting survives a new session");
-    fail_attempt(&mut r, None);
-    let second = ok(r.model("gil_revisit", json!({})), "second automatic approval");
-    completed_with(&second, "automatic_setting");
-    assert_eq!(fs::read_dir(r.archive_dir()).unwrap().count(), 2);
-    let newer = fs::read_dir(r.archive_dir()).unwrap().flatten().map(|e| e.path())
-        .find(|p| p.file_name().unwrap().to_str().unwrap() != v["pending_state_sha256"].as_str().unwrap()).unwrap();
-    let second_source: Value = serde_json::from_slice(&fs::read(newer.join("source.json")).unwrap()).unwrap();
-    assert_eq!(second_source["approval_source"], "automatic_setting");
-    assert_eq!(second_source["setting"]["sha256"], sha256(&bytes));
-    assert_ne!(second_source["pending_state_sha256"], v["pending_state_sha256"]);
-    let (n, doc) = r.open_experiment("A");
-    let verify = r.walk_to_verify("A");
-    r.finish_experiment(n, "A", &verify, &doc);
-    let read = r.read();
-    assert_eq!(read["executed_cycles"].as_array().unwrap().len(), 3);
-    assert_eq!(read["pending"][0]["id"], "B");
-}
 
 #[test]
 fn automatic_mode_keeps_every_refusal_of_the_manual_path() {
@@ -402,42 +229,18 @@ fn automatic_mode_keeps_every_refusal_of_the_manual_path() {
     assert_eq!(fs::read_to_string(r.root.join("report.txt")).unwrap(), "baseline report");
 }
 
+/// Going back no longer waits for anyone (2026-12-11, adopted as product behaviour): with no setting,
+/// a manual one or an automatic one, `gil_revisit` restores the failed Experiment's target world at once,
+/// keeps what it took away, and names the agent's revisit as the source (or the automatic setting it read).
 #[test]
-fn releasing_the_setting_blocks_new_approvals_but_a_started_recovery_resumes_from_its_record() {
-    let (mut r, settings) = failed("mode-release", None);
-    let first_setting = r.set_setting(automatic(1));
-    r.c = Client::serve_with_env(&settings, &[("GIL_REVISIT_FAIL", "recovery-after-state-save")]);
-    refused(r.model("gil_revisit", json!({})), "injected failure after the durable approval");
-    assert_eq!(fs::read_to_string(r.root.join("report.txt")).unwrap(), "partial attempt 2");
-    let archive = fs::read_dir(r.archive_dir()).unwrap().next().unwrap().unwrap().path();
-    let stored: Value = serde_json::from_slice(&fs::read(archive.join("source.json")).unwrap()).unwrap();
-    assert_eq!(stored["approval_source"], "automatic_setting");
-    assert_eq!(stored["setting"]["sha256"], sha256(&first_setting));
-    let source_bytes = fs::read(archive.join("source.json")).unwrap();
-    let approval_bytes = fs::read(archive.join("approval.json")).unwrap();
-
-    // The user releases automatic mode. The started recovery still finishes from its own record.
-    r.set_setting(manual(2));
-    r.c = Client::serve(&settings);
-    assert_eq!(r.monitor_mode(), json!({"mode":"manual","basis":"setting","revision":2}));
-    let resumed = ok(r.model("gil_revisit", json!({})), "resume the stored approval");
-    completed_with(&resumed, "automatic_setting");
-    assert_eq!(fs::read_to_string(r.root.join("report.txt")).unwrap(), "baseline report");
-    assert_eq!(fs::read(archive.join("source.json")).unwrap(), source_bytes, "resumption rewrote the approval source");
-    assert_eq!(fs::read(archive.join("approval.json")).unwrap(), approval_bytes, "resumption rewrote the approval");
-    assert_eq!(fs::read_dir(r.archive_dir()).unwrap().count(), 1);
-
-    // A new failure under the released setting needs the Monitor again.
-    fail_attempt(&mut r, None);
-    let record = record_bytes(&r.record);
-    let files = tree(&r.root);
-    refused(r.model("gil_revisit", json!({})), "released setting approves nothing new");
-    assert_eq!(record, record_bytes(&r.record));
-    assert_eq!(files, tree(&r.root));
-    assert_eq!(fs::read_dir(r.archive_dir()).unwrap().count(), 1);
-    // Removing the file entirely is the same release.
-    fs::remove_file(r.setting_path()).unwrap();
-    assert_eq!(r.monitor_mode(), json!({"mode":"manual","basis":"default"}));
-    refused(r.model("gil_revisit", json!({})), "no setting approves nothing new");
-    assert_eq!(fs::read_dir(r.archive_dir()).unwrap().count(), 1);
+fn any_setting_or_none_goes_back_without_a_click() {
+    // A valid automatic setting is still written down as the source this opt-in build read.
+    for (label, setting, source) in [("mode-none", None, "agent_revisit"), ("mode-manual", Some(manual(1)), "agent_revisit"),
+                                     ("mode-automatic", Some(automatic(2)), "automatic_setting")] {
+        let (mut r, _settings) = failed(label, None);
+        if let Some(setting) = setting { r.set_setting(setting); }
+        let frame = r.model("gil_revisit", json!({}));
+        completed_with(&frame, source);
+        assert!(r.archive_dir().exists(), "{label}: what the revisit took away was not preserved");
+    }
 }
