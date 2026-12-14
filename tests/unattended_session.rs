@@ -283,22 +283,21 @@ fn a_tracked_scope_start_is_approved_by_the_runner_and_recorded_as_unattended() 
     assert!(context.contains("cycle:C1") && !hangul(&context), "{context}");
 }
 
-/// The world-first add-on in a tracked-scope start: the user's `begin_with: survey` is recorded with
-/// the preparation, a later start naming a different choice changes nothing, and the scope the runner
-/// approves (a dependency folder with a link in it excluded) creates a Project whose first Cycle is a
-/// Survey.
+/// A build with the world Cycles begins every new project with a Survey, a tracked-scope start too:
+/// a caller still naming `begin_with: survey` is accepted, an Interview start is refused and changes
+/// nothing, and the scope the runner approves (a dependency folder with a link in it excluded)
+/// creates a Project whose first Cycle is a Survey.
 #[cfg(all(feature = "tracking-policy", feature = "world-cycles", unix))]
 #[test]
-fn a_tracked_scope_start_the_user_chose_to_begin_with_a_survey_opens_a_survey() {
+fn a_tracked_scope_start_always_opens_a_survey() {
     let mut r = rig("unattended-survey", &[("app.py", "print('hi')\n"), ("node_modules/pkg/cli.js", "x\n")],
-        json!({"start_kind":"tracked_scope", "begin_with":"survey", "locale":"en"}));
+        json!({"start_kind":"tracked_scope", "locale":"en"}));
     fs::create_dir_all(r.root.join("node_modules/.bin")).unwrap();
     std::os::unix::fs::symlink("../pkg/cli.js", r.root.join("node_modules/.bin/pkg")).unwrap();
-    let status = ok(r.model("gil_start_status", json!({})), "status");
-    assert_eq!((structured(&status)["phase"].as_str(), structured(&status)["begin_with"].as_str()), (Some("preparing"), Some("survey")), "{status}");
+    ok(r.model("gil_start", json!({"start_kind":"tracked_scope", "begin_with":"survey"})), "a caller that still names survey");
     let ledger = fs::read(r.root.join(".gil/start/preparation.json")).unwrap();
-    refused(r.model("gil_start", json!({"start_kind":"tracked_scope", "begin_with":"interview"})), "a different choice after it was recorded");
-    assert_eq!(fs::read(r.root.join(".gil/start/preparation.json")).unwrap(), ledger, "a refused choice changed the preparation");
+    refused(r.model("gil_start", json!({"start_kind":"tracked_scope", "begin_with":"interview"})), "an Interview start");
+    assert_eq!(fs::read(r.root.join(".gil/start/preparation.json")).unwrap(), ledger, "a refused start changed the preparation");
     ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
     let waits = pending(&mut r);
     let done = ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
@@ -308,33 +307,6 @@ fn a_tracked_scope_start_the_user_chose_to_begin_with_a_survey_opens_a_survey() 
     let context = r.context();
     assert!(context.contains("cycle:C1 · survey"), "{context}");
     assert!(r.root.join("node_modules/.bin/pkg").symlink_metadata().unwrap().file_type().is_symlink(), "the excluded link is left alone");
-}
-
-/// A preparation opened without naming begin_with says the choice is still open, and a later
-/// gil_start that names it — here after the scope was already proposed — records it once before the
-/// start is approved: the Project begins with the Survey, and a different choice afterwards is refused.
-#[cfg(all(feature = "tracking-policy", feature = "world-cycles", unix))]
-#[test]
-fn a_tracked_scope_preparation_that_has_not_chosen_yet_takes_the_survey_choice_before_the_start() {
-    let mut r = rig("unattended-survey-later", &[("app.py", "print('hi')\n")],
-        json!({"start_kind":"tracked_scope", "locale":"en"}));
-    let again = ok(r.model("gil_start", json!({"start_kind":"tracked_scope"})), "start again without a choice");
-    assert!(structured(&again)["begin_with"].is_null(), "{again}");
-    assert!(everything(&again).contains("begin_with is not chosen yet"), "the open choice is said: {again}");
-    ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
-    let chosen = ok(r.model("gil_start", json!({"start_kind":"tracked_scope", "begin_with":"survey"})), "choose the Survey before approval");
-    assert_eq!(structured(&chosen)["begin_with"], "survey", "{chosen}");
-    assert!(structured(&chosen)["begin_with_open"].is_null() && !everything(&chosen).contains("not chosen yet"), "{chosen}");
-    let ledger = fs::read(r.root.join(".gil/start/preparation.json")).unwrap();
-    refused(r.model("gil_start", json!({"start_kind":"tracked_scope", "begin_with":"interview"})), "a different choice after it was recorded");
-    assert_eq!(fs::read(r.root.join(".gil/start/preparation.json")).unwrap(), ledger, "a refused choice changed the preparation");
-    let waits = pending(&mut r);
-    let done = ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
-    assert_eq!(structured(&done)["result"]["phase"], "started", "{done}");
-    let status = ok(r.model("gil_start_status", json!({})), "status after the start");
-    assert!(structured(&status)["next"].as_str().is_some_and(|next| next.starts_with("New Survey")), "{status}");
-    assert!(structured(&status)["begin_with_open"].is_null(), "a started project is not told to choose: {status}");
-    assert!(r.context().contains("cycle:C1 · survey"));
 }
 
 /// A tracked-scope project goes back inside its approved scope: the tracked files return to the

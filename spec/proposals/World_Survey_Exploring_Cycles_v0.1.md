@@ -468,13 +468,23 @@ Monitor 는 Survey 와 Explore 를 제 종류로 구분해 그린다. Windows �
   예전 규칙 그대로이고, Survey·Explore 를 열 수 없다(`cycle.err.world_first_only`).
 - **Monitor (D5 결정).** `CycleKindV1` 에 `survey`·`explore` 를 더했다(v1 에 값만 더함, 판 번호는 그대로). Cycle 경계와 접힌
   Cycle 은 Survey 를 질문 색, Explore 를 검증 색의 점선으로 그리고, 경계 이름에 종류를 함께 적는다.
-- **추적 범위 시작.** `start_kind: tracked_scope` 와 함께 온 `begin_with: survey` 는 시작 준비 기록
-  (`.gil/start/preparation.json` 의 `begin_with`)에 한 번 남고, 승인된 범위로 프로젝트를 만들 때 첫 Cycle 을 Survey 로 연다.
-  선택하지 않은 준비의 기록은 예전과 바이트까지 같다. 기록이 없는 것은 "아직 고르지 않음"이다: 준비 상태가
-  `begin_with_open` 으로 아직 고를 수 있다고 알리고, 프로젝트가 만들어지기 전(범위를 제안한 뒤에도)의 `gil_start` 가
-  `begin_with` 를 적으면 그때 한 번 기록한다(`interview` 도 적힌 그대로 남는다). 이미 기록된 준비에 다른 선택을 적으면
-  아무것도 바꾸지 않고 거절한다(`start.begin_with_differs`). (2026-12-13, 처음에는 거절했다 — `start.world_first_not_tracked`.
-  같은 날 벤치마크 9회 중 6회에서 에이전트가 첫 `gil_start` 에 `begin_with` 를 빠뜨려, 뒤늦은 선택을 받도록 고쳤다.)
+- **추적 범위 시작.** 처음에는 `begin_with: survey` 와 함께 온 추적 범위 시작을 거절했고(`start.world_first_not_tracked`),
+  2026-12-13 에는 시작 준비 기록에 선택을 남기게 했다. §22 로 선택 자체가 없어졌다.
 - **벤치마크 빌드.** 이전에는 `world-cycles` 빌드의 모든 Chain 이 Survey 로 시작했다. 이제는 시작할 때 `begin_with: survey` 를
   넘겨야 한다.
+
+## 22. 모든 새 프로젝트를 Survey 로 (2026-12-14 사용자 결정)
+
+사용자 결정: Survey 를 고르는 추가기능이 아니라 언제나 하는 단계로 한다. 주어진 자료와 코드가 있으면 있다고, 없으면 없다고
+사용자가 답하면 되기 때문이다. 근거: 벤치마크 두 번(run 49107915758, 49118495470)에서 에이전트가 첫 `gil_start` 에
+`begin_with` 를 자주 빠뜨렸고(9회 중 6회), 늦게 고르게 해도 무인 승인이 먼저 와서 9회 중 2회는 놓쳤다.
+
+- **켜는 자리.** `world-cycles` 가 든 빌드(Mac preview·벤치마크)에서는 새 프로젝트가 시작 종류와 상관없이 Survey 로 시작한다:
+  이미지 보고서 시작(`command::start_visual_action`)과 추적 범위 시작이 승인된 범위로 프로젝트를 만들 때
+  (`start_prep::observe_and_sync`) 모두. 시작 준비 기록에는 아무것도 더하지 않는다. 빌드에 `world-cycles` 가 없으면 예전처럼
+  Interview 로 시작한다.
+- **`begin_with`.** 입력은 `survey` 로만 남는다(그 값을 적는 이전 호출자를 위해). 받아서 떼어 낸 뒤 시작을 진행한다.
+  `interview` 나 다른 값은 아무것도 만들지 않고 거절한다(`start.begin_with_unknown`). Survey 로 바꿔 몰래 진행하지 않는다.
+- **이미 있는 프로젝트.** 바꾸지 않는다. `Project::world_first()` 는 여전히 지금 Chain 의 첫 Cycle 로 판단하므로 Interview 로
+  시작한 Chain 은 예전 규칙 그대로다. 뒤따르는 Chain 도 앞 Chain 을 따른다(§21).
 

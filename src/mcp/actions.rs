@@ -111,12 +111,9 @@ pub fn call(name: &str, input: &Value, headless: bool) -> CallToolResult {
     }
     #[cfg(feature = "visual-authoring")]
     if name == "gil_start" {
-        let begin_with_survey = match input.get(BEGIN_WITH).map(|value| value.as_str()) {
-            None | Some(Some("interview")) => false,
-            Some(Some("survey")) if cfg!(feature = "world-cycles") => true,
-            _ => return refusal(text("start.begin_with_unknown")),
-        };
-        return announce(match crate::command::start_visual_action(Path::new(root.expect("validated root")), begin_with_survey) {
+        // begin_with was judged and taken off before the start ran (`mcp.rs`).
+        if input.get(BEGIN_WITH).is_some() { return refusal(text("start.begin_with_unknown")); }
+        return announce(match crate::command::start_visual_action(Path::new(root.expect("validated root"))) {
             Ok(said) => {
                 let mut out = result(true, Some(0), said, String::new());
                 if let Some(fields) = out.structured_content.as_mut().and_then(Value::as_object_mut) {
