@@ -31,6 +31,8 @@ pub(super) fn here_title(kind: CycleKind) -> &'static str {
     match kind {
         CycleKind::Experiment => text("mon.here_experiment"),
         CycleKind::Interview => text("mon.here_interview"),
+        CycleKind::Survey => text("mon.here_survey"),
+        CycleKind::Explore => text("mon.here_explore"),
     }
 }
 
@@ -90,6 +92,7 @@ pub(super) fn direction_of(action: &str) -> &str {
         "revisit" => text("mon.direction.revisit"),
         "close_chain" => text("mon.direction.close_chain"),
         "close_cycle" => text("mon.direction.close_cycle"),
+        "carry_forward" => text("mon.direction.carry_forward"),
         other => other,
     }
 }

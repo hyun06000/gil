@@ -45,6 +45,15 @@ use crate::artifact::{ManifestAddress, RegistryError, SnapshotRegistry};
 use crate::rules::RuleSet;
 use crate::will::{ActionContract, Will};
 
+#[cfg(feature = "tracking-policy")]
+mod tracking;
+
+/// 복원할 때 함께 붙이는 추적 정책 기록의 자리 — 형식 10/11 을 읽는 빌드에만 값이 있다.
+#[cfg(feature = "tracking-policy")]
+type TrackingSlot = Option<crate::artifact::TrackingState>;
+#[cfg(not(feature = "tracking-policy"))]
+type TrackingSlot = ();
+
 /// 최초 Existence 의 이름.
 const FIRST_EXISTENCE: u32 = 1;
 /// 최초 Existence State 의 이름. 초기 State 만 0 을 쓴다.
@@ -76,6 +85,9 @@ pub struct Project {
     /// 온다. 조회나 실행으로 바뀌지 않는다 — 형식 4–7 의 프로젝트는 끝까지 `done_wills` 로
     /// 눕고, 미달성 종료를 받지 않는다(Storage Transition Contract §3.2).
     end_history: bool,
+    /// 형식 10/11 의 추적 정책 기록. 승인된 정책으로 시작한 프로젝트에만 있다.
+    #[cfg(feature = "tracking-policy")]
+    pub(crate) tracking: Option<crate::artifact::TrackingState>,
 }
 
 /// Legacy worlds remain unwrapped when read; only new chain-profile projects create a Chain.
@@ -110,12 +122,13 @@ impl Project {
             .intern(first_world)
             .expect("빈 registry 의 첫 발급은 A1 이다");
 
+        let use_chain = cfg!(feature = "chain-core") && !rules.is_benchmark();
         Project {
             visual_state: None,
             world: {
-                let rules = if cfg!(feature = "chain-core") { rules.for_chain() } else { rules };
+                let rules = if use_chain { rules.for_chain() } else { rules };
                 let cycles = Cycles::start(rules, existence, first);
-                if cfg!(feature = "chain-core") {
+                if use_chain {
                     WorldGraph::Chains(vec![crate::Chain::start(cycles)])
                 } else { WorldGraph::Legacy(cycles) }
             },
@@ -128,8 +141,37 @@ impl Project {
             next_will_id: FIRST_WILL,
             artifacts,
             // `will-end-history` 는 `chain-core` 를 포함한다 — 종료 이력은 Chain 형식에만 있다.
-            end_history: cfg!(feature = "will-end-history"),
+            end_history: use_chain && cfg!(feature = "will-end-history"),
+            #[cfg(feature = "tracking-policy")]
+            tracking: None,
         }
+    }
+
+    /// **승인 정책으로 시작한 프로젝트** — 형식 10(공유 계약 §5.1, 구현 순서 4번).
+    ///
+    /// `first_world` 는 승인된 정책으로 관측·보관한 최초 세계다. 그것이 `snapshot:A1`·뿌리 Interview 의 Entry·
+    /// 첫 Chain 의 Entry 이고, 같은 값이 시작 사건 `M1` 의 기준점이다. 정책 판·사건·기준점·Chain·Entry 는 이 값
+    /// 하나에서 함께 생기고 한 번의 상태 저장으로 확정된다 — 보관 대기 상태의 start 는 없다.
+    #[cfg(feature = "tracking-policy")]
+    pub(crate) fn start_tracked(
+        rules: RuleSet,
+        first_world: ManifestAddress,
+        policy: crate::artifact::start_policy::PolicyRecord,
+        sync_base: crate::artifact::start_policy::SyncBase,
+    ) -> Result<Project, crate::artifact::TrackingError> {
+        let mut project = Project::start(rules, first_world);
+        let chain = project.current_chain().expect("tracking-policy 는 Chain 형식이다");
+        let start = crate::artifact::StartEvent { chain: chain.id(), snapshot: chain.entry_snapshot() };
+        let tracking = crate::artifact::TrackingState::started(policy, sync_base, start)?;
+        tracking.check_links(project.chains(), project.artifacts())?;
+        project.tracking = Some(tracking);
+        Ok(project)
+    }
+
+    /// 형식 10/11 의 추적 정책 기록. 다른 형식에서는 `None`.
+    #[cfg(feature = "tracking-policy")]
+    pub(crate) fn tracking(&self) -> Option<&crate::artifact::TrackingState> {
+        self.tracking.as_ref()
     }
 
     /// 이 프로젝트가 **종료 결과를 기록하는 형식**(8/9)인가.
@@ -207,6 +249,8 @@ impl Project {
     pub fn open_child_chain(&mut self) -> Result<crate::ChainRef, crate::ChainError> {
         use crate::ChainError;
         let parent = self.current_chain().ok_or(ChainError::LegacyProject)?;
+        #[cfg(feature = "tracking-policy")]
+        if self.refuse_while_halted().is_err() { return Err(ChainError::Invalid("archive halt marker is present; release it in the Monitor first")); }
         if !parent.is_closed() { return Err(ChainError::ParentOpen(parent.id())); }
         let id = crate::ChainRef::new(parent.id().number().checked_add(1).ok_or(ChainError::IdExhausted)?)
             .ok_or(ChainError::IdExhausted)?;
@@ -214,10 +258,14 @@ impl Project {
         id.number().checked_add(1).ok_or(ChainError::IdExhausted)?;
         let first = parent.cycles().next_name();
         first.checked_add(1).ok_or(ChainError::IdExhausted)?;
-        let cycles = Cycles::start_at(parent.cycles().rules().clone(), self.current_existence_ref(),
-            parent.exit_snapshot().unwrap(), first);
-        let mut chain = crate::Chain::restore(id, self.current_existence_ref(), parent.exit_snapshot().unwrap(),
-            Some(parent.id()), cycles);
+        let entry = parent.successor_entry().unwrap();
+        // The world-first add-on is chosen at start and kept: a Chain that follows one that began
+        // with a Survey begins with a Survey too.
+        let rules = parent.cycles().rules().clone();
+        #[cfg(feature = "world-cycles")]
+        let rules = if parent.cycles().nodes().first().is_some_and(|c| c.kind() == CycleKind::Survey) { rules.beginning_with_survey() } else { rules };
+        let cycles = Cycles::start_at(rules, self.current_existence_ref(), entry, first);
+        let mut chain = crate::Chain::restore(id, self.current_existence_ref(), entry, Some(parent.id()), cycles);
         // The profile is inherited: a Chain without a ledger is followed by one without, and
         // no approval is copied. The execution contract is not inherited — it is this build's
         // contract for Chains it opens, so a closed item-queue Chain may be followed by an
@@ -233,6 +281,16 @@ impl Project {
 
     /// Container close changes neither Will nor Journey nor the artifact registry.
     pub fn close_chain(&mut self, report: Report) -> Result<crate::ChainRef, crate::ChainError> {
+        #[cfg(feature = "tracking-policy")]
+        {
+            if self.refuse_while_halted().is_err() {
+                return Err(crate::ChainError::Invalid("archive halt marker is present; release it in the Monitor first"));
+            }
+            // 보관 확정 전에는 Chain 을 닫지 않는다(공유 계약 §12 O-3). 종료 Synthesis 승인에서 이미 막지만 파일이 두 번째 통로다.
+            if self.waiting_event().is_some() {
+                return Err(crate::ChainError::Invalid("a scope change still waits for its baseline archive"));
+            }
+        }
         let owner = self.current_existence_ref();
         let journey = self.current_existence().current_journey();
         let WorldGraph::Chains(chains) = &mut self.world else { return Err(crate::ChainError::LegacyProject); };
@@ -266,7 +324,7 @@ impl Project {
                     && !chain.approved_plan.as_ref().is_some_and(|plan| plan.exploration()) {
                     return Err(Invalid("Chain execution contract cannot return to the item queue"));
                 }
-                if !parent.is_closed() || parent.exit_snapshot() != Some(chain.entry_snapshot())
+                if !parent.is_closed() || parent.successor_entry() != Some(chain.entry_snapshot())
                     || chain.cycles().nodes()[0].id().raw() != parent.cycles().next_name() {
                     return Err(Invalid("successor must inherit a closed parent's Exit and global Cycle allocator"));
                 }
@@ -299,7 +357,21 @@ impl Project {
     /// dirty 판정·Cycle Exit·훗날의 restore 가 **같은 함수**를 쓴다 — 두 자리에 적으면
     /// 한쪽이 낡고, 그러면 「닫을 수 있다」와 「되돌아갈 곳」이 서로 다른 세계를 가리킨다.
     pub fn world_snapshot(&self) -> SnapshotRef {
-        self.cycles().current().world_snapshot()
+        // A Chain closed with `revisit` asks for the world of the Cycle it named: the folder is
+        // dirty against it until it is restored, and the next Chain starts from it.
+        if let Some(world) = self.current_chain().filter(|chain| chain.declared_action() == Some("revisit")).and_then(|chain| chain.successor_entry()) {
+            return world;
+        }
+        let cycle = self.cycles().current();
+        // 닫힌 경계 T 에서 관리 사건이 기준점을 보관했으면 그 경계의 세계는 그 기준점이다 — B(T)(공유 계약 §6.1). 과거의 Exit 은
+        // 그대로 두고 사건이 그 옆에 선다. 사건이 없으면 현행 그대로 T 의 Exit 이다.
+        #[cfg(feature = "tracking-policy")]
+        if cycle.is_closed()
+            && let Some(baseline) = self.tracking.as_ref().and_then(|tracking| tracking.baseline_at(cycle.id().to_ref()))
+        {
+            return baseline;
+        }
+        cycle.world_snapshot()
     }
 
     /// 그 이름이 가리키는 세계의 manifest 주소. 모르는 이름이면 `None`.
@@ -394,6 +466,41 @@ impl Project {
         self.open_child_cycle_linked(kind, None)
     }
 
+    /// Whether the current Chain began with a Survey (world-first add-on). Every rule the add-on
+    /// brings is keyed on this, never on the build alone: a Chain that began with an Interview
+    /// keeps the ordinary rules in a build that holds the add-on.
+    pub fn world_first(&self) -> bool {
+        cfg!(feature = "world-cycles")
+            && self.current_chain().is_some()
+            && self.cycles().nodes().first().is_some_and(|first| first.kind() == CycleKind::Survey)
+    }
+
+    /// The Cycle kinds that can be offered in the current Chain: Survey and Explore only where the
+    /// Chain began with a Survey.
+    pub fn offered_cycle_kinds(&self) -> Vec<CycleKind> {
+        let world = self.world_first();
+        CycleKind::ALL.into_iter().filter(|kind| world || !kind.reads_world()).collect()
+    }
+
+    /// World-first order (`world-cycles`): a Chain that began with a Survey opens no Interview and
+    /// no Experiment until an Explore has closed in it. An Interview opened earlier could not
+    /// close: its plan proposal would be refused for the same reason.
+    fn world_read_first(&self, kind: CycleKind) -> Result<(), String> {
+        let cycles = self.cycles().nodes();
+        let began_with_survey = cycles.first().is_some_and(|first| first.kind() == CycleKind::Survey);
+        // A Chain that began with an Interview did not choose the add-on: it opens no Survey or Explore.
+        if kind.reads_world() {
+            return match began_with_survey {
+                true => Ok(()),
+                false => Err(crate::locale::text("cycle.err.world_first_only").into()),
+            };
+        }
+        if began_with_survey && !cycles.iter().any(|cycle| cycle.kind() == CycleKind::Explore && cycle.is_closed()) {
+            return Err(crate::locale::text("plan.err.explore_first").into());
+        }
+        Ok(())
+    }
+
     /// The same door with the requirement link an exploration Chain requires of an Experiment.
     /// An item-queue Chain takes none, and an Interview never carries one.
     pub fn open_child_cycle_linked(
@@ -402,7 +509,20 @@ impl Project {
         link: Option<&crate::approved_plan::ExperimentLink>,
     ) -> Result<CycleId, CyclesError> {
         let existence = self.current_existence;
+        self.world_read_first(kind).map_err(CyclesError::Plan)?;
         let binding = if kind == CycleKind::Experiment { self.next_plan_execution(link).map_err(CyclesError::Plan)? } else { None };
+        // 형식 10/11: Entry 는 S(N) 이고 Experiment 는 적용 정책으로 확정한 세계에서만 연다(공유 계약 §6.2). 복제본에서 연 뒤
+        // load 와 같은 검사를 통과했을 때만 갈아 끼운다 — 거절하면 이름 발급기도 움직이지 않는다.
+        #[cfg(feature = "tracking-policy")]
+        if self.tracking.is_some() {
+            let source = self.tracked_entry(kind).map_err(CyclesError::Tracking)?;
+            let mut next = self.clone();
+            let id = next.cycles_mut().open_child_from(kind, existence, source)?;
+            if let Some(binding) = binding { next.bind_plan_execution(binding, id.to_ref().to_string()); }
+            next.check_tracking_after_open().map_err(CyclesError::Tracking)?;
+            *self = next;
+            return Ok(id);
+        }
         let id = self.cycles_mut().open_child(kind, existence)?;
         if let Some(binding) = binding { self.bind_plan_execution(binding, id.to_ref().to_string()); }
         Ok(id)
@@ -418,7 +538,10 @@ impl Project {
         kind: CycleKind,
         link: Option<&crate::approved_plan::ExperimentLink>,
     ) -> Result<CycleId, OpenAfterRevisitError> {
+        #[cfg(feature = "tracking-policy")]
+        self.refuse_while_halted().map_err(OpenAfterRevisitError::Plan)?;
         let existence = self.current_existence;
+        self.world_read_first(kind).map_err(OpenAfterRevisitError::Plan)?;
         let binding = if kind == CycleKind::Experiment {
             // The item queue keeps its one fixed sentence. A requirement link is an input the
             // Agent can correct, so the exploration contract says which part was refused.
@@ -473,6 +596,45 @@ impl Project {
         artifacts: SnapshotRegistry,
         end_history: bool,
     ) -> Result<Project, ProjectError> {
+        Project::restore_with(world, existences, existence_states, current_existence, next_will_id, artifacts, end_history,
+            TrackingSlot::default())
+    }
+
+    /// 형식 10/11 의 복원 — `tracking` 기록을 **불변식 검사 전에** 붙인다.
+    ///
+    /// 관리 사건이 기준점을 보관한 경계의 자식은 Entry 가 부모의 Exit 이 아니라 그 기준점이다(공유 계약 §6.2). 그 기록을 모르는 채로
+    /// 옛 규칙 ③ 을 먼저 재면 정상 기록이 거절되므로, 추적 기록이 있는 Chain 의 Entry 는 그 기록의 검사(①·②)가 잰다. 구조 검사는
+    /// 그대로 먼저 지난다.
+    #[cfg(feature = "tracking-policy")]
+    pub(crate) fn restore_tracked(
+        world: WorldGraph,
+        existences: BTreeMap<u32, Existence>,
+        existence_states: BTreeMap<u32, ExistenceState>,
+        current_existence: ExistenceRef,
+        next_will_id: u32,
+        artifacts: SnapshotRegistry,
+        end_history: bool,
+        tracking: crate::artifact::TrackingState,
+    ) -> Result<Result<Project, crate::artifact::TrackingError>, ProjectError> {
+        let project = Project::restore_with(world, existences, existence_states, current_existence, next_will_id, artifacts,
+            end_history, Some(tracking))?;
+        let checked = project.tracking.as_ref().expect("방금 붙였다").check_links(project.chains(), project.artifacts());
+        Ok(checked.map(|()| project))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn restore_with(
+        world: WorldGraph,
+        existences: BTreeMap<u32, Existence>,
+        existence_states: BTreeMap<u32, ExistenceState>,
+        current_existence: ExistenceRef,
+        next_will_id: u32,
+        artifacts: SnapshotRegistry,
+        end_history: bool,
+        tracking: TrackingSlot,
+    ) -> Result<Project, ProjectError> {
+        #[cfg(not(feature = "tracking-policy"))]
+        let () = tracking;
         let project = Project {
             visual_state: None,
             world,
@@ -482,6 +644,8 @@ impl Project {
             next_will_id,
             artifacts,
             end_history,
+            #[cfg(feature = "tracking-policy")]
+            tracking,
         };
         project.check_restored()?;
         Ok(project)
@@ -632,6 +796,15 @@ impl Project {
     /// 무엇이 진짜였는지 더는 말하지 못한다.
     fn check_restored_worlds(&self) -> Result<(), ProjectError> {
         let known = |world: SnapshotRef| self.artifacts.resolve(world).is_some();
+        // 형식 10/11: 최초 start 의 Chain 에서는 Entry 의 출처가 관리 사건의 기준점일 수 있다. 그 Chain 의 ③ 은 추적 기록의 검사
+        // (공유 계약 §6.2 ①·②)가 사건을 읽고 잰다 — 여기서 옛 규칙으로 먼저 거절하지 않는다. 그 밖의 Chain 은 현행 그대로다.
+        #[cfg(feature = "tracking-policy")]
+        let start_chain = self.tracking.as_ref().map(|tracking| tracking.start().chain);
+        #[cfg(not(feature = "tracking-policy"))]
+        let start_chain: Option<crate::ChainRef> = None;
+        let entry_by_events = |cycle: CycleRef| {
+            start_chain.is_some_and(|start| self.chains().iter().any(|chain| chain.id() == start && chain.owns(cycle)))
+        };
 
         for cycle in self.all_cycles() {
             let id = cycle.id().to_ref();
@@ -661,7 +834,7 @@ impl Project {
 
             // ③ 자식의 Entry 는 **부모의 Exit** 이다. 다른 값이면 그 Cycle 은 걸어서
             //    만들 수 없다 — `open_child` 가 읽는 자리가 하나뿐이기 때문이다.
-            if let Some(parent) = cycle.parent() {
+            if let Some(parent) = cycle.parent().filter(|_| !entry_by_events(id)) {
                 let parent = self
                     .all_cycles()
                     .find(|candidate| candidate.id() == parent)
@@ -1014,6 +1187,8 @@ impl Project {
         contract: ActionContract,
     ) -> Result<Opened, ActionError> {
         self.no_pending_revisit()?;
+        #[cfg(feature = "tracking-policy")]
+        self.refuse_while_halted().map_err(ActionError::Tracking)?;
         let mut next = self.clone();
         let owner = next.current_existence;
 
@@ -1028,6 +1203,32 @@ impl Project {
         // 미달성 종료가 기록된 실험 안에서는 다시 시도하지 않는다(계약 E8).
         if let Some(refused) = self.retry_refused(kind) {
             return Err(refused);
+        }
+
+        // An Explore does not judge itself done while its last reading names a kind of real input
+        // it has not seen and has a way to see: the next step is another Verify. Whether a kind
+        // can be seen here at all is the model's judgment, written in cannot_be_seen. With an
+        // empty folder an Explore listed the files, ran nothing and closed in twenty seconds, and
+        // the kind the work was judged on was first measured fifty minutes later (2026-12-07).
+        if kind == NodeKind::Outcome && self.current_cycle().kind() == CycleKind::Explore {
+            let last = self.current_cycle().steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref());
+            let left = last.and_then(|report| report.get("not_seen")).map(str::trim).unwrap_or("");
+            let none = left.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            if !left.is_empty() && !none {
+                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = left)));
+            }
+            // A line that says "not seen" in input_kinds or by_answer is a kind left, whatever
+            // not_seen says, unless cannot_be_seen gives a reason. One reading listed its unseen
+            // kinds and still closed; another folded the pairs that answer yes and the pairs that
+            // answer no into one line, and the work was judged on the answer it had not run
+            // (2026-12-07).
+            let said = |field: &str| last.and_then(|report| report.get(field)).map(str::trim).unwrap_or("");
+            let is_none = |value: &str| value.is_empty() || value.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            let unseen: Vec<String> = ["input_kinds", "by_answer"].iter().flat_map(|field| said(field).split(['\n', ';']))
+                .map(str::trim).filter(|line| line.to_ascii_lowercase().contains("not seen")).map(str::to_owned).collect();
+            if !unseen.is_empty() && is_none(said("cannot_be_seen")) {
+                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = unseen.join("\n"))));
+            }
         }
 
         // ③④ 문법 판정이 먼저다 — 거절되면 이름도 Will 도 나지 않는다.
@@ -1229,7 +1430,16 @@ impl Project {
         let node = cycle.steps().node(at).expect("방금 자리를 받아 왔다");
         let (kind, target) = (node.kind, cycle.step_ref(at));
         let (cycle_kind, cycle_ref) = (cycle.kind(), cycle.id().to_ref());
-        self.check_plan_close(kind, &report).map_err(ActionError::Plan)?;
+        // The Synthesis Report gets the approval fields it left out before anything reads it; a
+        // plan-state refusal still comes after the tracking ones, as it always did.
+        let completed = self.complete_plan_close(kind, report.clone());
+        // 형식 10/11: 중단 표식이 있으면 닫지 않고(T12), 기준점 보관을 기다리는 동안에는 종료 Synthesis 승인으로 나아가지 않는다(O-3).
+        #[cfg(feature = "tracking-policy")]
+        {
+            self.refuse_while_halted().map_err(ActionError::Tracking)?;
+            self.refuse_closing_approval_while_waiting(kind, completed.as_ref().unwrap_or(&report)).map_err(ActionError::Tracking)?;
+        }
+        let report = completed.map_err(ActionError::Plan)?;
         let result = match unachieved {
             Some(_) => EndResult::Unachieved,
             None => EndResult::Achieved,
@@ -1353,6 +1563,8 @@ impl Project {
         report: Report,
         uses: Vec<crate::visual_report::VisualUse>,
     ) -> Result<ClosedCycle, ActionError> {
+        #[cfg(feature = "tracking-policy")]
+        self.refuse_while_halted().map_err(ActionError::Tracking)?;
         let mut next = self.clone();
         let owner = next.current_existence;
         let cycle = next.cycles().current();
@@ -1430,6 +1642,8 @@ impl Project {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActionError {
     Plan(String),
+    /// 추적 정책 기록(형식 10/11)이 이 전이를 거절했다 — 보관 중단 표식, 보관 대기 중의 종료 Synthesis 승인.
+    Tracking(String),
     Chain(crate::ChainError),
     Visual(String),
     /// 닫을 실행형 자리가 없다.
@@ -1539,7 +1753,7 @@ impl From<CycleError> for ActionError {
 impl std::fmt::Display for ActionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ActionError::Plan(reason) => write!(f, "{reason}"),
+            ActionError::Plan(reason) | ActionError::Tracking(reason) => write!(f, "{reason}"),
             ActionError::Chain(reason) => write!(f, "{reason}"),
             ActionError::Visual(reason) => f.write_str(&crate::tr!("action.visual_failed", reason = reason)),
             ActionError::Registry(source) => write!(f, "{source}"),
