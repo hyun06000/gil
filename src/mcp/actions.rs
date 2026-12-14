@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 use crate::locale::text;
 use crate::tr;
 
+/// `gil_start` input of the world-first add-on: which kind the first Chain begins with.
+pub const BEGIN_WITH: &str = "begin_with";
+
 pub const NAMES: &[&str] = &["gil_status", "gil_context", "gil_story", "gil_help", "gil_start",
     "gil_open", "gil_close", "gil_restore", "gil_revisit", "gil_cycle"];
 
@@ -108,6 +111,8 @@ pub fn call(name: &str, input: &Value, headless: bool) -> CallToolResult {
     }
     #[cfg(feature = "visual-authoring")]
     if name == "gil_start" {
+        // begin_with was judged and taken off before the start ran (`mcp.rs`).
+        if input.get(BEGIN_WITH).is_some() { return refusal(text("start.begin_with_unknown")); }
         return announce(match crate::command::start_visual_action(Path::new(root.expect("validated root"))) {
             Ok(said) => {
                 let mut out = result(true, Some(0), said, String::new());

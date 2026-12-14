@@ -416,9 +416,9 @@ mod tests {
         assert!(latest_for(&json!({"schema": 2, "platforms": {}}), "darwin-arm64").is_err());
         assert!(latest_for(&json!({"schema": 1}), "darwin-arm64").is_err());
         let actual: Value = serde_json::from_str(include_str!("../../distribution/update-feed.json")).unwrap();
-        for platform in ["darwin-arm64", "windows-x64"] {
-            assert!(latest_for(&actual, platform).unwrap().is_some(), "repository feed covers {platform}");
-        }
+        assert!(latest_for(&actual, "darwin-arm64").unwrap().is_some(), "repository feed covers darwin-arm64");
+        // Windows ships as a separate MSIX app (2026-12-13), so the feed has no Windows entry.
+        assert_eq!(latest_for(&actual, "windows-x64").unwrap(), None);
     }
 
     #[test]

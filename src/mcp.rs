@@ -141,7 +141,22 @@ impl GilServer {
         if let (Some(chosen), Some(start_kind::Route::Preparation), Some(root)) = (explicit, start_route, root_named.as_ref()) {
             if let Ok(mut kept) = self.start_locales.lock() { kept.insert(root.clone(), chosen); }
         }
-        let mut result = self.dispatch(name.clone(), input.clone(), locale, start_route).await;
+        // A build with the world Cycles begins every new project with a Survey, by either start kind.
+        // begin_with is still accepted as survey from callers that name it and taken off before the
+        // start runs; an Interview start is refused, never silently turned into a Survey.
+        let survey_first = name == "gil_start" && cfg!(feature = "world-cycles");
+        let mut input = input;
+        let begin_with = if name == "gil_start" { input.as_object_mut().and_then(|fields| fields.remove(actions::BEGIN_WITH)) } else { None };
+        let refused_begin = begin_with.map(|chosen| match chosen.as_str() {
+            Some("survey") if cfg!(feature = "world-cycles") => None,
+            _ if !cfg!(feature = "world-cycles") => Some("start.world_first_unavailable"),
+            _ => Some("start.begin_with_unknown"),
+        }).flatten();
+        let mut result = if let Some(key) = refused_begin {
+            locale::with(locale, || actions::refusal(crate::locale::text(key)))
+        } else {
+            self.dispatch(name.clone(), input.clone(), locale, start_route).await
+        };
         let succeeded = result.is_error != Some(true)
             && result.structured_content.as_ref().is_none_or(|v| v["ok"] != false);
         // A tracked-scope start is a preparation: its own tool prepares the Monitor scope (no Project yet).
@@ -158,7 +173,7 @@ impl GilServer {
                 let _ = tokio::task::spawn_blocking(move || locale::remember_start(std::path::Path::new(&at), chosen)).await;
             }
             if self.monitor.headless {
-                let next = crate::locale::text_in(locale, "ctx.next.new_interview");
+                let next = crate::locale::text_in(locale, if survey_first { "ctx.next.new_survey" } else { "ctx.next.new_interview" });
                 if let Some(fields) = result.structured_content.as_mut() {
                     fields["next_action"] = serde_json::json!(next);
                 }

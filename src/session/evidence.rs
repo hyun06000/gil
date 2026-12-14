@@ -94,7 +94,7 @@ impl ProjectSession {
         // Core sees which files changed; files the Hypothesis's change did not name are listed,
         // and the Verify says of each what changed and what ran after it.
         #[cfg(feature = "world-cycles")]
-        if self.project.current_cycle().kind() == CycleKind::Experiment && self.project.current_plan_item().is_some() {
+        if self.project.world_first() && self.project.current_cycle().kind() == CycleKind::Experiment && self.project.current_plan_item().is_some() {
             let cycle = self.project.current_cycle();
             let named = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Hypothesis && node.is_closed())
                 .and_then(|node| node.report.as_ref()?.get("change")).unwrap_or("").to_owned();
@@ -150,7 +150,7 @@ impl ProjectSession {
         // words of an earlier reply, once before the reply came and once with nothing sent at all
         // (2026-12-08). The same words are refused until the report says the user said them again.
         #[cfg(feature = "world-cycles")]
-        if node.kind == NodeKind::Question && report.get("said_again").is_none_or(|said| said.trim().is_empty()) {
+        if self.project.world_first() && node.kind == NodeKind::Question && report.get("said_again").is_none_or(|said| said.trim().is_empty()) {
             let words = |said: &str| said.split_whitespace().collect::<Vec<_>>().join(" ");
             let now = report.get("response").map(words).unwrap_or_default();
             if !now.is_empty() {
@@ -193,7 +193,7 @@ impl ProjectSession {
         // plan's Interpretation names what must be running where the work is called, and what the
         // work measures on its real input. The Core reads that both are written.
         #[cfg(feature = "world-cycles")]
-        if node.kind == NodeKind::Interpretation && cycle.kind() == CycleKind::Interview && !self.project.plan_approved_in_chain()
+        if self.project.world_first() && node.kind == NodeKind::Interpretation && cycle.kind() == CycleKind::Interview && !self.project.plan_approved_in_chain()
             && self.project.explored("input_kinds").is_some() {
             for field in ["needs_running", "checks_itself"] {
                 if report.get(field).is_none_or(|value| value.trim().is_empty()) {
@@ -316,11 +316,11 @@ impl ProjectSession {
                     cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Verify && node.is_closed()).map(|node| cycle.step_ref(node.id).to_string()).unwrap_or_default());
                 if !nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("true")) {
                     #[cfg(feature = "world-cycles")]
-                    if let Ok(mut named) = NAMED_UNVERIFIED.lock() { named.insert(seen_at.0.clone(), (seen_at.1.clone(), unverified.to_owned())); }
+                    if self.project.world_first() && let Ok(mut named) = NAMED_UNVERIFIED.lock() { named.insert(seen_at.0.clone(), (seen_at.1.clone(), unverified.to_owned())); }
                     return Err(refused(crate::locale::text("evidence.unverified_but_true")));
                 }
                 #[cfg(feature = "world-cycles")]
-                if nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("true")) && report.get("against_item").is_some_and(crate::approved_plan::says_same)
+                if self.project.world_first() && nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("true")) && report.get("against_item").is_some_and(crate::approved_plan::says_same)
                     && let Some((_, was)) = NAMED_UNVERIFIED.lock().ok().and_then(|named| named.get(&seen_at.0).filter(|(verify, _)| *verify == seen_at.1).cloned()) {
                     return Err(refused(crate::tr!("evidence.unverified_dropped", was = was)));
                 }
@@ -347,7 +347,7 @@ impl ProjectSession {
                 // item. A check made here is put to a known-right answer before it judges: one
                 // whose forcing was wrong failed every method for 56 minutes.
                 #[cfg(feature = "world-cycles")]
-                if self.project.current_plan_item().is_some() {
+                if self.project.world_first() && self.project.current_plan_item().is_some() {
                     let planned = self.project.planned("needs_running");
                     let empty = |field: &str| report.get(field).is_none_or(|value| value.trim().is_empty());
                     for field in ["started_or_replaced", "spread", "check_checked"] {
@@ -404,7 +404,7 @@ impl ProjectSession {
             // move the work to one of them; after a failure the next one says where what is left
             // lies. The Core reads that they are written.
             #[cfg(feature = "world-cycles")]
-            if node.kind == NodeKind::Hypothesis {
+            if self.project.world_first() && node.kind == NodeKind::Hypothesis {
                 if let Some(item) = self.project.current_plan_item() {
                     let empty = |field: &str| report.get(field).is_none_or(|value| value.trim().is_empty());
                     if self.project.first_way(&item.id, "other_ways").is_none() {

@@ -3,9 +3,9 @@
 이 디렉터리는 **제작자용 배포 도구**다. 받는 사람에게 Node·Cargo·clone·tar 명령을 요구하는
 설치 설명서가 아니다. Agent가 Plugin/MCP 설치와 기존 GIL 훅 제거를 조율하며 새 훅은 등록하지 않는다.
 
-현재 공개 macOS 검증판은 `0.2.1-preview.33`이다. 사용자 절차는
+현재 공개 macOS 검증판은 `0.2.1-preview.34`이다. 사용자 절차는
 [통합 설치 안내](../../INSTALL.md)와 [macOS 상세 안내](INSTALL.md), 정확한 소스·CI·해시·인수 범위는
-[preview.33 게시 장부](PREVIEW-33-PUBLICATION-20261211.md)를 따른다.
+[preview.34 게시 장부](PREVIEW-34-PUBLICATION-20261213.md)를 따른다.
 Windows x64의 별도 installer는 [Windows 안내](../windows/INSTALL.md)에 있다.
 날짜별 과거 게시 장부는 해당 버전의 증거이며 최신 설치 절차로 사용하지 않는다.
 
@@ -162,7 +162,8 @@ smoke는 분리되어 있다. 실행 검수 결과는 별도 체크포인트에 
 ## 탐색 Chain 시험판 제작 (2026-11-19)
 
 사용자 승인으로 `exploration-flow` 후보 제작을 지원한다. `--exploration-flow`는
-`exploration-flow,visual-authoring,product-safety`로 빌드하며 기본/기존 승인 계획 구성은 바꾸지 않는다.
+`exploration-flow,world-cycles,visual-authoring,product-safety`로 빌드하며 기본/기존 승인 계획 구성은 바꾸지 않는다.
+2026-12-13부터 설문·탐험 추가기능(`world-cycles`)이 함께 들어간다. 시작할 때 `begin_with: survey`를 고른 프로젝트만 쓴다.
 workflow의 `runtime_profile=exploration-flow`와 후보 제작의 같은 명시적 옵션을 사용한다.
 원본 조회 두 도구와 기존 승인·복구 도구의 경계를 검사하고, 압축에서 꺼낸 실제 실행 파일로
 격리된 새 프로젝트를 만들어 탐색 계약 표식을 확인한다. 도구/저장 검사이지 실제 Host 화면 인수가 아니다.

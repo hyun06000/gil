@@ -150,6 +150,25 @@ export function checkExplorationTools(tools, platform = process.platform) {
   }
 }
 
+// The Mac preview (`exploration-flow` profile) also carries the world-first add-on (`world-cycles`):
+// every new project begins with a Survey, and gil_start keeps an optional begin_with that only
+// names survey. Check that input exactly, set it aside, then check the unchanged exploration surface.
+export function checkWorldFirstExplorationTools(tools, platform = process.platform) {
+  const starts = tools.filter(t => t.name === 'gil_start');
+  assert.equal(starts.length, 1, 'missing/duplicate gil_start');
+  const schema = starts[0].inputSchema;
+  const field = schema?.properties?.begin_with;
+  assert.ok(field, 'gil_start: the world Cycles keep begin_with');
+  assert.deepEqual(Object.keys(field).sort(), ['description', 'enum', 'type']);
+  assert.equal(field.type, 'string');
+  assert.deepEqual(field.enum, ['survey']);
+  assert.match(field.description, /every new project begins with a Survey/);
+  assert.ok(!(schema.required ?? []).includes('begin_with'), 'gil_start: begin_with stays optional');
+  const rest = structuredClone(tools);
+  delete rest.find(t => t.name === 'gil_start').inputSchema.properties.begin_with;
+  checkExplorationTools(rest, platform);
+}
+
 // The product build: every approved feature in one executable, with two kinds of new project.
 // Checked here: the selection input of gil_start, the tracked-scope preparation and scope tools
 // with their App-only approval boundary, the explicit format-transition pair, and — after those

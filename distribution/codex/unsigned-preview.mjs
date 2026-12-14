@@ -35,14 +35,19 @@ Back up and verify recovery with separate consent before requesting consent to a
 Older Plugins cannot write format 5. Downgrading the Plugin does not downgrade project records.
 Keep original backups; installing this Plugin does not authorize migration of any project.
 ` : profile === 'exploration-flow' ? `
-EXPERIMENTAL exploration-flow + visual-authoring + product-safety; action surface 2, storage formats 4..7.
+EXPERIMENTAL exploration-flow + world-cycles + visual-authoring + product-safety; action surface 2, storage formats 4..7.
 New Chains use stable approved requirements with multiple small Experiments and original-record reads.
 Use a NEW EMPTY TEST PROJECT. Existing Chains are NOT automatically converted.
 Older approved-plan runtimes REFUSE exploration-marked records, even within format 7.
 Downgrading the Plugin does not downgrade records; keep the exploration runtime for these test projects.
+Older previews may refuse records that carried a failure forward or began with a Survey.
 No automatic requirement completion or provisional-answer store. Human closing approval remains required.
 Going back after a closed failure is declared by the model with gil_revisit and waits for no approval; the files it
-replaces are kept under .gil/revisit-preserved. General restore and Step revisit remain blocked.
+replaces are kept under .gil/revisit-preserved. After a failed Step-level Outcome the model may instead keep the
+world and open a new Hypothesis on it (carry_forward); Cycle and Chain going back are unchanged.
+General restore and Step revisit remain blocked.
+Survey add-on: only when the user asks, a new project begins with a Survey and an Explore of the given data and
+code before the Interview (gil_start begin_with: survey). Without it a new project starts as before.
 ` : profile === 'product' ? `
 PRODUCT build: one executable with every currently approved feature; action surface 2, readable storage formats 4..11.
 A NEW project is one of two kinds, chosen by the user and never converted later:

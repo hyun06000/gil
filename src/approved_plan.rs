@@ -754,7 +754,7 @@ impl Project {
         // drawn before anything was run fixed its items in under three minutes in every trial and
         // the Experiments followed them for hours (2026-12-07).
         #[cfg(feature = "world-cycles")]
-        if !draft.items.is_empty() && !self.current_chain().is_some_and(|chain| chain.cycles().nodes().iter()
+        if self.world_first() && !draft.items.is_empty() && !self.current_chain().is_some_and(|chain| chain.cycles().nodes().iter()
             .any(|cycle| cycle.kind() == CycleKind::Explore && cycle.is_closed())) {
             return Err(bad(crate::locale::text("plan.err.explore_first")));
         }

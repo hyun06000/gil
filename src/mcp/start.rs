@@ -48,6 +48,8 @@ struct Begin {
     #[allow(dead_code)] locale: Option<String>,
     /// The explicit new-start selection. Its value is judged in `start_kind`, before this tool runs.
     #[allow(dead_code)] start_kind: Option<String>,
+    /// Accepted only as `survey`; judged and taken off in `mcp.rs` before this tool runs.
+    #[allow(dead_code)] begin_with: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -154,7 +156,8 @@ pub(super) fn call(monitor: &Monitor, grants: &Grants, name: &str, input: Value)
         if monitor.headless {
             match value["phase"].as_str() {
                 Some("preparing") => value["next"] = json!(crate::locale::text("start_tool.headless_prepare")),
-                Some("started") => value["next"] = json!(crate::locale::text("ctx.next.new_interview")),
+                Some("started") => value["next"] = json!(crate::locale::text(
+                    if cfg!(feature = "world-cycles") { "ctx.next.new_survey" } else { "ctx.next.new_interview" })),
                 _ => {}
             }
         }

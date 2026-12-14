@@ -195,7 +195,6 @@ test('installation prompts remove only old GIL hooks and never install them', as
   }
   const root = await readFile(new URL('../../INSTALL.md', import.meta.url), 'utf8');
   assert.doesNotMatch(root, /write-guard install|hooks\.json|settings\.json/);
-  assert.match(root, /gil(-new)?\.exe" install/);
   const skill = await readFile(new URL('./skills/gil-companion/SKILL.md', import.meta.url), 'utf8');
   assert.doesNotMatch(skill.split('---')[1], /^hooks:/m);
 });

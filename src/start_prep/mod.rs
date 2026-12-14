@@ -831,7 +831,11 @@ fn observe_and_sync(
         sp::PolicyName::new(1).expect("P1"), policy.identity().engine(), rules.clone(),
         sp::ProposalDigest::parse(&proposal.digest).expect("저장한 digest"),
     );
-    let project = crate::Project::start_tracked(crate::RuleSet::builtin().map_err(|e| refuse("unavailable", e.to_string()))?, address, record, final_base)
+    let rules_set = crate::RuleSet::builtin().map_err(|e| refuse("unavailable", e.to_string()))?;
+    // A build with the world Cycles begins every new project with a Survey.
+    #[cfg(feature = "world-cycles")]
+    let rules_set = rules_set.beginning_with_survey();
+    let project = crate::Project::start_tracked(rules_set, address, record, final_base)
         .map_err(|e| refuse("start_not_valid", e.to_string()))?;
     Ok((project, file))
 }

@@ -909,7 +909,7 @@ fn possible_here(project: &Project) -> Vec<NextAction> {
 
     // 되돌아온 자리 — 여기서 할 일은 갈래를 여는 것 하나뿐이다.
     if cycles.pending_revisit().is_some() {
-        for kind in CycleKind::ALL {
+        for kind in project.offered_cycle_kinds() {
             out.push(action(
                 ActionKind::OpenBranch(kind),
                 format!("gil open {}", kind.as_str()),
@@ -928,7 +928,7 @@ fn possible_here(project: &Project) -> Vec<NextAction> {
             ));
         }
         if cycles.why_not_open_child().is_none() {
-            for kind in CycleKind::ALL {
+            for kind in project.offered_cycle_kinds() {
                 out.push(action(
                     ActionKind::OpenCycle(kind),
                     format!("gil open {}", kind.as_str()),

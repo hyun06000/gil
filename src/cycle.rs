@@ -64,8 +64,11 @@ impl CycleKind {
     #[cfg(feature = "world-cycles")]
     pub const ALL: [CycleKind; 4] = [CycleKind::Interview, CycleKind::Experiment, CycleKind::Survey, CycleKind::Explore];
 
-    /// 이 빌드가 Chain 의 첫 Cycle 로 여는 종류. `world-cycles` 에서는 사용자가 아는 세계를 먼저 꺼낸다.
-    pub const ROOT: CycleKind = if cfg!(feature = "world-cycles") { CycleKind::Survey } else { CycleKind::Interview };
+    /// Chain 의 첫 Cycle 이 될 수 있는가. Interview 가 기본이고, `world-cycles` 빌드에서는 사용자가
+    /// 고른 Chain 이 Survey 로 시작한다(세계 먼저 추가기능). 어느 쪽인지는 그 Chain 의 첫 Cycle 이 기록한다.
+    pub fn can_be_root(self) -> bool {
+        self == CycleKind::Interview || (cfg!(feature = "world-cycles") && self == CycleKind::Survey)
+    }
 
     /// **사용자에게 묻는 Cycle** — 세계를 물려받고 그대로 넘긴다. Verify 가 없다.
     pub fn asks_user(self) -> bool { matches!(self, CycleKind::Interview | CycleKind::Survey) }
