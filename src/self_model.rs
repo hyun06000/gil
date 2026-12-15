@@ -215,7 +215,9 @@ pub struct Change {
     pub demote: Vec<ItemId>,
     /// Forgotten or replaced → short.
     pub recall: Vec<ItemId>,
-    /// The result a promote, demote or revise rests on: a later closed Step (decided 2026-12-15).
+    /// The result a promote, demote or revise rests on, or that confirms an item already long: a later
+    /// closed Verify, Analysis or Outcome (decided 2026-12-15; confirm and the Step kinds after the
+    /// benchmark run 49424721813). A `by` on a long item this close does not demote is a confirmation.
     pub by: Vec<By>,
 }
 
@@ -324,17 +326,28 @@ impl SelfRecord {
     pub fn confirmed_by(&self, id: ItemId) -> Option<StepRef> {
         let mut confirmed = None;
         for change in self.changes.values() {
+            let by = change.by.iter().find(|by| by.id == id).map(|by| by.step);
             if change.demote.contains(&id) {
                 confirmed = None;
-            }
-            if change.promote.contains(&id) {
-                confirmed = change.by.iter().find(|by| by.id == id).map(|by| by.step);
+            } else if change.promote.contains(&id) {
+                confirmed = by;
+            } else if by.is_some() {
+                // A confirm: a later result that bore out an item already long.
+                confirmed = by;
             }
         }
         match self.pool().get(&id) {
             Some(Tier::Long) => confirmed,
             _ => None,
         }
+    }
+
+    /// What a long-term item shows about its confirmation: `Some(Some(step))` confirmed by that result,
+    /// `Some(None)` unconfirmed, `None` where it does not apply — a short item, or one whose source is
+    /// not the agent's own reflection (Knowledge rests on its file, a told claim on who said it).
+    pub fn confirmation(&self, id: ItemId) -> Option<Option<StepRef>> {
+        let reflected = matches!(self.item(id).map(|item| &item.source), Some(Source::Reflection { .. }));
+        (reflected && self.pool().get(&id) == Some(&Tier::Long)).then(|| self.confirmed_by(id))
     }
 
     /// Whether a forget of that item needs a basis: Memory sourced to a participant.
@@ -496,6 +509,9 @@ fn check_change(before: &BTreeMap<ItemId, Tier>, change: &Change, items: &[SelfI
     }
     for id in &change.promote {
         let fresh = new.contains(id);
+        if !fresh && tier(id) == Some(Tier::Long) {
+            return Err(SelfError::PromoteLong(*id));
+        }
         if !fresh && tier(id) != Some(Tier::Short) {
             return Err(SelfError::NotIn { id: *id, list: "promote", wants: Tier::Short, is: tier(id) });
         }
@@ -523,12 +539,16 @@ fn check_change(before: &BTreeMap<ItemId, Tier>, change: &Change, items: &[SelfI
         }
         once(id)?;
     }
-    // `by` belongs to a promote, demote or revise of this close, once per item.
+    // `by` belongs to a promote, demote or revise of this close, or confirms an item already long
+    // (one this close neither demotes nor revises); once per item.
     let mut rested = BTreeSet::new();
     for by in &change.by {
         let decided = change.promote.contains(&by.id) || demoted.contains(&by.id) || revised.contains(&by.id);
         if !decided {
-            return Err(SelfError::ByWithoutDecision(by.id));
+            if tier(&by.id) != Some(Tier::Long) {
+                return Err(SelfError::ByWithoutDecision(by.id));
+            }
+            once(by.id)?;
         }
         if !rested.insert(by.id) {
             return Err(SelfError::Repeated(by.id));
@@ -619,6 +639,17 @@ pub struct Manage {
     pub recall: Vec<String>,
     #[serde(default)]
     pub revise: Vec<ReviseInput>,
+    /// Long-term items a later result bore out: `{id: memory:M3, by: step:C7/S5}`. Tier unchanged.
+    #[serde(default)]
+    pub confirm: Vec<ConfirmInput>,
+}
+
+/// `{id, by}`: the result is required, since confirming is naming it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConfirmInput {
+    pub id: String,
+    pub by: String,
 }
 
 /// `memory:M3`, or `{id: memory:M3, by: step:C7/S3}`: the decision with the result it rests on.
@@ -692,6 +723,8 @@ pub trait Lookup {
     fn step_closed(&self, step: StepRef) -> bool;
     /// The Step is a closed Question (or the Question being closed): where a user's answer is kept.
     fn is_question(&self, step: StepRef) -> bool;
+    /// The Step is a closed Verify, Analysis or Outcome (or one being closed): a result a `by` can name.
+    fn is_result(&self, step: StepRef) -> bool;
     /// Checks a Knowledge source against the Snapshot's files. `Ok(())` when it cannot be checked here.
     fn check_world(&self, snapshot: SnapshotRef, path: &str, at: Option<Lines>) -> Result<(), SelfError>;
 }
@@ -749,6 +782,14 @@ impl SelfRecord {
             }
         };
 
+        let result = |text: &str, field: &'static str| -> Result<StepRef, SelfError> {
+            let found = step(text, field)?;
+            match lookup.is_result(found) {
+                true => Ok(found),
+                false => Err(SelfError::ByNotResult { field, step: found }),
+            }
+        };
+
         let mut promote_new = Vec::new();
         let mut items = Vec::new();
         let mut rests: Vec<(ItemId, StepRef)> = Vec::new();
@@ -789,7 +830,7 @@ impl SelfRecord {
             };
             let text = nonblank(&revise.text, "manage.revise.text")?.to_owned();
             if let Some(by) = revise.by.as_deref() {
-                rests.push((old_id, step(by, "manage.revise.by")?));
+                rests.push((old_id, result(by, "manage.revise.by")?));
             }
             let id = issue(old_id.is_knowledge(), issued);
             items.push(SelfItem { id, form: old.form, when, text, source, formed_at: here, replaces: Some(old_id) });
@@ -808,7 +849,7 @@ impl SelfRecord {
                 let (id, by) = input.parts();
                 let id = item_id(id, field)?;
                 if let Some(by) = by {
-                    rests.push((id, step(by, by_field)?));
+                    rests.push((id, result(by, by_field)?));
                 }
                 ids.push(id);
             }
@@ -819,6 +860,16 @@ impl SelfRecord {
         change.keep = parse_all(&update.manage.keep, "manage.keep")?;
         change.demote = named(&update.manage.demote, "manage.demote", "manage.demote.by")?;
         change.recall = parse_all(&update.manage.recall, "manage.recall")?;
+        // A confirm names an item this close decides nothing else about: the same item promoted,
+        // demoted or revised here already carries its own `by`.
+        for confirm in &update.manage.confirm {
+            let id = item_id(&confirm.id, "manage.confirm.id")?;
+            let revised = update.manage.revise.iter().any(|revise| item_id(&revise.id, "manage.revise.id").ok() == Some(id));
+            if change.promote.contains(&id) || change.demote.contains(&id) || revised {
+                return Err(SelfError::Repeated(id));
+            }
+            rests.push((id, result(&confirm.by, "manage.confirm.by")?));
+        }
         for forget in &update.manage.forget {
             let (id, basis) = match forget {
                 ForgetInput::Bare(id) => (item_id(id, "manage.forget")?, None),
@@ -993,6 +1044,10 @@ pub enum SelfError {
     ByWithoutDecision(ItemId),
     /// `by` names a Step at or before the one where the item formed.
     ByNotAfter { id: ItemId, by: StepRef, formed: StepRef },
+    /// `by` names a Step that is not a result: only a Verify, Analysis or Outcome shows how a check came out.
+    ByNotResult { field: &'static str, step: StepRef },
+    /// A promote of an item already long: a later result that bore it out is a confirm.
+    PromoteLong(ItemId),
 }
 
 impl fmt::Display for SelfError {
@@ -1024,6 +1079,8 @@ impl fmt::Display for SelfError {
             SelfError::BasisNotQuestion { id, basis } => tr!("self.basis_not_question", id = id, basis = basis),
             SelfError::ByWithoutDecision(id) => tr!("self.by_without_decision", id = id),
             SelfError::ByNotAfter { id, by, formed } => tr!("self.by_not_after", id = id, by = by, formed = formed),
+            SelfError::ByNotResult { field, step } => tr!("self.by_not_result", field = field, step = step),
+            SelfError::PromoteLong(id) => tr!("self.promote_long", id = id),
         };
         f.write_str(&said)
     }
@@ -1048,6 +1105,9 @@ mod tests {
         }
         fn world_now(&self) -> SnapshotRef {
             "snapshot:A3".parse().unwrap()
+        }
+        fn is_result(&self, step: StepRef) -> bool {
+            step.to_string() != "step:C2/S7"
         }
         fn check_world(&self, _: SnapshotRef, path: &str, at: Option<Lines>) -> Result<(), SelfError> {
             let snapshot = "snapshot:A1".parse().unwrap();
@@ -1231,6 +1291,44 @@ new:
             Err(SelfError::Repeated(_))));
         apply(&mut twice, &mut issued, 6,
             "manage:\n  demote: [{ id: memory:M2, by: step:C2/S4 }]\n  revise: [{ id: memory:M2, text: t, by: step:C2/S4 }]").unwrap();
+    }
+
+    /// After run 49424721813: an item already long is confirmed, not promoted again; `by` names a
+    /// result (Verify, Analysis, Outcome); confirmation shows on the agent's own reflections only.
+    #[test]
+    fn a_long_item_is_confirmed_by_a_result_and_only_results_confirm() {
+        let (mut record, mut issued) = started();
+        let m2 = ItemId::parse("M2").unwrap();
+        let k1 = ItemId::parse("K1").unwrap();
+        // Promoting a long item points to confirm.
+        assert!(matches!(apply(&mut record.clone(), &mut issued.clone(), 2, "manage: { promote: [{ id: memory:M2, by: this }] }"),
+            Err(SelfError::PromoteLong(id)) if id == m2));
+        // A Step that is not a result is refused as by (the test world's C2/S7 is one).
+        assert!(matches!(apply(&mut record.clone(), &mut issued.clone(), 7, "manage: { confirm: [{ id: memory:M2, by: this }] }"),
+            Err(SelfError::ByNotResult { .. })));
+        assert!(matches!(apply(&mut record.clone(), &mut issued.clone(), 8, "manage: { promote: [{ id: memory:M1, by: step:C2/S7 }] }"),
+            Err(SelfError::ByNotResult { .. })));
+        // Confirm keeps the tier and records the result.
+        assert_eq!(record.confirmation(m2), Some(None));
+        apply(&mut record, &mut issued, 2, "manage: { confirm: [{ id: memory:M2, by: this }] }").unwrap();
+        assert_eq!(record.pool()[&m2], Tier::Long);
+        assert_eq!(record.confirmation(m2), Some(Some(here(2))));
+        // A later confirmation is the one shown; a demote clears it.
+        apply(&mut record, &mut issued, 3, "manage: { confirm: [{ id: memory:M2, by: this }] }").unwrap();
+        assert_eq!(record.confirmed_by(m2), Some(here(3)));
+        // Confirm on a short item, or with a demote of the same item, is refused.
+        assert!(matches!(apply(&mut record.clone(), &mut issued.clone(), 4, "manage: { confirm: [{ id: knowledge:K1, by: this }] }"),
+            Err(SelfError::ByWithoutDecision(_))));
+        assert!(matches!(apply(&mut record.clone(), &mut issued.clone(), 4,
+            "manage:\n  demote: [memory:M2]\n  confirm: [{ id: memory:M2, by: this }]"), Err(SelfError::Repeated(_))));
+        // Knowledge and told claims show no confirmation, long or not.
+        apply(&mut record, &mut issued, 4, "manage: { promote: [knowledge:K1, memory:M1] }").unwrap();
+        assert_eq!(record.confirmation(k1), None);
+        assert_eq!(record.confirmation(ItemId::parse("M1").unwrap()), None);
+        apply(&mut record, &mut issued, 5, "manage: { demote: [{ id: memory:M2, by: this }] }").unwrap();
+        assert_eq!(record.confirmation(m2), None);
+        assert_eq!(record.confirmed_by(m2), None);
+        record.check().unwrap();
     }
 
     #[test]

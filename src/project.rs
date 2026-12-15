@@ -1743,6 +1743,9 @@ impl crate::self_model::Lookup for GraphLookup<'_> {
     fn is_question(&self, step: StepRef) -> bool {
         self.closed(step) == Some(NodeKind::Question)
     }
+    fn is_result(&self, step: StepRef) -> bool {
+        matches!(self.closed(step), Some(NodeKind::Verify | NodeKind::Analysis | NodeKind::Outcome))
+    }
     fn check_world(&self, snapshot: crate::SnapshotRef, path: &str, at: Option<crate::self_model::Lines>)
         -> Result<(), crate::self_model::SelfError> {
         let address = self.project.world_manifest(snapshot).ok_or(crate::self_model::SelfError::UnknownSnapshot(snapshot))?;

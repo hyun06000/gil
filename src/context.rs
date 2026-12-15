@@ -824,12 +824,10 @@ fn self_line(record: &crate::self_model::SelfRecord, id: crate::self_model::Item
     };
     // A long-term item says whether a result confirmed it (decided 2026-12-15): promoted one Cycle
     // later without naming what bore it out is not the same as confirmed.
-    let confirmed = match record.pool().get(&id) {
-        Some(crate::self_model::Tier::Long) => match record.confirmed_by(id) {
-            Some(step) => tr!("ctx.self_confirmed", step = step),
-            None => text("ctx.self_unconfirmed").to_owned(),
-        },
-        _ => String::new(),
+    let confirmed = match record.confirmation(id) {
+        Some(Some(step)) => tr!("ctx.self_confirmed", step = step),
+        Some(None) => text("ctx.self_unconfirmed").to_owned(),
+        None => String::new(),
     };
     let when = item.when.as_deref().map_or(String::new(), |when| format!("when {} → ", indent_more(when)));
     format!("  {}{kind} ({source}{confirmed}) {when}{}\n", item.id, indent_more(&item.text))

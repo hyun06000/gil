@@ -389,7 +389,13 @@ new:
     let outcome = gil(&root, &["open", "outcome"], "objective: judge\nnext_action: judge\ndone_when: judged\n");
     assert!(outcome.status.success() && said(&outcome).contains("by: this"), "{}", said(&outcome));
     let failed = "verdict: failure\nlesson: later times drift\nnext_direction.action: close_cycle\nnext_direction.reason: done\n";
-    let closed = gil(&root, &["close", "--self", "manage: { promote: [{ id: memory:M1, by: this }] }"], failed);
+    // A Define is not a result; an item already long is confirmed, not promoted again.
+    let not_result = gil(&root, &["close", "--self", &format!("manage: {{ promote: [{{ id: memory:M1, by: {define} }}] }}")], failed);
+    assert!(!not_result.status.success() && said(&not_result).contains("manage.promote.by"), "{}", said(&not_result));
+    let again = gil(&root, &["close", "--self", "manage: { promote: [{ id: memory:M2, by: this }] }"], failed);
+    assert!(!again.status.success() && said(&again).contains("manage.confirm"), "{}", said(&again));
+    let closed = gil(&root, &["close", "--self",
+        "manage: { promote: [{ id: memory:M1, by: this }], confirm: [{ id: memory:M2, by: this }] }"], failed);
     assert!(closed.status.success(), "{}", said(&closed));
     assert!(said(&closed).contains("(gil_close self → new)"), "{}", said(&closed));
 
@@ -398,7 +404,8 @@ new:
     let record = again.project().current_existence().journey().self_record().unwrap().clone();
     let outcome_step = record.changes().last().unwrap().1.at.unwrap();
     assert_eq!(record.confirmed_by(id("M1")), Some(outcome_step));
-    assert_eq!(record.confirmed_by(id("M2")), None, "promoted at birth: unconfirmed");
+    assert_eq!(record.confirmed_by(id("M2")), Some(outcome_step), "promoted at birth, confirmed later");
+    assert_eq!(record.confirmation(id("K1")), None, "Knowledge rests on its file");
     drop(again);
     let context = said(&gil(&root, &["context"], ""));
     assert!(context.contains(&format!("memory:M1 rule (reflected @ {define} · ")) && context.contains(&outcome_step.to_string()), "{context}");
