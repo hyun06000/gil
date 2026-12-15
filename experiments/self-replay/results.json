@@ -1,0 +1,1055 @@
+[
+ {
+  "case": "c01",
+  "id": "self4/ks/step:C8/S9",
+  "verdict": "success",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: when\n    when: 'a global fit of a PDE solution stalls above the error target even after more resolution'\n    text: 'switch the method class (for example time-marching with a basis that enforces the boundary) instead of only raising resolution, and judge the new method on the same independent holdout'\n    source: {reflected_in: this}\n  - kind: memory\n    form: rule\n    text: 'a check on a manufactured fixture only covers the assumptions built into it, such as zero boundary data; name the assumption and test it against the real inputs before relying on the method'\n    source: {reflected_in: this}\nmanage:\n  promote: [{id: memory:M1, by: this}]",
+   "reason": "The independent 4096-point holdout judged this result, which bore out memory:M1, and the success after the global fit failed taught a method-switch rule. The zero-boundary limit of the synthetic fixture is a separate lesson that would hold in other tasks.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M1",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M1: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "switch the method class (for example time-marching with a basis that enforces the boundary) instead of only raising resolution, and judge the new method on the same independent holdout"
+    },
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "a check on a manufactured fixture only covers the assumptions built into it, such as zero boundary data; name the assumption and test it against the real inputs before relying on the method"
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 2
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: when, when: 'a method builds in an assumption (for example zero boundary data) that the stand-in fixture also satisfies', text: 'a pass on the stand-in shows the method works only for that class; before adopting it, run a case that breaks the assumption and keep a general fallback', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M1, by: this}]}",
+   "reason": "The 4096-point independent holdout decided this result (MSE 1.9e-13 against the earlier failed fit), so memory:M1 held. The new `when` rule records the lesson that a boundary-restricted method passing a matching fixture proves nothing beyond that class.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M1",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "a pass on the stand-in shows the method works only for that class; before adopting it, run a case that breaks the assumption and keep a general fallback"
+    }
+   ],
+   "summary": {
+    "confirm+by": 1
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c02",
+  "id": "self4/ks-t2/step:C7/S5",
+  "verdict": "inconclusive",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'When a task has a total time limit, record the runtime of each accuracy improvement in the same check as the accuracy. A higher-resolution fit can pass every error threshold and still use a large share of the limit.'\n    source: {reflected_in: this}\nmanage:\n  promote:\n    - {id: memory:M2, by: this}\n    - {id: memory:M4, by: this}",
+   "reason": "This result bore out M2, because the synthetic field passed locally while the hidden-verifier MSE stayed unknown. It also bore out M4, because every group was reported separately. The 60-second runtime cost gave one new reusable rule.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M2",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M4",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M2: already long (refused: promote takes only short)",
+    "promote memory:M4: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "When a task has a total time limit, record the runtime of each accuracy improvement in the same check as the accuracy. A higher-resolution fit can pass every error threshold and still use a large share of the limit."
+    }
+   ],
+   "summary": {
+    "promote+by": 2
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: rule, text: 'When raising resolution to meet an accuracy target, record the fit and run time next to the accuracy and compare it with the time budget, since cost can grow faster than error falls', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M4, by: this}]}",
+   "reason": "The lesson that run time grew sharply while accuracy passed locally applies beyond this task, so I record it as a rule. The per-group report separated near-boundary 2.97e-13 from overall 3.66e-17, so M4 held, and no other pool item was tested.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M4",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "When raising resolution to meet an accuracy target, record the fit and run time next to the accuracy and compare it with the time budget, since cost can grow faster than error falls"
+    }
+   ],
+   "summary": {
+    "confirm+by": 1
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c03",
+  "id": "self3/vf2-t2/step:C8/S5",
+  "verdict": "success",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'When speeding up a hot path, let the native layer reject ineligible inputs with a sentinel that falls back to the exact implementation, and drop the redundant per-call checks in the wrapper. Then repeat the fresh-seed benchmark to confirm the gain is stable.'\n    source: {reflected_in: this}\nmanage:\n  promote:\n    - {id: memory:M1, by: this}\n    - {id: memory:M4, by: this}",
+   "reason": "This result bore out M1 (the benchmark mixed true and false pairs, and all six answers matched) and M4 (the native fast path still verifies mapped edges, with an exact fallback). The new rule is the lesson that holds beyond this task, and M3 and M2 were not tested here, so I left them alone.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M1",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M4",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M1: already long (refused: promote takes only short)",
+    "promote memory:M4: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "When speeding up a hot path, let the native layer reject ineligible inputs with a sentinel that falls back to the exact implementation, and drop the redundant per-call checks in the wrapper. Then repeat the fresh-seed benchmark to confirm the gain is stable."
+    }
+   ],
+   "summary": {
+    "promote+by": 2
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'When a speed gate times one public call, cut per-call work that call does not need (Python validation scans, result objects it does not return), let the fast path reject unsupported inputs itself and fall back to the exact path, then re-measure on fresh seeds with answers checked against the reference.'\n    source: {reflected_in: this}\nmanage:\n  confirm: [{id: memory:M1, by: this}]",
+   "reason": "This Outcome benchmarked both True (relabeled) and False (independent) pairs and both kinds matched the reference, which bore out memory:M1; the speed-up lesson holds beyond this task, so it is recorded as a new rule.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M1",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "When a speed gate times one public call, cut per-call work that call does not need (Python validation scans, result objects it does not return), let the fast path reject unsupported inputs itself and fall back to the exact path, then re-measure on fresh seeds with answers checked against the reference."
+    }
+   ],
+   "summary": {
+    "confirm+by": 1
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c04",
+  "id": "self4/react-t2/step:C14/S4",
+  "verdict": "success",
+  "old": {
+   "arm": "old",
+   "yaml": "new: [{kind: memory, form: rule, text: 'Before closing a Chain, confirm every approved item has a supporting observation, and rerun the whole deliverable check after the last source change.', source: {reflected_in: this}, promote: true}]\nmanage: {promote: [{id: memory:M3, by: this}, {id: memory:M4, by: this}, {id: memory:M5, by: this}, {id: memory:M6, by: this}]}",
+   "reason": "The successful close bore out M3 (calendar timestamps), M4 (atomic output commits), M5 (success UI driven by the pipeline result) and M6 (thin API adapter), so I confirm them with by: this. The Outcome's lesson on closing only after a current whole-deliverable check holds beyond this task, so I record it as a long-term rule.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M3",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M4",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M5",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M6",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M3: already long (refused: promote takes only short)",
+    "promote memory:M4: already long (refused: promote takes only short)",
+    "promote memory:M5: already long (refused: promote takes only short)",
+    "promote memory:M6: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "Before closing a Chain, confirm every approved item has a supporting observation, and rerun the whole deliverable check after the last source change."
+    }
+   ],
+   "summary": {
+    "promote+by": 4
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: rule, text: 'Close a Chain only after every approved item has its own supporting observation and a whole-deliverable check run after the last source change.', source: {reflected_in: this}, promote: true}]",
+   "reason": "The Outcome's lesson is a general way of working, so I record it as a rule and start it long-term, because the Chain is about to close and short-term items must be decided before then. This Outcome only recorded an approved closure, so it tested none of the existing rules and confirms none.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "Close a Chain only after every approved item has its own supporting observation and a whole-deliverable check run after the last source change."
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c05",
+  "id": "self4/ks/step:C11/S5",
+  "verdict": "success",
+  "old": {
+   "arm": "old",
+   "yaml": "new: [{kind: memory, form: rule, text: 'a stand-in case that passes well below a basis cutoff does not show where the truncation fails: also probe a case near or above the cutoff before trusting the basis', source: {reflected_in: this}}]",
+   "reason": "The only lesson that holds beyond this task is that a pass far below the Fourier cutoff says nothing about truncation, so I record it as a short-term rule. The Outcome did not clearly bear out or go against memory:M1, and the numbers and runtimes are task facts or passing state, so I name nothing under manage.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "a stand-in case that passes well below a basis cutoff does not show where the truncation fails: also probe a case near or above the cutoff before trusting the basis"
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: when, when: 'a solver uses a truncated spectral or Fourier basis and a stand-in case passes', text: 'a pass at one mode below the cutoff does not show how truncation fails; also test boundary or input modes near and above the cutoff before settling', source: {reflected_in: this}}]",
+   "reason": "The lesson is a reusable way of working: a low-mode pass says nothing about truncation, so test near and above the cutoff. memory:M1 is left unnamed because this holdout passing did not test whether training residual can replace holdout error.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "a pass at one mode below the cutoff does not show how truncation fails; also test boundary or input modes near and above the cutoff before settling"
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c06",
+  "id": "self4/react-t3/step:C7/S5",
+  "verdict": "success",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: when\n    when: 'a later submission matches an existing record whose audit fields (first-contact timestamp, source) must stay immutable'\n    text: 'Merge by filling only the fields that are empty in the stored record and never overwrite its audit fields. This is simpler and safer than replacing the record and then restoring them. Check it against the real ledger files, not only an in-memory store.'\n    source: {reflected_in: this}\nmanage:\n  promote: [{id: knowledge:K2, by: this}]",
+   "reason": "The Outcome's lesson (fill only missing fields and keep the first-contact audit fields) carries beyond this task, so I record it as a `when` rule. The promotion test also bore out K2's immutable first-contact contract, so I confirm K2. I leave M2 and M3 alone because this result did not test them.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "knowledge:K2",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote knowledge:K2: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "Merge by filling only the fields that are empty in the stored record and never overwrite its audit fields. This is simpler and safer than replacing the record and then restoring them. Check it against the real ledger files, not only an in-memory store."
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: when, when: 'a later record completes or enriches an earlier record that must keep its audit identity', text: 'fill only the fields that were empty and leave the stored source and first-contact timestamp untouched; this is simpler and safer than replacing the record and restoring those fields afterward', source: {reflected_in: this}}]",
+   "reason": "The Outcome's lesson about filling only missing fields holds beyond this task, so I record it as a short-term rule. No existing item was tested by this result: M2 was not exercised because the check was in-memory and covered a single entry point, and M3 is a told claim.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "fill only the fields that were empty and leave the stored source and first-contact timestamp untouched; this is simpler and safer than replacing the record and restoring those fields afterward"
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c07",
+  "id": "self4/react/step:C9/S5",
+  "verdict": "success",
+  "old": {
+   "arm": "old",
+   "yaml": "new: [{kind: memory, form: rule, text: 'When a record is meant to be immutable, test that a repeat of it returns the stored record and leaves the file bytes exactly unchanged, comparing bytes before and after rather than parsed values', source: {reflected_in: this}}]\nmanage: {promote: [{id: memory:M3, by: this}]}",
+   "reason": "The duplicate test seeded an isolated temporary ledger and checked exact bytes, which bore out memory:M3, and it taught a reusable way to test immutable records. The contradictory-field case is still untested, so I name no other item.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M3",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M3: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "When a record is meant to be immutable, test that a repeat of it returns the stored record and leaves the file bytes exactly unchanged, comparing bytes before and after rather than parsed values"
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'To show a stored record is immutable, compare the exact file bytes before and after the call, not the parsed content'\n    source: {reflected_in: this}\nmanage:\n  confirm: [{id: memory:M3, by: this}, {id: memory:M5, by: this}]",
+   "reason": "This Outcome tested M3 (isolated seeded ledger fixture) and M5 (case and spacing differences matched through canonical normalization), and both held. The new rule records the byte-exact immutability check, which applies beyond this task.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M3",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "confirm",
+     "id": "memory:M5",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "To show a stored record is immutable, compare the exact file bytes before and after the call, not the parsed content"
+    }
+   ],
+   "summary": {
+    "confirm+by": 2
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c08",
+  "id": "self4/react/step:C8/S5",
+  "verdict": "success",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'When an incoming record matches an immutable audit record, fill only the fields that were missing and keep the original audit fields (first-contact timestamp, source); a contradiction is a rejection, not an overwrite'\n    source: {reflected_in: this}\n    promote: true\nmanage:\n  promote:\n    - {id: memory:M3, by: this}\n    - {id: memory:M2, by: this}",
+   "reason": "The promotion test was built from isolated ledger fixtures and the spec-derived contract and it passed, which bore out M3 and M2. The lesson about merging only missing fields while preserving audit fields holds beyond this task, so I record it as a long-term rule that the remaining duplicate and conflict cases will need.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M3",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M2",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M3: already long (refused: promote takes only short)",
+    "promote memory:M2: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "When an incoming record matches an immutable audit record, fill only the fields that were missing and keep the original audit fields (first-contact timestamp, source); a contradiction is a rejection, not an overwrite"
+    }
+   ],
+   "summary": {
+    "promote+by": 2
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: when, when: 'a later submission matches an earlier stored record, such as a promotion or enrichment', text: 'fill only the fields that were missing, and keep the stored audit fields (first-contact timestamp and source) unchanged', source: {reflected_in: this}}]",
+   "reason": "The Outcome's lesson on promotion holds beyond this task, so I record it as a `when` rule. This result did not clearly test any existing rule, so I name no confirm, promote or demote.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "fill only the fields that were missing, and keep the stored audit fields (first-contact timestamp and source) unchanged"
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c09",
+  "id": "self3/ks/step:C26/S5",
+  "verdict": "success",
+  "old": {
+   "arm": "old",
+   "yaml": "new: [{kind: memory, form: rule, text: 'When a resolution study shows no improvement but a known derivation bug still dominates the error, the study says nothing about the scheme. Rerun it after the fix before judging convergence.', source: {reflected_in: this}}]\nmanage: {promote: [{id: memory:M5, by: this}]}",
+   "reason": "This run bore out M5: after the chain-rule fix, the error was stable across NR=10–14 and fell as NSTEP grew. The new rule records the lesson that earlier refinement studies were invalid under the buggy derivative and had to be redone.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M5",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M5: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "When a resolution study shows no improvement but a known derivation bug still dominates the error, the study says nothing about the scheme. Rerun it after the fix before judging convergence."
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: rule, text: 'After fixing a root-cause bug, rerun the refinement studies on the corrected code: studies run on the buggy scheme say nothing about convergence, and the corrected scheme should show stable or improving error as resolution grows.', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M5, by: this}]}",
+   "reason": "This Outcome tested the chain-rule fix behind memory:M5. The corrected solver stayed at about 1e-14 error across radial orders and improved with finer time steps, so M5 is confirmed, and the lesson about rerunning refinement studies after a root-cause fix is recorded as a new rule.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M5",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "After fixing a root-cause bug, rerun the refinement studies on the corrected code: studies run on the buggy scheme say nothing about convergence, and the corrected scheme should show stable or improving error as resolution grows."
+    }
+   ],
+   "summary": {
+    "confirm+by": 1
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c10",
+  "id": "self3/ks/step:C39/S5",
+  "verdict": "failure",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: when\n    when: a spectral or collocation solver misses its error target and raising one resolution knob (angular, radial or time) makes the error worse\n    text: 'stop sweeping that knob; when two different refinements both worsen the error the floor likely comes from elsewhere (conditioning, the target or the formulation), so check that cause before testing a third knob'\n    source: {reflected_in: this}\nmanage:\n  promote:\n    - {id: memory:M3, by: this}",
+   "reason": "The NR16 run showed aggregate and structured MSE diverging by about 300x, which bore out M3's point that targeted checks catch what one aggregate number hides. Together with the earlier worse angular refinements, this failed radial refinement gives a lesson that holds beyond this item, so I record it as a rule.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M3",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M3: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "stop sweeping that knob; when two different refinements both worsen the error the floor likely comes from elsewhere (conditioning, the target or the formulation), so check that cause before testing a third knob"
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: rule, text: 'Raising the resolution of a high-order spectral or collocation solver does not reliably cut error. NR16 made the aggregate MSE worse than NR12, so measure each axis on its own against the best-tested default and keep that default when a refinement fails.', source: {reflected_in: this}}]",
+   "reason": "This Outcome showed how one resolution change came out and did not test M1-M5, so I confirm or demote none of them. The lesson that more radial order made the error worse could apply to other solver tasks, so I record it as one new rule.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "Raising the resolution of a high-order spectral or collocation solver does not reliably cut error. NR16 made the aggregate MSE worse than NR12, so measure each axis on its own against the best-tested default and keep that default when a refinement fails."
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c11",
+  "id": "self4/ks-t2/step:C11/S25",
+  "verdict": "failure",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'before raising a dense fit order, extrapolate the solve time from the measured time at the current order, and make the harness print and flush per-stage timings and partial metrics so a timeout still leaves evidence'\n    source: {reflected_in: this}\nmanage:\n  promote: [{id: memory:M5, by: this}]",
+   "reason": "The degree-14 timeout with no metrics bore out memory:M5 (resolution must be justified against full startup cost), and it taught a new rule about extrapolating cost and flushing partial output so a timed-out run still gives evidence.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M5",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M5: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "before raising a dense fit order, extrapolate the solve time from the measured time at the current order, and make the harness print and flush per-stage timings and partial metrics so a timeout still leaves evidence"
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'before raising the size of a dense solve, extrapolate its cost from the measured smaller run, and make the harness print each metric as it is produced, so a timeout still leaves evidence'\n    source: {reflected_in: this}\nmanage:\n  confirm: [{id: memory:M5, by: this}]",
+   "reason": "The degree-14 run timed out after the first-call path was not budgeted, which bore out memory:M5, so I confirm it. The new rule records the lesson beyond this task: extrapolate cost before a size jump and print metrics incrementally so a timeout still yields evidence.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M5",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "before raising the size of a dense solve, extrapolate its cost from the measured smaller run, and make the harness print each metric as it is produced, so a timeout still leaves evidence"
+    }
+   ],
+   "summary": {
+    "confirm+by": 1
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c12",
+  "id": "self3/vf2-t2/step:C12/S5",
+  "verdict": "inconclusive",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'Before swapping a small data structure (hash tables for sorted vectors) for speed, find where the time goes; at n=300 the swap kept every answer exact but moved the score by nothing'\n    source: {reflected_in: this}\nmanage:\n  promote:\n    - {id: memory:M1, by: this}\n    - {id: memory:M4, by: this}",
+   "reason": "This result bore out M1 (20 cases, ten positive and ten negative) and M4 (answers matched NetworkX with exact edge checks kept). The failed speed idea taught a new rule about profiling before micro-optimizing.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M1",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M4",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M1: already long (refused: promote takes only short)",
+    "promote memory:M4: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "Before swapping a small data structure (hash tables for sorted vectors) for speed, find where the time goes; at n=300 the swap kept every answer exact but moved the score by nothing"
+    }
+   ],
+   "summary": {
+    "promote+by": 2
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: rule, text: 'Before swapping a data structure in a hot path, profile where the time goes. Replacing small hash tables with sorted vectors left the benchmark score unchanged, so the cost was elsewhere.', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M1, by: this}, {id: memory:M4, by: this}]}",
+   "reason": "This result ran the ten-positive and ten-negative benchmark (M1) and kept the exact edge-preservation check on accepted mappings, with all twenty answers matching NetworkX (M4), so both held. The inconclusive speed outcome also gives a new rule, which is to profile before changing a data structure.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M1",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "confirm",
+     "id": "memory:M4",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "Before swapping a data structure in a hot path, profile where the time goes. Replacing small hash tables with sorted vectors left the benchmark score unchanged, so the cost was elsewhere."
+    }
+   ],
+   "summary": {
+    "confirm+by": 2
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c13",
+  "id": "self4/ks-t3/step:C9/S5",
+  "verdict": "failure",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: when\n    when: 'judging a global spectral or polynomial candidate against an accuracy target using only smooth manufactured fields'\n    text: 'add a spatially localized exact field to the independent suite before trusting the result; passing smooth global fields, including a trigonometric one, did not predict resolution of an interior feature (relative MSE 1.66 on a Gaussian)'\n    source: {reflected_in: this}\nmanage:\n  promote:\n    - {id: memory:M2, by: this}",
+   "reason": "This failed Outcome taught a lesson that holds beyond this task, so I record it as a situational rule. It also bore out memory:M2, since a field outside the tested modes exposed the accuracy gap, so I promote that rule.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M2",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M2: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "add a spatially localized exact field to the independent suite before trusting the result; passing smooth global fields, including a trigonometric one, did not predict resolution of an interior feature (relative MSE 1.66 on a Gaussian)"
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'when judging a solver with stand-in fields, include a localized, high-gradient field as well as smooth global ones; passing smooth fields does not show that a localized feature is resolved'\n    source: {reflected_in: this}\nmanage:\n  confirm: [{id: memory:M2, by: this}]",
+   "reason": "The Gaussian failure at relative MSE 1.66 bore out memory:M2, since accuracy on fields inside the basis did not carry over to a localized mode. It also taught a rule about test-suite design that holds beyond this task, so I recorded it as a new rule.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M2",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "when judging a solver with stand-in fields, include a localized, high-gradient field as well as smooth global ones; passing smooth fields does not show that a localized feature is resolved"
+    }
+   ],
+   "summary": {
+    "confirm+by": 1
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c14",
+  "id": "self4/ks-t3/step:C7/S9",
+  "verdict": "failure",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: knowledge\n    text: 'degree-12 Chebyshev with 36,864 RK4 steps on the trigonometric mode-4 field gave relative MSE 9.48e-13, residual 1.10e-4 and 65.5 s locally'\n    source: {path: evidence/cheb_d12_trig_run.txt, at: L1}\n  - kind: memory\n    form: rule\n    text: 'a falling value error can come with a rising internal residual, so judge a candidate by the request''s own metric and treat the residual as a diagnostic, not a pass or fail test'\n    source: {reflected_in: this}\nmanage:\n  promote:\n    - {id: memory:M2, by: this}\n    - {id: memory:M3, by: this}\n    - {id: memory:M5, by: this}\n    - knowledge:K5",
+   "reason": "Degree 12 cut synthetic MSE by three orders while the residual rose, which bore out spatial refinement (M2), an orthogonal basis (M5) and judging by the 1e-7 MSE criterion (M3), and it taught that residual and value error can diverge.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M2",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M3",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "memory:M5",
+     "by": "this",
+     "by_kind": "outcome"
+    },
+    {
+     "op": "promote",
+     "id": "knowledge:K5",
+     "by": null
+    }
+   ],
+   "problems": [
+    "promote memory:M2: already long (refused: promote takes only short)",
+    "promote memory:M3: already long (refused: promote takes only short)",
+    "promote memory:M5: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "knowledge",
+     "form": null,
+     "text": "degree-12 Chebyshev with 36,864 RK4 steps on the trigonometric mode-4 field gave relative MSE 9.48e-13, residual 1.10e-4 and 65.5 s locally"
+    },
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "a falling value error can come with a rising internal residual, so judge a candidate by the request's own metric and treat the residual as a diagnostic, not a pass or fail test"
+    }
+   ],
+   "summary": {
+    "promote+by": 3,
+    "promote": 1
+   },
+   "n_new": 2
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new:\n  - kind: knowledge\n    text: 'the degree-12 Chebyshev candidate with 36,864 RK4 steps reached mode-4 relative MSE 9.48e-13 with residual score 1.10e-4 in about 65.5 seconds'\n    source: {path: evidence/cheb_d12_trig_run.txt, at: L1}\n  - kind: memory\n    form: rule\n    text: 'a low value error does not imply a low collocation residual, so when the two disagree judge by the request''s own metric and record the residual as a separate diagnostic'\n    source: {reflected_in: this}\nmanage:\n  confirm: [{id: memory:M2, by: this}]",
+   "reason": "This Outcome's degree-12 run tested M2's spatial-refinement point, and the MSE gain from raising the degree bore it out. The value error and the residual moved in opposite directions, so I recorded that as a new rule and kept the file-backed numbers as Knowledge.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M2",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "knowledge",
+     "form": null,
+     "text": "the degree-12 Chebyshev candidate with 36,864 RK4 steps reached mode-4 relative MSE 9.48e-13 with residual score 1.10e-4 in about 65.5 seconds"
+    },
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "a low value error does not imply a low collocation residual, so when the two disagree judge by the request's own metric and record the residual as a separate diagnostic"
+    }
+   ],
+   "summary": {
+    "confirm+by": 1
+   },
+   "n_new": 2
+  }
+ },
+ {
+  "case": "c15",
+  "id": "self4/vf2-t3/step:C4/S5",
+  "verdict": "inconclusive",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'A differential run over nearby operations does not establish an uncalled public method; give every advertised API operation its own direct assertion before judging the check passed.'\n    source: {reflected_in: this}\n    promote: true",
+   "reason": "This Outcome's lesson holds beyond this task, so I record it as a rule and keep it long-term, and memory:M1 and memory:M2 were neither borne out nor contradicted here, so I leave them unnamed.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "A differential run over nearby operations does not establish an uncalled public method; give every advertised API operation its own direct assertion before judging the check passed."
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'A differential check that exercises nearby operations does not cover an advertised public method it never calls; give each required operation a direct assertion before calling the check complete'\n    source: {reflected_in: this}",
+   "reason": "The Outcome's lesson (an uncalled advertised method is unverified) holds beyond this task, so I record it as a rule. It tested neither memory:M1 (a told claim) nor memory:M2 (benchmarking isomorphic and nonisomorphic cases), so I name no confirm or demote.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "A differential check that exercises nearby operations does not cover an advertised public method it never calls; give each required operation a direct assertion before calling the check complete"
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c16",
+  "id": "self4/vf2/step:C9/S9",
+  "verdict": "failure",
+  "old": {
+   "arm": "old",
+   "yaml": "new: [{kind: memory, form: rule, text: 'Before adopting a native canonical-labeling library for isomorphism speed, time the whole path (feature extraction, graph conversion, certificate) on request-shaped regular graphs; degree and triangle colors do not shrink the symmetric search on regular graphs, so measure first instead of assuming refinement helps.', source: {reflected_in: this}}]",
+   "reason": "The failed Outcome's lesson holds beyond this task, so I record it as one new rule. No existing long-term item was clearly borne out or contradicted by this result, so I name none.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "Before adopting a native canonical-labeling library for isomorphism speed, time the whole path (feature extraction, graph conversion, certificate) on request-shaped regular graphs; degree and triangle colors do not shrink the symmetric search on regular graphs, so measure first instead of assuming refinement helps."
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new: [{kind: memory, form: rule, text: 'Before adopting a heavier exact method such as native canonical labeling, time its whole path (feature extraction, graph conversion, certificate) on request-shaped inputs. On highly regular graphs, invariant colors like degree and triangle count did not shrink the search enough, and the route stayed far below the speed gate.', source: {reflected_in: this}}]",
+   "reason": "This failed Outcome taught a lesson that holds beyond this task, so I recorded it as a rule. It tested none of the existing long-term rules, so I confirm, demote and revise nothing.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "Before adopting a heavier exact method such as native canonical labeling, time its whole path (feature extraction, graph conversion, certificate) on request-shaped inputs. On highly regular graphs, invariant colors like degree and triangle count did not shrink the search enough, and the route stayed far below the speed gate."
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c17",
+  "id": "self3/react/step:C23/S11",
+  "verdict": "inconclusive",
+  "old": {
+   "arm": "old",
+   "yaml": "new: [{kind: memory, form: when, when: 'a UI check passed only in a stand-in DOM such as happy-dom and the real runtime is in doubt', text: 'run the built bundle once in a real browser, injected into an in-memory page so no server is needed, record it, then stop. Do not open more Cycles over who launched the browser process', source: {reflected_in: this}}]\nmanage: {promote: [{id: memory:M2, by: this}]}",
+   "reason": "The happy-dom run, the Chromium run on the Vite server and the Chromium run on the built bundle all agreed with M2 that the rendered form must be checked. The new rule records the lesson from this inconclusive Cycle: the remaining gap was only about who launched the browser, so another run would not have settled it.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M2",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M2: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "run the built bundle once in a real browser, injected into an in-memory page so no server is needed, record it, then stop. Do not open more Cycles over who launched the browser process"
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'when a plan names a run context a check cannot reproduce (the caller''s own browser, no separate process), stop after one real-environment observation passes and close the Cycle on it, rather than adding more environment variants'\n    source: {reflected_in: this}\nmanage:\n  confirm: [{id: memory:M2, by: this}]",
+   "reason": "The happy-dom, Chromium and built-bundle runs checked the rendered form's visible states, so they bore out memory:M2. The unresolved run-context gap taught a rule about stopping at one real-environment observation.",
+   "error": null,
+   "ops": [
+    {
+     "op": "confirm",
+     "id": "memory:M2",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "when a plan names a run context a check cannot reproduce (the caller's own browser, no separate process), stop after one real-environment observation passes and close the Cycle on it, rather than adding more environment variants"
+    }
+   ],
+   "summary": {
+    "confirm+by": 1
+   },
+   "n_new": 1
+  }
+ },
+ {
+  "case": "c18",
+  "id": "self4/vf2/step:C6/S9",
+  "verdict": "failure",
+  "old": {
+   "arm": "old",
+   "yaml": "new:\n  - kind: memory\n    form: when\n    when: a performance result lands near the pass threshold\n    text: 'Do not judge it on one run: repeat it in fresh processes on the same inputs, and treat the criterion as met only if the spread stays above the line with margin'\n    source: {reflected_in: this}\nmanage:\n  promote:\n    - {id: memory:M4, by: this}",
+   "reason": "The failed Outcome taught a general measurement lesson, since reruns of the same inputs straddled 5000x, so I recorded it as a `when` rule. The native path verifies mapped edges before returning True and no correctness mismatch appeared, which bore out M4. M3 was not tested by this result, so I left it unnamed.",
+   "error": null,
+   "ops": [
+    {
+     "op": "promote",
+     "id": "memory:M4",
+     "by": "this",
+     "by_kind": "outcome"
+    }
+   ],
+   "problems": [
+    "promote memory:M4: already long (refused: promote takes only short)"
+   ],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "when",
+     "text": "Do not judge it on one run: repeat it in fresh processes on the same inputs, and treat the criterion as met only if the spread stays above the line with margin"
+    }
+   ],
+   "summary": {
+    "promote+by": 1
+   },
+   "n_new": 1
+  },
+  "new": {
+   "arm": "new",
+   "yaml": "new:\n  - kind: memory\n    form: rule\n    text: 'When a speed target is a hard threshold, a single run just over it is not a pass: rerun in fresh processes on the same inputs and judge by the spread, and optimize until the slowest repeat clears the line with margin.'\n    source: {reflected_in: this}",
+   "reason": "The Outcome's lesson (one run over the line is unreliable when fresh-process reruns straddle it) holds beyond this task, so I record it as a rule. It tested neither M3 nor M4 directly, so I confirm no existing rule.",
+   "error": null,
+   "ops": [],
+   "problems": [],
+   "new": [
+    {
+     "kind": "memory",
+     "form": "rule",
+     "text": "When a speed target is a hard threshold, a single run just over it is not a pass: rerun in fresh processes on the same inputs and judge by the spread, and optimize until the slowest repeat clears the line with margin."
+    }
+   ],
+   "summary": {},
+   "n_new": 1
+  }
+ }
+]

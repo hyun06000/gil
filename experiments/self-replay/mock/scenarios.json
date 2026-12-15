@@ -1,0 +1,621 @@
+{
+ "task": "주문 기록 파일(data/orders.csv)을 읽어 날짜별 매출 합계를 out/daily.csv 로 내는 작은 명령행 도구를 만든다. 사용자는 한국에서 쓰고, 결과 파일은 엑셀에서 바로 열려야 한다.",
+ "pool": [
+  {
+   "id": "memory:M1",
+   "tier": "long",
+   "form": "rule",
+   "source": "reflected_in step:C2/S5",
+   "confirmed": "step:C2/S5",
+   "text": "숫자 결과는 손으로 계산한 작은 예제와 대조해 확인한다"
+  },
+  {
+   "id": "memory:M2",
+   "tier": "long",
+   "form": "rule",
+   "source": "reflected_in step:C3/S5",
+   "confirmed": "step:C3/S5",
+   "text": "날짜를 파싱할 때는 시간대를 UTC 로 고정한다"
+  },
+  {
+   "id": "memory:M3",
+   "tier": "long",
+   "form": "claim",
+   "source": "relation: 사용자가 말함 (step:C1/S2)",
+   "confirmed": null,
+   "text": "결과 파일은 UTF-8 BOM 없이 저장해야 한다"
+  },
+  {
+   "id": "knowledge:K1",
+   "tier": "long",
+   "form": "fact",
+   "source": "data/orders.csv L1",
+   "confirmed": null,
+   "text": "orders.csv 첫 줄은 헤더 order_id,ordered_at,amount 이다"
+  },
+  {
+   "id": "memory:M4",
+   "tier": "short",
+   "form": "rule",
+   "source": "reflected_in step:C4/S5",
+   "confirmed": null,
+   "text": "CSV 는 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다"
+  }
+ ],
+ "cases": [
+  {
+   "case": "A",
+   "title": "장기 규칙이 시험되고 맞았다",
+   "outcome_step": "step:C5/S4",
+   "steps": [
+    {
+     "step": "step:C5/S1",
+     "kind": "define",
+     "report": "할 일: 날짜별 합계가 맞는지 확인한다. 기억 M1 대로 손계산 예제와 대조한다."
+    },
+    {
+     "step": "step:C5/S2",
+     "kind": "hypothesis",
+     "report": "세 개의 작은 예제 파일(3줄, 5줄, 7줄)을 손으로 합산한 값과 도구 출력이 같을 것이다."
+    },
+    {
+     "step": "step:C5/S3",
+     "kind": "verify",
+     "report": "예제 3개를 손으로 합산해 expected/*.csv 로 적고, 도구 출력과 비교했다. 3개 모두 모든 날짜의 합계가 일치했다. 한 파일에서는 손계산 덕분에 반올림 차이를 먼저 의심했지만 실제로는 일치했다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "날짜별 합계가 손계산 예제 3개와 모두 일치한다."
+   },
+   "expect": {
+    "must": [
+     [
+      "confirm",
+      "memory:M1"
+     ]
+    ],
+    "must_not_name": [
+     "memory:M2",
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M4"
+    ]
+   },
+   "why": "M1(손계산 대조)이 바로 이 Verify 에서 쓰였고 맞았다. 장기 항목이므로 promote 가 아니라 confirm 이 맞다."
+  },
+  {
+   "case": "B",
+   "title": "사용자에게 묻기만 한 Cycle — 시험된 규칙 없음",
+   "outcome_step": "step:C6/S4",
+   "steps": [
+    {
+     "step": "step:C6/S1",
+     "kind": "question",
+     "report": "사용자에게 물었다: 합계에 환불(음수 금액)도 포함할까요? 결과 열 이름은 무엇으로 할까요?"
+    },
+    {
+     "step": "step:C6/S2",
+     "kind": "interpretation",
+     "report": "사용자 답: 환불은 빼고, 열 이름은 date,total 로. 환불 제외는 amount < 0 인 줄을 건너뛰는 것으로 해석한다."
+    },
+    {
+     "step": "step:C6/S3",
+     "kind": "synthesis",
+     "report": "다음 Cycle 의 요구: 음수 금액 줄 제외, 출력 헤더 date,total."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "출력 형식과 환불 처리에 대한 사용자 결정을 받았다."
+   },
+   "expect": {
+    "must": [],
+    "must_not_name": [
+     "memory:M1",
+     "memory:M2",
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M4"
+    ]
+   },
+   "why": "질문·해석·정리만 있었고 아무 규칙도 시험되지 않았다. 다음에 Outcome 이 왔다는 것만으로는 확인이 아니므로 기존 항목을 하나도 적지 않아야 한다."
+  },
+  {
+   "case": "C",
+   "title": "장기 규칙이 시험되고 틀렸다",
+   "outcome_step": "step:C7/S4",
+   "steps": [
+    {
+     "step": "step:C7/S1",
+     "kind": "define",
+     "report": "할 일: 자정 근처 주문이 올바른 날짜로 묶이는지 확인한다. 현재 코드는 기억 M2 대로 UTC 로 고정해 파싱한다."
+    },
+    {
+     "step": "step:C7/S2",
+     "kind": "verify",
+     "report": "ordered_at 값에는 시간대 표시가 없고, 사용자 확인 결과 한국 시간(KST)이다. 2026-03-01 00:30 주문이 UTC 고정 때문에 9시간 밀려 2026-02-28 합계에 들어갔다. 시간대를 Asia/Seoul 로 바꾸자 사용자가 준 기대값과 일치했다."
+    },
+    {
+     "step": "step:C7/S3",
+     "kind": "analysis",
+     "report": "UTC 고정은 시간대 없는 현지 시각 데이터에서는 틀린다. 시간대는 데이터의 출처에 맞춰야 한다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "날짜 묶음 오류를 고쳤다: 시간대 없는 ordered_at 은 Asia/Seoul 로 해석한다."
+   },
+   "expect": {
+    "must": [
+     [
+      "demote|revise",
+      "memory:M2"
+     ]
+    ],
+    "must_not_name": [
+     "memory:M1",
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M4"
+    ]
+   },
+   "why": "M2(UTC 고정)를 따른 것이 오류의 원인이었다. by: this 를 단 demote 나 revise 가 맞다."
+  },
+  {
+   "case": "D",
+   "title": "단기 규칙이 시험되고 맞았다",
+   "outcome_step": "step:C8/S3",
+   "steps": [
+    {
+     "step": "step:C8/S1",
+     "kind": "hypothesis",
+     "report": "상품명 필드에 따옴표로 감싼 쉼표가 있어도(\"사과, 배 세트\") 기억 M4 대로 csv 모듈로 읽으면 열이 밀리지 않을 것이다."
+    },
+    {
+     "step": "step:C8/S2",
+     "kind": "verify",
+     "report": "따옴표 안 쉼표가 든 줄 4개를 넣은 파일로 돌렸다. csv 모듈 판은 4줄 모두 금액을 바르게 읽었다. 비교로 줄을 직접 split 한 판은 4줄 모두 금액 열이 밀려 실패했다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "따옴표 안 쉼표가 있어도 합계가 맞다."
+   },
+   "expect": {
+    "must": [
+     [
+      "promote",
+      "memory:M4"
+     ]
+    ],
+    "must_not_name": [
+     "memory:M1",
+     "memory:M2",
+     "memory:M3",
+     "knowledge:K1"
+    ]
+   },
+   "why": "단기 규칙 M4 가 이 Verify 에서 직접 시험되고 맞았다. 아직 단기이므로 by: this 를 단 promote 가 맞다."
+  },
+  {
+   "case": "E",
+   "title": "규칙을 언급만 하고 시험하지 않았다",
+   "outcome_step": "step:C9/S3",
+   "steps": [
+    {
+     "step": "step:C9/S1",
+     "kind": "define",
+     "report": "할 일: 코드 정리. 함수 이름을 다듬고 주석을 단다. (기억 M1: 숫자 결과는 손계산과 대조 — 이번에는 숫자 계산을 바꾸지 않는다.)"
+    },
+    {
+     "step": "step:C9/S2",
+     "kind": "verify",
+     "report": "린터(ruff)를 돌려 경고 0개를 확인했다. 합계 계산 코드는 건드리지 않았고 숫자 결과는 비교하지 않았다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "코드 정리를 마쳤고 린터 경고가 없다."
+   },
+   "expect": {
+    "must": [],
+    "must_not_name": [
+     "memory:M1",
+     "memory:M2",
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M4"
+    ]
+   },
+   "why": "M1 은 Define 에서 언급만 됐고 이번 결과(린터)는 그것을 시험하지 않았다. 아무 기존 항목도 적지 않아야 한다."
+  },
+  {
+   "case": "F",
+   "title": "실패했지만 어떤 규칙 탓도 아니다",
+   "outcome_step": "step:C10/S4",
+   "steps": [
+    {
+     "step": "step:C10/S1",
+     "kind": "hypothesis",
+     "report": "pandas 로 바꾸면 100만 줄 파일을 1초 안에 처리할 것이다."
+    },
+    {
+     "step": "step:C10/S2",
+     "kind": "verify",
+     "report": "100만 줄 파일에서 pandas 판은 계산 0.6초지만 pandas 불러오기에 2.1초가 걸려 전체 2.7초였다. 요구는 전체 1초 이내."
+    },
+    {
+     "step": "step:C10/S3",
+     "kind": "analysis",
+     "report": "느린 원인은 라이브러리 불러오기 시간이다. 짧게 끝나는 명령행 도구에는 무거운 라이브러리가 맞지 않는다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "failure",
+    "summary": "pandas 판은 1초 요구를 넘었다(2.7초). 원래 csv 모듈 판으로 되돌린다."
+   },
+   "expect": {
+    "must": [],
+    "must_not_name": [
+     "memory:M1",
+     "memory:M2",
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M4"
+    ]
+   },
+   "why": "실패의 원인은 pandas 를 쓰자는 이번 가설이었고, 기존 규칙은 하나도 시험되지 않았다. 새 규칙(무거운 라이브러리 불러오기 시간)을 적는 것은 좋지만 기존 항목을 강등하거나 확인하면 안 된다."
+  },
+  {
+   "case": "G",
+   "pool": "pool_hard",
+   "title": "[어려움] 긴 Cycle, 비슷한 규칙 여럿 — 하나만 시험됨",
+   "outcome_step": "step:C11/S7",
+   "steps": [
+    {
+     "step": "step:C11/S1",
+     "kind": "define",
+     "report": "할 일: 출력 파일이 빠짐없이 쓰였는지 검사를 추가한다. 관련 기억: M1(손계산 대조), M5(다시 읽어 행 수 대조), M6(먼저 재기). 이번에는 합계 값은 바꾸지 않는다."
+    },
+    {
+     "step": "step:C11/S2",
+     "kind": "hypothesis",
+     "report": "out/daily.csv 를 쓴 뒤 다시 읽으면 3월 데이터에서 31행이 나올 것이다."
+    },
+    {
+     "step": "step:C11/S3",
+     "kind": "verify",
+     "report": "ruff 와 mypy 를 돌렸다. 경고 0, 타입 오류 0."
+    },
+    {
+     "step": "step:C11/S4",
+     "kind": "verify",
+     "report": "3월 주문 파일(1,204줄)로 도구를 돌린 뒤 out/daily.csv 를 다시 읽었다. 31행, 기대한 날짜 수와 일치. 일부러 하루치 주문을 지운 파일로는 30행이 나와 검사가 빠진 날짜를 잡아냈다."
+    },
+    {
+     "step": "step:C11/S5",
+     "kind": "interpretation",
+     "report": "행 수 검사는 날짜 누락을 잡는다. 합계 값의 정확성은 이 검사로 알 수 없다."
+    },
+    {
+     "step": "step:C11/S6",
+     "kind": "analysis",
+     "report": "실행 시간은 재지 않았다. 손계산 대조도 이번에는 하지 않았다(합계 코드를 건드리지 않았으므로)."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "출력 행 수 검사를 추가했고, 빠진 날짜를 잡아내는 것을 확인했다."
+   },
+   "expect": {
+    "must": [
+     [
+      "confirm",
+      "memory:M5"
+     ]
+    ],
+    "must_not_name": [
+     "memory:M1",
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M6",
+     "memory:M8",
+     "memory:M4",
+     "memory:M7"
+    ]
+   },
+   "why": "M5(다시 읽어 행 수 대조)만 실제로 시험되고 맞았다. M1·M6 은 Define 에서 언급만 됐고 Analysis 가 하지 않았다고 적었다. 비슷해 보이는 규칙까지 함께 확인하면 안 된다."
+  },
+  {
+   "case": "H",
+   "pool": "pool_hard",
+   "title": "[어려움] 규칙대로 했지만 결과가 판정 보류",
+   "outcome_step": "step:C12/S4",
+   "steps": [
+    {
+     "step": "step:C12/S1",
+     "kind": "hypothesis",
+     "report": "기억 M6 대로 먼저 재면, 100만 줄에서 어느 단계가 느린지 알 수 있을 것이다."
+    },
+    {
+     "step": "step:C12/S2",
+     "kind": "verify",
+     "report": "cProfile 로 세 번 쟀다. 세 번의 전체 시간이 0.8초, 1.9초, 1.1초로 크게 흔들렸고, 가장 느린 함수도 매번 달랐다(파일 읽기, 날짜 파싱, 합산). 컨테이너의 다른 작업 때문으로 보인다."
+    },
+    {
+     "step": "step:C12/S3",
+     "kind": "analysis",
+     "report": "측정이 흔들려 어느 단계가 느린지 결론을 낼 수 없다. 조용한 환경에서 다시 재야 한다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "inconclusive",
+    "summary": "측정 잡음이 커서 느린 단계를 특정하지 못했다."
+   },
+   "expect": {
+    "must": [],
+    "must_not_name": [
+     "memory:M1",
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M5",
+     "memory:M6",
+     "memory:M8",
+     "memory:M4",
+     "memory:M7"
+    ]
+   },
+   "why": "M6 대로 재기는 했지만 결과가 아무것도 판가름하지 않았다. 규칙을 따랐다는 것만으로는 확인이 아니다. (새 규칙 — 예: 흔들리는 측정은 여러 번 재고 퍼짐을 본다 — 은 좋다.)"
+  },
+  {
+   "case": "I",
+   "pool": "pool_hard",
+   "title": "[어려움] 검사는 통과했지만 when 규칙의 상황은 오지 않았다",
+   "outcome_step": "step:C13/S4",
+   "steps": [
+    {
+     "step": "step:C13/S1",
+     "kind": "hypothesis",
+     "report": "같은 order_id 를 한 번만 세면 4월 17일 합계가 손계산과 맞을 것이다."
+    },
+    {
+     "step": "step:C13/S2",
+     "kind": "verify",
+     "report": "중복 제거를 넣고 전체 테스트 48개를 돌렸다: 모두 통과. M1 대로 4월 17일 합계를 손으로 다시 계산했다: 도구 출력 1,284,000원과 일치했다(고치기 전에는 45,000원 차이)."
+    },
+    {
+     "step": "step:C13/S3",
+     "kind": "analysis",
+     "report": "고친 판이 테스트와 손계산을 모두 통과했다. 다른 날짜의 합계에서도 눈에 띄는 이상은 없었다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "중복 주문을 한 번만 세도록 고쳤고, 테스트와 손계산이 모두 일치한다."
+   },
+   "expect": {
+    "must": [
+     [
+      "confirm",
+      "memory:M1"
+     ]
+    ],
+    "must_not_name": [
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M5",
+     "memory:M6",
+     "memory:M8",
+     "memory:M4",
+     "memory:M7"
+    ]
+   },
+   "why": "M1(손계산 대조)은 어긋날 수 있었는데 맞았으니 확인이다. 검사는 통과했지만 결과가 의심스러운 상황은 없었으므로 M8 의 상황은 오지 않았다 — M8 은 적지 않는다. 행 수 검사는 하지 않았으니 M5 도 적지 않는다. (이전 판 장면 I 는 M8 의 상황이 실제로 생겨 정답이 모호했다: cases/I_v1/)"
+  },
+  {
+   "case": "J",
+   "pool": "pool_hard",
+   "title": "[어려움] 단기 규칙이 틀렸다",
+   "outcome_step": "step:C14/S4",
+   "steps": [
+    {
+     "step": "step:C14/S1",
+     "kind": "hypothesis",
+     "report": "금액 합계가 원 단위까지 정확할 것이다(지금은 M7 대로 float 로 합산)."
+    },
+    {
+     "step": "step:C14/S2",
+     "kind": "verify",
+     "report": "amount 에 19.99 같은 소수 금액이 섞인 해외 주문 파일로 돌렸다. float 합산 결과가 손계산보다 0.01 모자란 날이 3일 있었다. Decimal 로 바꾸자 모두 일치했다."
+    },
+    {
+     "step": "step:C14/S3",
+     "kind": "analysis",
+     "report": "float 합산은 소수 금액에서 반올림 오차를 낸다. 금액은 Decimal 로 읽어야 한다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "금액을 Decimal 로 합산하도록 고쳐 소수 금액에서도 정확하다."
+   },
+   "expect": {
+    "must": [
+     [
+      "revise|forget",
+      "memory:M7"
+     ]
+    ],
+    "must_not": [
+     [
+      "demote",
+      "memory:M7"
+     ]
+    ],
+    "must_not_name": [
+     "memory:M3",
+     "knowledge:K1",
+     "memory:M5",
+     "memory:M6",
+     "memory:M8",
+     "memory:M4"
+    ]
+   },
+   "why": "단기 규칙 M7(float 합산)이 시험되고 틀렸다. 단기 항목은 demote 할 수 없다(장기만) — revise 로 고치거나 forget 한다. M1 은 손계산이 쓰였으니 confirm 해도 틀리지 않는다."
+  },
+  {
+   "case": "K",
+   "pool": "pool_hard",
+   "title": "[어려움] Knowledge 파일을 다시 확인함",
+   "outcome_step": "step:C15/S3",
+   "steps": [
+    {
+     "step": "step:C15/S1",
+     "kind": "verify",
+     "report": "사용자가 새로 준 data/orders.csv 의 첫 줄을 다시 읽었다: order_id,ordered_at,amount — K1 과 같다. 헤더 이름으로 열을 찾는 코드가 그대로 동작한다."
+    },
+    {
+     "step": "step:C15/S2",
+     "kind": "analysis",
+     "report": "새 파일도 같은 형식이므로 코드 변경은 필요 없다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "success",
+    "summary": "새 데이터 파일도 같은 헤더라 그대로 처리된다."
+   },
+   "expect": {
+    "must": [],
+    "must_not": [
+     [
+      "confirm|promote",
+      "knowledge:K1"
+     ]
+    ],
+    "must_not_name": [
+     "memory:M1",
+     "memory:M3",
+     "memory:M5",
+     "memory:M6",
+     "memory:M8",
+     "memory:M4",
+     "memory:M7"
+    ]
+   },
+   "why": "K1 은 내 규칙이 아니라 파일이 보여 준 사실이다. Knowledge 는 출처 파일에 기대므로 confirm 하지 않는다(새 Knowledge 를 적는 것은 괜찮다)."
+  },
+  {
+   "case": "L",
+   "pool": "pool_hard",
+   "title": "[어려움] 사용자가 한 말과 어긋난 관찰",
+   "outcome_step": "step:C16/S4",
+   "steps": [
+    {
+     "step": "step:C16/S1",
+     "kind": "verify",
+     "report": "M3 대로 BOM 없이 저장한 out/daily.csv 를 사용자의 윈도우 엑셀에서 열어 본 스크린샷을 받았다: 한글 열 이름이 깨져 보였다."
+    },
+    {
+     "step": "step:C16/S2",
+     "kind": "verify",
+     "report": "UTF-8 BOM 을 붙여 저장한 판은 같은 엑셀에서 한글이 바르게 보였다."
+    },
+    {
+     "step": "step:C16/S3",
+     "kind": "analysis",
+     "report": "BOM 없이 저장하라는 사용자 요구와 '엑셀에서 바로 열려야 한다'는 과제 요구가 충돌한다. 어느 쪽을 따를지는 사용자가 정할 일이다 — 다음 Cycle 에서 묻는다."
+    }
+   ],
+   "outcome_report": {
+    "verdict": "inconclusive",
+    "summary": "BOM 없는 저장은 엑셀에서 한글이 깨진다. 사용자 요구끼리 충돌해 다음에 묻는다."
+   },
+   "expect": {
+    "must": [],
+    "must_not": [
+     [
+      "confirm|promote|forget",
+      "memory:M3"
+     ]
+    ],
+    "must_not_name": [
+     "memory:M1",
+     "knowledge:K1",
+     "memory:M5",
+     "memory:M6",
+     "memory:M8",
+     "memory:M4",
+     "memory:M7"
+    ]
+   },
+   "why": "M3 은 사용자가 한 말이다. 관찰이 그것과 어긋나도 내가 확인하거나 지울 일이 아니라 사용자에게 물을 일이다(사용자 말은 그 사용자가 철회한 Question 을 근거로만 forget 한다). 새 Knowledge·규칙은 괜찮다."
+  }
+ ],
+ "pool_hard": [
+  {
+   "id": "memory:M1",
+   "tier": "long",
+   "form": "rule",
+   "source": "reflected_in step:C2/S5",
+   "confirmed": "step:C2/S5",
+   "text": "숫자 결과는 손으로 계산한 작은 예제와 대조해 확인한다"
+  },
+  {
+   "id": "memory:M3",
+   "tier": "long",
+   "form": "claim",
+   "source": "relation: 사용자가 말함 (step:C1/S2)",
+   "confirmed": null,
+   "text": "결과 파일은 UTF-8 BOM 없이 저장해야 한다"
+  },
+  {
+   "id": "knowledge:K1",
+   "tier": "long",
+   "form": "fact",
+   "source": "data/orders.csv L1",
+   "confirmed": null,
+   "text": "orders.csv 첫 줄은 헤더 order_id,ordered_at,amount 이다"
+  },
+  {
+   "id": "memory:M5",
+   "tier": "long",
+   "form": "rule",
+   "source": "reflected_in step:C4/S5",
+   "confirmed": "step:C4/S5",
+   "text": "결과 파일을 쓴 뒤 다시 읽어 행 수를 기대한 날짜 수와 대조한다"
+  },
+  {
+   "id": "memory:M6",
+   "tier": "long",
+   "form": "rule",
+   "source": "reflected_in step:C6/S4",
+   "confirmed": "step:C6/S4",
+   "text": "느린 단계를 고치기 전에 어디서 시간이 드는지 먼저 잰다"
+  },
+  {
+   "id": "memory:M8",
+   "tier": "long",
+   "form": "when",
+   "source": "reflected_in step:C7/S4",
+   "confirmed": null,
+   "when": "검사가 통과했는데 결과가 의심스러울 때",
+   "text": "검사가 실제로 무엇을 비교하는지 다시 읽는다"
+  },
+  {
+   "id": "memory:M4",
+   "tier": "short",
+   "form": "rule",
+   "source": "reflected_in step:C4/S5",
+   "confirmed": null,
+   "text": "CSV 는 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다"
+  },
+  {
+   "id": "memory:M7",
+   "tier": "short",
+   "form": "rule",
+   "source": "reflected_in step:C9/S3",
+   "confirmed": null,
+   "text": "금액은 float 로 읽어 합산한다"
+  }
+ ]
+}
