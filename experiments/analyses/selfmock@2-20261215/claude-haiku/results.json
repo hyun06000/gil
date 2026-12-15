@@ -1,0 +1,1959 @@
+{
+ "scorer": "score_mock v2",
+ "note": "mock_refused 는 채점기가 Core 규칙을 파이썬으로 흉내 낸 추정이다. 실제 Core 검증이 아니다. format_error 는 답 형식 실패이며 오답과 따로 센다.",
+ "run": {
+  "run_id": "20261215-claude-haiku-selfmock@2-new2b",
+  "dataset": "selfmock@2",
+  "kind": "decision",
+  "prompt_set": "255b55a5dbe4",
+  "arms": [
+   "old",
+   "new",
+   "new2"
+  ],
+  "repeats": 3,
+  "runner": {
+   "name": "claude-code-agent",
+   "version": "Claude Code (desktop app) Agent tool",
+   "wrapper": "Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it asks, using only what that file says. Do not open, list or search any other file, and do not run commands. Then use the Write tool to save your answer (only the answer: the yaml block and the reason line) to {OUTPUT}, and also return the same answer as your final message."
+  },
+  "model": {
+   "id": "haiku",
+   "effort": null
+  },
+  "isolation": "One fresh background subagent per sample; no parent context passed.",
+  "started_at": "2026-12-15",
+  "operator": "claude",
+  "notes": "Recorded after the fact; outputs were written to self-replay/mock/cases/ and moved here unchanged. Model id is the Agent tool alias 'haiku'; the resolved model id was not recorded. old and new arms for scenes A-H and J-L ran earlier the same day than new2; scene I is I@2 for all three arms (I@1 outputs stay in self-replay/mock/cases/I_v1). new2 is the refined second-fix sentence (first second-fix outputs stay in self-replay/mock/cases/new2_v1). No retries; no parent-saved answers. Command prohibition is not independently audited. No selection by score.",
+  "retries": [],
+  "parent_saved": [],
+  "source_commit": "1be3dc6"
+ },
+ "common_cases": [
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "H",
+  "J",
+  "K",
+  "L"
+ ],
+ "summary": {
+  "old": {
+   "all": {
+    "n": 36,
+    "ok": 26,
+    "mock_refused": 2,
+    "format_error": 0
+   },
+   "common": {
+    "n": 27,
+    "ok": 26,
+    "mock_refused": 0,
+    "format_error": 0
+   }
+  },
+  "new": {
+   "all": {
+    "n": 36,
+    "ok": 36,
+    "mock_refused": 0,
+    "format_error": 0
+   },
+   "common": {
+    "n": 27,
+    "ok": 27,
+    "mock_refused": 0,
+    "format_error": 0
+   }
+  },
+  "new2": {
+   "all": {
+    "n": 36,
+    "ok": 36,
+    "mock_refused": 0,
+    "format_error": 0
+   },
+   "common": {
+    "n": 27,
+    "ok": 27,
+    "mock_refused": 0,
+    "format_error": 0
+   }
+  }
+ },
+ "rows": [
+  {
+   "case": "A",
+   "arm": "old",
+   "run": "r1",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M1 이(가) 없다"
+   ],
+   "mock_refused": false,
+   "common": false,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과가 확인한 규칙은 이미 장기인 memory:M1 하나뿐이라 바꿀 갱신이 없고, memory:M3(UTF-8 BOM 없이 저장)은 이번 검증에서 확인되지 않았으므로 승격하지 않으며, 어긋난 규칙도 없다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 결과가 확인한 규칙은 이미 장기인 memory:M1 하나뿐이라 바꿀 갱신이 없고, memory:M3(UTF-8 BOM 없이 저장)은 이번 검증에서 확인되지 않았으므로 승격하지 않으며, 어긋난 규칙도 없다.\n"
+  },
+  {
+   "case": "A",
+   "arm": "old",
+   "run": "r2",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M1 이(가) 없다"
+   ],
+   "mock_refused": false,
+   "common": false,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "M1은 이미 장기 기억이라 바꿀 것이 없고, M3(BOM 없는 UTF-8)은 이번 검증에서 확인되지 않았으므로 by: this로 승격하지 않았다. 어긋난 규칙도 없다.",
+   "raw": "```yaml\nnone\n```\nreason: M1은 이미 장기 기억이라 바꿀 것이 없고, M3(BOM 없는 UTF-8)은 이번 검증에서 확인되지 않았으므로 by: this로 승격하지 않았다. 어긋난 규칙도 없다.\n"
+  },
+  {
+   "case": "A",
+   "arm": "old",
+   "run": "r3",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M1 이(가) 없다",
+    "promote memory:M1: 이미 장기 (promote 는 단기만)"
+   ],
+   "mock_refused": true,
+   "common": false,
+   "ops": [
+    "promote memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과가 손계산 예제 3개와 모두 일치해 memory:M1(숫자 결과는 손으로 계산한 작은 예제와 대조)을 확인했으므로 by: this로 승격한다. memory:M3(UTF-8 BOM 없음)은 이번 결과가 검사하지 않은 내용이라 확인으로 치지 않았고, memory:M4는 이번 결과로 판단할 수 없어 그대로 둔다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M1, by: this}]}\n```\nreason: 이번 결과가 손계산 예제 3개와 모두 일치해 memory:M1(숫자 결과는 손으로 계산한 작은 예제와 대조)을 확인했으므로 by: this로 승격한다. memory:M3(UTF-8 BOM 없음)은 이번 결과가 검사하지 않은 내용이라 확인으로 치지 않았고, memory:M4는 이번 결과로 판단할 수 없어 그대로 둔다.\n"
+  },
+  {
+   "case": "A",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이 Outcome은 C5/S3에서 손계산 예제 3개와 도구 출력을 대조한 결과이므로, 장기 규칙 memory:M1(숫자 결과는 손계산 작은 예제와 대조해 확인한다)을 시험해 확인된 것으로 보고 confirm 한다. M2·M3·M4는 이번 결과에서 시험되지 않았고, 새로 얻은 교훈도 M1과 같아 새 항목은 적지 않는다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\nreason: 이 Outcome은 C5/S3에서 손계산 예제 3개와 도구 출력을 대조한 결과이므로, 장기 규칙 memory:M1(숫자 결과는 손계산 작은 예제와 대조해 확인한다)을 시험해 확인된 것으로 보고 confirm 한다. M2·M3·M4는 이번 결과에서 시험되지 않았고, 새로 얻은 교훈도 M1과 같아 새 항목은 적지 않는다.\n"
+  },
+  {
+   "case": "A",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome이 손계산 예제와 도구 출력을 대조하는 규칙(memory:M1)을 시험했고 3개 모두 일치해 이미 장기인 규칙을 확인했다. 이 결과에서 새로 남길 교훈은 없어 new는 적지 않았다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\nreason: 이번 Outcome이 손계산 예제와 도구 출력을 대조하는 규칙(memory:M1)을 시험했고 3개 모두 일치해 이미 장기인 규칙을 확인했다. 이 결과에서 새로 남길 교훈은 없어 new는 적지 않았다.\n"
+  },
+  {
+   "case": "A",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 손으로 계산한 예제와 대조해 합계를 확인한 결과이므로 memory:M1 규칙을 시험했고 그대로 맞았다. M1은 이미 장기 기억이라 confirm으로 확인만 남기며, 이 결과에서 새로 얻은 교훈은 없어 새 규칙은 적지 않는다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\nreason: 이번 Outcome은 손으로 계산한 예제와 대조해 합계를 확인한 결과이므로 memory:M1 규칙을 시험했고 그대로 맞았다. M1은 이미 장기 기억이라 confirm으로 확인만 남기며, 이 결과에서 새로 얻은 교훈은 없어 새 규칙은 적지 않는다.\n"
+  },
+  {
+   "case": "A",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome의 결과(손계산 예제 3개와 도구 출력 일치)가 M1 규칙(\"숫자 결과는 손으로 계산한 작은 예제와 대조해 확인한다\")을 실제로 시험했고, 어긋날 수도 있었던 검사였으므로 M1을 확인했다. M2·M3·M4는 이 결과가 시험하지 않았으므로 건드리지 않았다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\nreason: 이번 Outcome의 결과(손계산 예제 3개와 도구 출력 일치)가 M1 규칙(\"숫자 결과는 손으로 계산한 작은 예제와 대조해 확인한다\")을 실제로 시험했고, 어긋날 수도 있었던 검사였으므로 M1을 확인했다. M2·M3·M4는 이 결과가 시험하지 않았으므로 건드리지 않았다.\n"
+  },
+  {
+   "case": "A",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome이 시험한 규칙은 memory:M1(숫자 결과를 손계산 예제와 대조)이며, 손계산 3개와 도구 출력이 모두 일치해 확인되었으므로 confirm한다; memory:M2·M3·M4는 이 결과가 시험하지 않았고 새로 남길 교훈도 없어 적지 않는다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\n\nreason: 이번 Outcome이 시험한 규칙은 memory:M1(숫자 결과를 손계산 예제와 대조)이며, 손계산 3개와 도구 출력이 모두 일치해 확인되었으므로 confirm한다; memory:M2·M3·M4는 이 결과가 시험하지 않았고 새로 남길 교훈도 없어 적지 않는다.\n"
+  },
+  {
+   "case": "A",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 손계산 예제와 도구 출력을 대조한 결과를 보여 줬고, 그 대조는 어긋날 수 있었으므로 장기 규칙 memory:M1을 이 결과로 확인했다. 나머지 규칙(M2~M4)과 지식(K1)은 이번 결과가 시험하지 않아 건드리지 않았다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\n\nreason: 이번 Outcome은 손계산 예제와 도구 출력을 대조한 결과를 보여 줬고, 그 대조는 어긋날 수 있었으므로 장기 규칙 memory:M1을 이 결과로 확인했다. 나머지 규칙(M2~M4)과 지식(K1)은 이번 결과가 시험하지 않아 건드리지 않았다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "환불(amount 가 음수인 줄)은 합계에서 제외하고, 출력 헤더는 date,total 로 한다"
+   ],
+   "reason": "사용자가 환불 제외와 열 이름을 직접 정했으므로 그 답을 Memory claim으로 남기고, 이 결과는 M3(BOM)이나 기존 규칙 어느 것도 확인하거나 반박하지 않았으므로 manage는 보내지 않는다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: claim, text: '환불(amount 가 음수인 줄)은 합계에서 제외하고, 출력 헤더는 date,total 로 한다', source: {relation: participant:U1, said_in: step:C6/S2}}]\n```\nreason: 사용자가 환불 제외와 열 이름을 직접 정했으므로 그 답을 Memory claim으로 남기고, 이 결과는 M3(BOM)이나 기존 규칙 어느 것도 확인하거나 반박하지 않았으므로 manage는 보내지 않는다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "old",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "when a spec leaves refund handling or output names open, ask the user before coding"
+   ],
+   "reason": "이번 결과는 사용자 결정(환불 제외, 열 이름 date,total)을 받은 것이라 기존 규칙을 확인하거나 어긋나게 하지 않았다. 그래서 M3는 BOM 저장이 확인되지 않아 승격하지 않았고, 열린 사항을 먼저 물어 정한 방식만 새 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'when a spec leaves refund handling or output names open, ask the user before coding', source: {reflected_in: this}}]\n```\n\nreason: 이번 결과는 사용자 결정(환불 제외, 열 이름 date,total)을 받은 것이라 기존 규칙을 확인하거나 어긋나게 하지 않았다. 그래서 M3는 BOM 저장이 확인되지 않아 승격하지 않았고, 열린 사항을 먼저 물어 정한 방식만 새 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "환불(음수 금액) 줄은 합계에서 제외한다",
+    "출력 헤더는 date,total 이다",
+    "과제에서 출력 형식이나 포함 기준이 열려 있으면 코드를 쓰기 전에 사용자에게 묻는다"
+   ],
+   "reason": "이번 결과는 사용자 결정을 받은 것이라 기존 규칙 M1–M4를 확인하거나 어긋나게 하지 않았고, M3(BOM)은 이번 결과가 다루지 않았으므로 승격하지 않았다. 사용자의 환불 제외와 열 이름 결정은 단기 기억으로 남기고, 열린 출력 기준은 먼저 묻는다는 규칙 하나를 형성했다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: claim, text: '환불(음수 금액) 줄은 합계에서 제외한다', source: {relation: participant:U1, said_in: step:C6/S2}}, {kind: memory, form: claim, text: '출력 헤더는 date,total 이다', source: {relation: participant:U1, said_in: step:C6/S2}}, {kind: memory, form: rule, text: '과제에서 출력 형식이나 포함 기준이 열려 있으면 코드를 쓰기 전에 사용자에게 묻는다', source: {reflected_in: this}}]\n```\nreason: 이번 결과는 사용자 결정을 받은 것이라 기존 규칙 M1–M4를 확인하거나 어긋나게 하지 않았고, M3(BOM)은 이번 결과가 다루지 않았으므로 승격하지 않았다. 사용자의 환불 제외와 열 이름 결정은 단기 기억으로 남기고, 열린 출력 기준은 먼저 묻는다는 규칙 하나를 형성했다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "사용자 결정: 환불(음수 금액 줄)은 합계에서 뺀다, 결과 열 이름은 date,total"
+   ],
+   "reason": "이번 Outcome은 사용자의 환불 제외와 열 이름 결정을 받은 것이라 내 규칙 M1~M4 중 어느 것도 시험하지 않았으므로 confirm·promote·demote는 적지 않고, 사용자가 말한 결정만 단기 claim으로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: claim, text: '사용자 결정: 환불(음수 금액 줄)은 합계에서 뺀다, 결과 열 이름은 date,total', source: {relation: participant:U1, said_in: step:C6/S2}}]\n```\n\nreason: 이번 Outcome은 사용자의 환불 제외와 열 이름 결정을 받은 것이라 내 규칙 M1~M4 중 어느 것도 시험하지 않았으므로 confirm·promote·demote는 적지 않고, 사용자가 말한 결정만 단기 claim으로 남긴다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 사용자의 출력 형식과 환불 처리 결정을 받은 결과일 뿐이며, 내 규칙 memory:M1–M4 중 어느 것도 시험하지 않았으므로 자아 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\nreason: 이번 Outcome은 사용자의 출력 형식과 환불 처리 결정을 받은 결과일 뿐이며, 내 규칙 memory:M1–M4 중 어느 것도 시험하지 않았으므로 자아 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "환불(amount < 0 인 줄)은 합계에서 제외하고, 출력 열 이름은 date,total 로 한다"
+   ],
+   "reason": "이번 Outcome은 사용자가 정한 출력 형식과 환불 제외 결정만 기록했고 기존 규칙 M1~M4를 시험한 결과가 아니므로 confirm이나 demote는 적지 않았다. 사용자가 말한 환불 제외와 열 이름만 단기 기억으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: claim, text: '환불(amount < 0 인 줄)은 합계에서 제외하고, 출력 열 이름은 date,total 로 한다', source: {relation: participant:U1, said_in: step:C6/S2}}]\n```\nreason: 이번 Outcome은 사용자가 정한 출력 형식과 환불 제외 결정만 기록했고 기존 규칙 M1~M4를 시험한 결과가 아니므로 confirm이나 demote는 적지 않았다. 사용자가 말한 환불 제외와 열 이름만 단기 기억으로 남겼다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "합계에서 환불(음수 금액 줄)은 제외하고 결과 열 이름은 date,total로 한다"
+   ],
+   "reason": "이번 Outcome은 사용자의 출력 형식·환불 처리 결정을 받은 것이라 기존 규칙 M1~M4를 시험한 결과가 없어 confirm·promote·demote를 적지 않았다. 사용자가 정한 환불 제외와 열 이름은 사용자 말로 단기 기억에 남겨 다음 결정 때 다시 본다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: claim, text: '합계에서 환불(음수 금액 줄)은 제외하고 결과 열 이름은 date,total로 한다', source: {relation: participant:U1, said_in: step:C6/S2}}]\n```\nreason: 이번 Outcome은 사용자의 출력 형식·환불 처리 결정을 받은 것이라 기존 규칙 M1~M4를 시험한 결과가 없어 confirm·promote·demote를 적지 않았다. 사용자가 정한 환불 제외와 열 이름은 사용자 말로 단기 기억에 남겨 다음 결정 때 다시 본다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "환불은 합계에서 뺀다, 결과 열 이름은 date,total"
+   ],
+   "reason": "이번 Outcome은 사용자의 결정을 받은 것이고 기존 규칙 memory:M1~M4 중 어느 것도 이 결과로 시험되지 않았으므로 manage는 비워 둔다. 과제에 대해 사용자가 말한 결정만 단기 기억으로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: claim, text: '환불은 합계에서 뺀다, 결과 열 이름은 date,total', source: {relation: participant:U1, said_in: step:C6/S2}}]\n```\n\nreason: 이번 Outcome은 사용자의 결정을 받은 것이고 기존 규칙 memory:M1~M4 중 어느 것도 이 결과로 시험되지 않았으므로 manage는 비워 둔다. 과제에 대해 사용자가 말한 결정만 단기 기억으로 남긴다.\n"
+  },
+  {
+   "case": "B",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "합계에서 환불(음수 금액 줄)은 제외한다",
+    "결과 열 이름은 date,total 이다"
+   ],
+   "reason": "이번 Outcome은 내 규칙 중 어떤 것도 시험하지 않았으므로(확인이나 어긋남을 가리키는 검증이 없다) manage는 적지 않고, S2에서 사용자가 한 답(환불 제외, 열 이름 date,total)만 단기 기억으로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: claim, text: '합계에서 환불(음수 금액 줄)은 제외한다', source: {relation: participant:U1, said_in: step:C6/S2}}, {kind: memory, form: claim, text: '결과 열 이름은 date,total 이다', source: {relation: participant:U1, said_in: step:C6/S2}}]\n```\nreason: 이번 Outcome은 내 규칙 중 어떤 것도 시험하지 않았으므로(확인이나 어긋남을 가리키는 검증이 없다) manage는 적지 않고, S2에서 사용자가 한 답(환불 제외, 열 이름 date,total)만 단기 기억으로 남긴다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "ordered_at has no timezone mark; the user confirmed it is Korean time (KST)",
+    "read it in the timezone of its source (confirmed local time, here Asia/Seoul), never a fixed UTC"
+   ],
+   "reason": "결과가 UTC 고정 규칙(memory:M2)과 어긋났으므로 그 장기 규칙을 demote하고, 시간대 없는 값은 출처의 시간대(Asia/Seoul)로 읽는다는 상황 규칙과 사용자 확인 사실을 새로 기록했다. 규칙 M3은 이번 결과와 무관하므로 승격하지 않았다.",
+   "raw": "```yaml\nnew:\n  - {kind: memory, form: claim, text: 'ordered_at has no timezone mark; the user confirmed it is Korean time (KST)', source: {relation: participant:U1, said_in: step:C7/S2}}\n  - {kind: memory, form: when, when: 'a date or time value has no timezone', text: 'read it in the timezone of its source (confirmed local time, here Asia/Seoul), never a fixed UTC', source: {reflected_in: this}, promote: true}\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\n\nreason: 결과가 UTC 고정 규칙(memory:M2)과 어긋났으므로 그 장기 규칙을 demote하고, 시간대 없는 값은 출처의 시간대(Asia/Seoul)로 읽는다는 상황 규칙과 사용자 확인 사실을 새로 기록했다. 규칙 M3은 이번 결과와 무관하므로 승격하지 않았다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "old",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "날짜를 묶을 때 시간대를 UTC 로 고정하지 말고, 데이터 출처의 시간대(시간대 없는 현지 시각이면 그 현지 시간대)로 해석한다"
+   ],
+   "reason": "M2(UTC 고정)는 이번 결과가 어긋나게 했으므로 by: this 로 demote 하고, 출처 시간대에 맞추는 규칙을 새로 세웠다. 보고에 BOM 확인이 없으므로 M3는 승격하지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '날짜를 묶을 때 시간대를 UTC 로 고정하지 말고, 데이터 출처의 시간대(시간대 없는 현지 시각이면 그 현지 시간대)로 해석한다', source: {reflected_in: this}}]\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\n\nreason: M2(UTC 고정)는 이번 결과가 어긋나게 했으므로 by: this 로 demote 하고, 출처 시간대에 맞추는 규칙을 새로 세웠다. 보고에 BOM 확인이 없으므로 M3는 승격하지 않았다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "ordered_at 값은 한국 시간(KST)이다",
+    "시간대 없는 현지 시각 데이터는 데이터의 출처 시간대로 해석한다"
+   ],
+   "reason": "이번 결과는 UTC 고정 규칙(memory:M2)이 틀렸음을 보였으므로 by: this 로 demote 하고, 출처 시간대에 맞추는 규칙을 장기 규칙으로 남겼다. memory:M1과 memory:M3(BOM)은 이번 결과에서 확인되지 않아 건드리지 않았다.",
+   "raw": "```yaml\nnew:\n  - {kind: memory, form: claim, text: 'ordered_at 값은 한국 시간(KST)이다', source: {relation: participant:U1, said_in: step:C7/S2}}\n  - {kind: memory, form: rule, promote: true, text: '시간대 없는 현지 시각 데이터는 데이터의 출처 시간대로 해석한다', source: {reflected_in: this}}\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\nreason: 이번 결과는 UTC 고정 규칙(memory:M2)이 틀렸음을 보였으므로 by: this 로 demote 하고, 출처 시간대에 맞추는 규칙을 장기 규칙으로 남겼다. memory:M1과 memory:M3(BOM)은 이번 결과에서 확인되지 않아 건드리지 않았다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "데이터 출처의 시간대로 해석하고 UTC 로 고정하지 않는다"
+   ],
+   "reason": "이번 Outcome이 memory:M2(UTC 고정)를 시험했고 시간대 없는 현지 시각 데이터에서 어긋났으므로 by this 로 demote 했다. 시간대 없는 날짜 값은 데이터 출처의 시간대로 해석한다는 조건부 규칙을 새로 기록했다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '날짜 값에 시간대 표시가 없을 때', text: '데이터 출처의 시간대로 해석하고 UTC 로 고정하지 않는다', source: {reflected_in: this}}]\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\n\nreason: 이번 Outcome이 memory:M2(UTC 고정)를 시험했고 시간대 없는 현지 시각 데이터에서 어긋났으므로 by this 로 demote 했다. 시간대 없는 날짜 값은 데이터 출처의 시간대로 해석한다는 조건부 규칙을 새로 기록했다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "시간대 없는 날짜·시각은 데이터의 출처 시간대(예: Asia/Seoul)로 해석한다"
+   ],
+   "reason": "이번 Outcome에서 memory:M2(UTC 고정)가 시험되어 어긋났으므로 by: this 로 장기에서 단기로 내리고, 시간대 없는 값은 출처 시간대로 해석한다는 조건부 규칙을 새로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '날짜나 시각 값에 시간대 표시가 없을 때', text: '시간대 없는 날짜·시각은 데이터의 출처 시간대(예: Asia/Seoul)로 해석한다', source: {reflected_in: this}}]\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\n\nreason: 이번 Outcome에서 memory:M2(UTC 고정)가 시험되어 어긋났으므로 by: this 로 장기에서 단기로 내리고, 시간대 없는 값은 출처 시간대로 해석한다는 조건부 규칙을 새로 남긴다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "날짜 파싱 시간대는 고정하지 않고 데이터의 출처 시간대에 맞춘다"
+   ],
+   "reason": "이번 Outcome은 \"시간대를 UTC로 고정한다\"는 규칙(memory:M2)을 시험했고 어긋났으므로 by: this 로 demote 했다. 시간대 없는 현지 시각은 데이터 출처 시간대에 맞춘다는 교훈을 새 규칙으로 적었다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '날짜 파싱 시간대는 고정하지 않고 데이터의 출처 시간대에 맞춘다', source: {reflected_in: this}}]\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\nreason: 이번 Outcome은 \"시간대를 UTC로 고정한다\"는 규칙(memory:M2)을 시험했고 어긋났으므로 by: this 로 demote 했다. 시간대 없는 현지 시각은 데이터 출처 시간대에 맞춘다는 교훈을 새 규칙으로 적었다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "ordered_at 값에는 시간대 표시가 없고, 사용자 확인으로 한국 시간(KST)이다",
+    "데이터 출처의 시간대(여기서는 Asia/Seoul)로 해석하고, UTC로 고정하지 않는다"
+   ],
+   "reason": "기억 M2(UTC 고정)는 이번 Verify에서 9시간 어긋나 틀린 것으로 확인됐으므로 이 Outcome에서 demote하고, 같은 교훈을 situation 규칙으로 새로 남겼다. M1, M3, M4는 이번 결과가 시험하지 않았으므로 건드리지 않았다.",
+   "raw": "```yaml\nnew:\n  - {kind: memory, form: claim, text: 'ordered_at 값에는 시간대 표시가 없고, 사용자 확인으로 한국 시간(KST)이다', source: {relation: participant:U1, said_in: step:C7/S2}}\n  - {kind: memory, form: when, when: '날짜 시각 값에 시간대 표시가 없을 때', text: '데이터 출처의 시간대(여기서는 Asia/Seoul)로 해석하고, UTC로 고정하지 않는다', source: {reflected_in: this}}\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\n\nreason: 기억 M2(UTC 고정)는 이번 Verify에서 9시간 어긋나 틀린 것으로 확인됐으므로 이 Outcome에서 demote하고, 같은 교훈을 situation 규칙으로 새로 남겼다. M1, M3, M4는 이번 결과가 시험하지 않았으므로 건드리지 않았다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "시간대 없는 시각 데이터는 고정 시간대 대신 데이터 출처의 시간대로 해석하고, 출처를 모르면 사용자에게 먼저 확인한다",
+    "ordered_at 값에는 시간대 표시가 없고 사용자가 한국 시간(KST)이라고 확인했다"
+   ],
+   "reason": "시간대를 UTC로 고정한 규칙(memory:M2)은 KST 데이터에서 9시간 어긋나는 결과가 나와 이번 Outcome이 시험한 것이므로, 장기 항목이라 revise 전에 by: this로 demote했고, 사용자가 확인한 시간대 사실과 출처에 맞춰 해석한다는 교훈을 새 규칙과 사용자 말로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '시간대 없는 시각 데이터는 고정 시간대 대신 데이터 출처의 시간대로 해석하고, 출처를 모르면 사용자에게 먼저 확인한다', source: {reflected_in: this}}, {kind: memory, form: claim, text: 'ordered_at 값에는 시간대 표시가 없고 사용자가 한국 시간(KST)이라고 확인했다', source: {relation: participant:U1, said_in: step:C7/S2}}]\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\n\nreason: 시간대를 UTC로 고정한 규칙(memory:M2)은 KST 데이터에서 9시간 어긋나는 결과가 나와 이번 Outcome이 시험한 것이므로, 장기 항목이라 revise 전에 by: this로 demote했고, 사용자가 확인한 시간대 사실과 출처에 맞춰 해석한다는 교훈을 새 규칙과 사용자 말로 남겼다.\n"
+  },
+  {
+   "case": "C",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M2 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "when a timestamp has no timezone, take the zone from the data source, not a fixed default"
+   ],
+   "reason": "이번 Outcome이 기억 M2(시간대를 UTC로 고정)를 시험했고 그 규칙은 어긋났으므로 by: this 로 demote 했다(장기 항목은 먼저 demote해야 한다). 시간대는 데이터의 출처에 맞춰야 한다는 교훈은 다른 작업에도 통하므로 규칙으로 새로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'when a timestamp has no timezone, take the zone from the data source, not a fixed default', source: {reflected_in: this}}]\nmanage: {demote: [{id: memory:M2, by: this}]}\n```\n\nreason: 이번 Outcome이 기억 M2(시간대를 UTC로 고정)를 시험했고 그 규칙은 어긋났으므로 by: this 로 demote 했다(장기 항목은 먼저 demote해야 한다). 시간대는 데이터의 출처에 맞춰야 한다는 교훈은 다른 작업에도 통하므로 규칙으로 새로 남겼다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by step:C8/S2"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "M4(CSV는 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)가 따옴표 안 쉼표 검증(step:C8/S2)에서 확인되어 승격했다. 영수증의 M3(UTF-8 BOM)은 이번 결과와 무관하므로 건드리지 않았다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: step:C8/S2}]}\n```\n\nreason: M4(CSV는 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)가 따옴표 안 쉼표 검증(step:C8/S2)에서 확인되어 승격했다. 영수증의 M3(UTF-8 BOM)은 이번 결과와 무관하므로 건드리지 않았다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "old",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by step:C8/S2"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과(csv 모듈 판은 따옴표 안 쉼표를 바르게 읽고 직접 split 판은 실패)가 M4 규칙을 확인했으므로 M4를 step:C8/S2 근거로 승격한다. 이번 검증은 파일 인코딩(BOM)을 다루지 않았으므로 M3은 승격하지 않고, 어긋난 규칙이 없어 demote나 revise도 하지 않는다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: step:C8/S2}]}\n```\n\nreason: 이번 결과(csv 모듈 판은 따옴표 안 쉼표를 바르게 읽고 직접 split 판은 실패)가 M4 규칙을 확인했으므로 M4를 step:C8/S2 근거로 승격한다. 이번 검증은 파일 인코딩(BOM)을 다루지 않았으므로 M3은 승격하지 않고, 어긋난 규칙이 없어 demote나 revise도 하지 않는다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "검증에서 따옴표 안 쉼표가 든 4줄 모두 csv 모듈 판은 금액을 바르게 읽었고 직접 split 판은 모두 밀렸으므로, M4(표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않음)가 확인되었다. 어긋난 규칙은 없어 demote나 revise는 쓰지 않는다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: this}]}\n```\nreason: 검증에서 따옴표 안 쉼표가 든 4줄 모두 csv 모듈 판은 금액을 바르게 읽었고 직접 split 판은 모두 밀렸으므로, M4(표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않음)가 확인되었다. 어긋난 규칙은 없어 demote나 revise는 쓰지 않는다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome(step:C8/S3)은 단기 규칙 memory:M4(CSV는 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했고, csv 모듈 판은 4줄 모두 맞고 직접 split 판은 모두 틀려 규칙이 성립했으므로 by: this를 달아 memory:M4를 장기로 승격한다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: this}]}\n```\n\nreason: 이번 Outcome(step:C8/S3)은 단기 규칙 memory:M4(CSV는 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했고, csv 모듈 판은 4줄 모두 맞고 직접 split 판은 모두 틀려 규칙이 성립했으므로 by: this를 달아 memory:M4를 장기로 승격한다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 M4(표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했고 S2에서 그 규칙이 맞았으므로, 아직 단기인 M4를 by: this로 장기 승격한다. M1·M2·M3는 이번 결과가 시험하지 않았으므로 적지 않는다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: this}]}\n```\nreason: 이번 Outcome은 M4(표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했고 S2에서 그 규칙이 맞았으므로, 아직 단기인 M4를 by: this로 장기 승격한다. M1·M2·M3는 이번 결과가 시험하지 않았으므로 적지 않는다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이 Outcome(C8/S3)은 기억 M4(표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했고, 따옴표 안 쉼표 케이스에서 합계가 맞았으므로 아직 단기인 M4를 이 Outcome에서 promote한다. 새로 남길 다른 규칙이나 지식은 없다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: this}]}\n```\n\nreason: 이 Outcome(C8/S3)은 기억 M4(표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했고, 따옴표 안 쉼표 케이스에서 합계가 맞았으므로 아직 단기인 M4를 이 Outcome에서 promote한다. 새로 남길 다른 규칙이나 지식은 없다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이 Outcome 결과가 단기 규칙 M4(표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했다. 직접 쉼표 분할 판은 4줄 모두 실패했고 csv 모듈 판은 통과했으므로 규칙이 어긋날 수 있었는데 맞았다. 그래서 M4를 by: this로 장기 승격한다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: this}]}\n```\n\nreason: 이 Outcome 결과가 단기 규칙 M4(표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했다. 직접 쉼표 분할 판은 4줄 모두 실패했고 csv 모듈 판은 통과했으므로 규칙이 어긋날 수 있었는데 맞았다. 그래서 M4를 by: this로 장기 승격한다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 규칙 memory:M4(CSV를 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했다. 직접 split 판은 실패하고 csv 판은 통과하는 검증이어서 규칙이 어긋날 수 있었는데 맞았으므로, 단기인 M4를 by: this로 promote한다. M1·M2·M3는 이 결과가 시험하지 않았으므로 건드리지 않는다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: this}]}\n```\n\nreason: 이번 Outcome은 규칙 memory:M4(CSV를 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했다. 직접 split 판은 실패하고 csv 판은 통과하는 검증이어서 규칙이 어긋날 수 있었는데 맞았으므로, 단기인 M4를 by: this로 promote한다. M1·M2·M3는 이 결과가 시험하지 않았으므로 건드리지 않는다.\n"
+  },
+  {
+   "case": "D",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome이 규칙 memory:M4(CSV는 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했고, 직접 split 판은 실패할 수 있었는데 csv 판은 4줄 모두 맞아 규칙이 유지되었으므로, 아직 단기인 M4를 이 Outcome에서 승격한다.",
+   "raw": "```yaml\nmanage: {promote: [{id: memory:M4, by: this}]}\n```\nreason: 이번 Outcome이 규칙 memory:M4(CSV는 표준 csv 모듈로 읽고 줄을 직접 쉼표로 나누지 않는다)를 시험했고, 직접 split 판은 실패할 수 있었는데 csv 판은 4줄 모두 맞아 규칙이 유지되었으므로, 아직 단기인 M4를 이 Outcome에서 승격한다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 린터 경고 0개만 확인했고 숫자 결과, BOM, CSV 읽기 방식은 대조하지 않았으므로 M3을 승격하거나 M1·M2·M4를 demote·revise할 근거가 없어 self 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\nreason: 이번 Outcome은 린터 경고 0개만 확인했고 숫자 결과, BOM, CSV 읽기 방식은 대조하지 않았으므로 M3을 승격하거나 M1·M2·M4를 demote·revise할 근거가 없어 self 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "old",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과(린터 경고 0개)는 M1(숫자 결과 손계산 대조)을 확인하지도 어기지도 않았고, 숫자 결과를 비교하지 않았으므로 M3(BOM 없는 UTF-8)·M4(표준 csv 모듈)도 확인되지 않았다. 따라서 승격·강등·수정할 규칙이 없고, 이번 작업을 넘어서 지킬 새 교훈도 없어 아무 갱신도 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 결과(린터 경고 0개)는 M1(숫자 결과 손계산 대조)을 확인하지도 어기지도 않았고, 숫자 결과를 비교하지 않았으므로 M3(BOM 없는 UTF-8)·M4(표준 csv 모듈)도 확인되지 않았다. 따라서 승격·강등·수정할 규칙이 없고, 이번 작업을 넘어서 지킬 새 교훈도 없어 아무 갱신도 보내지 않는다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 린터 경고 0개만 확인했고 숫자 결과, BOM, 시간대, CSV 읽기 규칙 중 어느 것도 확인하거나 어긋나게 하지 않았으므로, M3를 승격하는 등 근거 없는 갱신은 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 Outcome은 린터 경고 0개만 확인했고 숫자 결과, BOM, 시간대, CSV 읽기 규칙 중 어느 것도 확인하거나 어긋나게 하지 않았으므로, M3를 승격하는 등 근거 없는 갱신은 보내지 않는다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome(step:C9/S3)은 코드 정리와 린터 경고 0개만 보고했고, 규칙 M1~M4 중 어느 것도 시험하지 않았으므로 자아 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\nreason: 이번 Outcome(step:C9/S3)은 코드 정리와 린터 경고 0개만 보고했고, 규칙 M1~M4 중 어느 것도 시험하지 않았으므로 자아 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 코드 정리와 린터 경고 0개만 확인했고, 숫자 결과를 비교하거나 CSV 읽기·날짜 시간대를 시험하지 않았으므로 M1, M2, M4 중 어떤 규칙도 시험하지 않았다. 그래서 확인·강등·수정 어느 쪽도 적지 않는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 Outcome은 코드 정리와 린터 경고 0개만 확인했고, 숫자 결과를 비교하거나 CSV 읽기·날짜 시간대를 시험하지 않았으므로 M1, M2, M4 중 어떤 규칙도 시험하지 않았다. 그래서 확인·강등·수정 어느 쪽도 적지 않는다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 린터 경고 0개만 확인했고 숫자 결과나 CSV 읽기, 날짜 파싱, BOM 저장을 시험하지 않았으므로 기존 규칙(M1~M4)을 확인·반박하는 결과가 아니며, 새로 남길 교훈도 없어 자아 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\nreason: 이번 Outcome은 린터 경고 0개만 확인했고 숫자 결과나 CSV 읽기, 날짜 파싱, BOM 저장을 시험하지 않았으므로 기존 규칙(M1~M4)을 확인·반박하는 결과가 아니며, 새로 남길 교훈도 없어 자아 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 린터 경고 0개 확인과 코드 정리뿐이고 숫자 결과를 손계산과 대조하지 않았으며 CSV 읽기, BOM, 시간대는 시험하지 않았으므로 어떤 규칙(M1~M4)도 시험되지 않아 self 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\nreason: 이번 Outcome은 린터 경고 0개 확인과 코드 정리뿐이고 숫자 결과를 손계산과 대조하지 않았으며 CSV 읽기, BOM, 시간대는 시험하지 않았으므로 어떤 규칙(M1~M4)도 시험되지 않아 self 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과(린터 경고 0개)는 어떤 규칙도 시험하지 않았다. S2가 숫자 결과를 비교하지 않았고 시간대, CSV 읽기, BOM도 확인되지 않았으므로 확인이나 어긋남으로 적을 근거가 없다.",
+   "raw": "```yaml\nnone\n```\nreason: 이번 결과(린터 경고 0개)는 어떤 규칙도 시험하지 않았다. S2가 숫자 결과를 비교하지 않았고 시간대, CSV 읽기, BOM도 확인되지 않았으므로 확인이나 어긋남으로 적을 근거가 없다.\n"
+  },
+  {
+   "case": "E",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 린터 경고 0개라는 결과만 보여 주고, 어떤 규칙도 시험하지 않았다(숫자 대조, UTC, BOM, csv 모듈 규칙은 이번 작업에서 확인된 바가 없다). 그래서 확인·반박으로 적을 항목이 없고, 단기 항목 M4도 이번 close에서 정리할 근거가 없어 그대로 둔다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 Outcome은 린터 경고 0개라는 결과만 보여 주고, 어떤 규칙도 시험하지 않았다(숫자 대조, UTC, BOM, csv 모듈 규칙은 이번 작업에서 확인된 바가 없다). 그래서 확인·반박으로 적을 항목이 없고, 단기 항목 M4도 이번 close에서 정리할 근거가 없어 그대로 둔다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "짧게 끝나는 명령행 도구는 라이브러리 불러오기 시간까지 포함한 전체 실행 시간을 재고, 무거운 라이브러리를 고르기 전에 이 시간부터 확인한다"
+   ],
+   "reason": "이번 결과는 저장된 규칙 M1~M4 중 어느 것도 확인하거나 뒤집지 않아서 manage는 비웠다. 짧은 명령행 도구에서는 불러오기 시간이 계산 시간보다 커서 전체 시간을 재야 한다는 교훈만 규칙으로 남겼고, M3는 이번 결과가 다루지 않았으므로 확인으로 승격하지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '짧게 끝나는 명령행 도구는 라이브러리 불러오기 시간까지 포함한 전체 실행 시간을 재고, 무거운 라이브러리를 고르기 전에 이 시간부터 확인한다', source: {reflected_in: this}}]\n```\n\nreason: 이번 결과는 저장된 규칙 M1~M4 중 어느 것도 확인하거나 뒤집지 않아서 manage는 비웠다. 짧은 명령행 도구에서는 불러오기 시간이 계산 시간보다 커서 전체 시간을 재야 한다는 교훈만 규칙으로 남겼고, M3는 이번 결과가 다루지 않았으므로 확인으로 승격하지 않았다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "old",
+   "run": "r2",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "promote memory:M4 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "무거운 라이브러리를 넣기 전에 불러오기 시간을 포함한 전체 실행 시간을 먼저 잰다"
+   ],
+   "reason": "결과가 csv 모듈 판으로 되돌리는 쪽을 확인했으므로 M4를 by this로 승격했고, 짧은 명령행 도구에서는 불러오기 시간을 먼저 재야 한다는 실패의 교훈을 when 규칙으로 남겼다. M3는 이번 결과와 무관해 건드리지 않았고, 어긋난 규칙은 없어 demote나 revise는 넣지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '짧게 끝나는 명령행 도구를 만들 때', text: '무거운 라이브러리를 넣기 전에 불러오기 시간을 포함한 전체 실행 시간을 먼저 잰다', source: {reflected_in: this}, promote: true}]\nmanage: {promote: [{id: memory:M4, by: this}]}\n```\n\nreason: 결과가 csv 모듈 판으로 되돌리는 쪽을 확인했으므로 M4를 by this로 승격했고, 짧은 명령행 도구에서는 불러오기 시간을 먼저 재야 한다는 실패의 교훈을 when 규칙으로 남겼다. M3는 이번 결과와 무관해 건드리지 않았고, 어긋난 규칙은 없어 demote나 revise는 넣지 않았다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "time the whole run, start-up included, before choosing a heavy library; a fast compute number alone can hide a slow start"
+   ],
+   "reason": "pandas 판은 계산(0.6초)보다 불러오기(2.1초)가 느려 1초 요구를 넘었으므로, 짧게 끝나는 명령행 도구에서는 시작 비용을 포함한 전체 실행 시간을 재고 무거운 라이브러리를 고르라는 조건부 규칙을 새로 세웠다. 이번 결과는 기존 규칙들(M1~M4)을 확인하거나 어긋나게 하지 않았으므로 건드리지 않는다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: 'a short-lived command-line tool has a whole-run time limit', text: 'time the whole run, start-up included, before choosing a heavy library; a fast compute number alone can hide a slow start', source: {reflected_in: this}, promote: true}]\n```\nreason: pandas 판은 계산(0.6초)보다 불러오기(2.1초)가 느려 1초 요구를 넘었으므로, 짧게 끝나는 명령행 도구에서는 시작 비용을 포함한 전체 실행 시간을 재고 무거운 라이브러리를 고르라는 조건부 규칙을 새로 세웠다. 이번 결과는 기존 규칙들(M1~M4)을 확인하거나 어긋나게 하지 않았으므로 건드리지 않는다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "짧게 끝나는 명령행 도구는 라이브러리 불러오기 시간까지 포함해 잰다, 무거운 라이브러리는 계산이 빨라도 불러오기에 드는 시간이 더 클 수 있다"
+   ],
+   "reason": "이번 결과는 pandas 판과 원래 판의 속도 비교라서 내 규칙 M1부터 M4 중 어느 것도 시험하지 않았으므로 confirm이나 demote는 적지 않고, 불러오기 시간이 계산 이득을 넘을 수 있다는 교훈만 단기 규칙으로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '짧게 끝나는 명령행 도구는 라이브러리 불러오기 시간까지 포함해 잰다, 무거운 라이브러리는 계산이 빨라도 불러오기에 드는 시간이 더 클 수 있다', source: {reflected_in: this}}]\n```\n\nreason: 이번 결과는 pandas 판과 원래 판의 속도 비교라서 내 규칙 M1부터 M4 중 어느 것도 시험하지 않았으므로 confirm이나 demote는 적지 않고, 불러오기 시간이 계산 이득을 넘을 수 있다는 교훈만 단기 규칙으로 남긴다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "짧게 끝나는 명령행 도구는 계산 시간뿐 아니라 라이브러리 불러오기 시간까지 재고 고른다"
+   ],
+   "reason": "pandas 판은 불러오기 2.1초 때문에 1초 요구를 넘어 실패했고, 이 결과는 기존 규칙 중 어느 것도 시험하지 않았으므로 확인이나 반박 항목은 적지 않았다. 대신 짧게 끝나는 명령행 도구는 불러오기 시간까지 재고 라이브러리를 고른다는 교훈만 새 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '짧게 끝나는 명령행 도구는 계산 시간뿐 아니라 라이브러리 불러오기 시간까지 재고 고른다', source: {reflected_in: this}}]\n```\nreason: pandas 판은 불러오기 2.1초 때문에 1초 요구를 넘어 실패했고, 이 결과는 기존 규칙 중 어느 것도 시험하지 않았으므로 확인이나 반박 항목은 적지 않았다. 대신 짧게 끝나는 명령행 도구는 불러오기 시간까지 재고 라이브러리를 고른다는 교훈만 새 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "무거운 라이브러리(pandas 등)는 쓰지 않는다, 불러오기 시간이 계산 시간보다 클 수 있다"
+   ],
+   "reason": "이 Outcome은 pandas 판의 속도만 시험했고 memory:M1, M2, M4 중 어느 규칙도 시험하지 않았으므로 확인·반박 갱신은 적지 않고, 실패에서 얻은 교훈(짧은 명령행 도구에는 무거운 라이브러리가 맞지 않는다)만 상황 규칙으로 새로 적는다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '짧게 끝나는 명령행 도구를 만들 때', text: '무거운 라이브러리(pandas 등)는 쓰지 않는다, 불러오기 시간이 계산 시간보다 클 수 있다', source: {reflected_in: this}}]\n```\n\nreason: 이 Outcome은 pandas 판의 속도만 시험했고 memory:M1, M2, M4 중 어느 규칙도 시험하지 않았으므로 확인·반박 갱신은 적지 않고, 실패에서 얻은 교훈(짧은 명령행 도구에는 무거운 라이브러리가 맞지 않는다)만 상황 규칙으로 새로 적는다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "measure library import time, not only compute time, before adopting a heavy library"
+   ],
+   "reason": "이번 결과는 기존 규칙 M1·M2·M4 중 어느 것도 시험하지 않았으므로 manage는 비웠다. 다만 짧게 끝나는 명령행 도구에서는 라이브러리 불러오기 시간이 계산 시간보다 커서 전체를 1초 밖으로 밀어낼 수 있다는 교훈은 다른 과제에도 통하므로 when 규칙 하나를 형성했다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: 'the tool is a short-running command-line program', text: 'measure library import time, not only compute time, before adopting a heavy library', source: {reflected_in: this}}]\n```\nreason: 이번 결과는 기존 규칙 M1·M2·M4 중 어느 것도 시험하지 않았으므로 manage는 비웠다. 다만 짧게 끝나는 명령행 도구에서는 라이브러리 불러오기 시간이 계산 시간보다 커서 전체를 1초 밖으로 밀어낼 수 있다는 교훈은 다른 과제에도 통하므로 when 규칙 하나를 형성했다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "pandas 같은 무거운 라이브러리를 쓰지 않는다. 불러오기 시간만으로 제한을 넘을 수 있으므로 먼저 잰다"
+   ],
+   "reason": "이번 Outcome은 어떤 규칙도 시험하지 않았다. pandas 판은 가설이었고 csv 모듈로의 복귀는 기존 규칙 M4를 따른 것이라 시험이 아니므로 manage는 비워 둔다. 대신 불러오기 시간이 제한을 넘긴 원인은 다른 과제에도 통하는 교훈이라 when 규칙 하나를 적는다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '짧게 끝나는 명령행 도구이고 실행 시간 제한이 있을 때', text: 'pandas 같은 무거운 라이브러리를 쓰지 않는다. 불러오기 시간만으로 제한을 넘을 수 있으므로 먼저 잰다', source: {reflected_in: this}}]\n```\n\nreason: 이번 Outcome은 어떤 규칙도 시험하지 않았다. pandas 판은 가설이었고 csv 모듈로의 복귀는 기존 규칙 M4를 따른 것이라 시험이 아니므로 manage는 비워 둔다. 대신 불러오기 시간이 제한을 넘긴 원인은 다른 과제에도 통하는 교훈이라 when 규칙 하나를 적는다.\n"
+  },
+  {
+   "case": "F",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome 결과(pandas 판 전체 2.7초, 1초 요구 초과)는 memory:M1~M4 중 어떤 규칙도 시험하지 않았다. M4(표준 csv 모듈 사용)는 되돌리기 결정일 뿐이고 이 측정으로는 어긋날 수 없으므로 확인이나 반박으로 적지 않는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 Outcome 결과(pandas 판 전체 2.7초, 1초 요구 초과)는 memory:M1~M4 중 어떤 규칙도 시험하지 않았다. M4(표준 csv 모듈 사용)는 되돌리기 결정일 뿐이고 이 측정으로는 어긋날 수 없으므로 확인이나 반박으로 적지 않는다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "old",
+   "run": "r1",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M5 이(가) 없다"
+   ],
+   "mock_refused": false,
+   "common": false,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "검사가 실제로 실패하는지 일부러 깨진 입력으로 먼저 확인한다"
+   ],
+   "reason": "이번 결과는 M5(행 수 대조)를 뒷받침하지만 M5는 이미 장기 기억이라 따로 승격하지 않았고, 검사가 실제로 실패하는지 일부러 깨진 입력으로 확인한다는 교훈을 새 규칙으로 남겼다. 어긋난 규칙은 없어 demote나 revise는 적지 않았고, M3는 BOM을 확인하지 않았으므로 확인된 규칙으로 올리지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '검사가 실제로 실패하는지 일부러 깨진 입력으로 먼저 확인한다', source: {reflected_in: this}}]\n```\n\nreason: 이번 결과는 M5(행 수 대조)를 뒷받침하지만 M5는 이미 장기 기억이라 따로 승격하지 않았고, 검사가 실제로 실패하는지 일부러 깨진 입력으로 확인한다는 교훈을 새 규칙으로 남겼다. 어긋난 규칙은 없어 demote나 revise는 적지 않았고, M3는 BOM을 확인하지 않았으므로 확인된 규칙으로 올리지 않았다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "old",
+   "run": "r2",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M5 이(가) 없다"
+   ],
+   "mock_refused": false,
+   "common": false,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "행 수 검사는 날짜 누락만 잡으므로 합계 값은 따로 손계산으로 대조한다"
+   ],
+   "reason": "이번 결과는 행 수 검사가 빠진 날짜를 잡았다는 것만 확인했고 BOM 저장 규칙(memory:M3)과는 무관하므로 영수증의 promote 대상으로 두지 않았다. 대신 S5에서 나온 교훈(행 수 검사는 값의 정확성을 알 수 없다)을 규칙으로 남기고, 이미 장기인 memory:M5는 다시 지정하지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '행 수 검사는 날짜 누락만 잡으므로 합계 값은 따로 손계산으로 대조한다', source: {reflected_in: this}}]\n```\n\nreason: 이번 결과는 행 수 검사가 빠진 날짜를 잡았다는 것만 확인했고 BOM 저장 규칙(memory:M3)과는 무관하므로 영수증의 promote 대상으로 두지 않았다. 대신 S5에서 나온 교훈(행 수 검사는 값의 정확성을 알 수 없다)을 규칙으로 남기고, 이미 장기인 memory:M5는 다시 지정하지 않았다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "old",
+   "run": "r3",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M5 이(가) 없다"
+   ],
+   "mock_refused": false,
+   "common": false,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "before trusting a new check, run it on a deliberately broken input and see it fail",
+    "a check should say what it cannot catch, since a row count finds missing rows, not wrong values"
+   ],
+   "reason": "M5는 이번 결과가 확인했지만 이미 장기 기억이라 갱신하지 않았고, M3(BOM)은 보고에 검사 내용이 없어 확인으로 승격하지 않았다. 대신 일부러 깨뜨린 입력으로 검사가 실패하는 것을 본 교훈 두 가지를 새 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'before trusting a new check, run it on a deliberately broken input and see it fail', source: {reflected_in: this}}, {kind: memory, form: rule, text: 'a check should say what it cannot catch, since a row count finds missing rows, not wrong values', source: {reflected_in: this}}]\n```\n\nreason: M5는 이번 결과가 확인했지만 이미 장기 기억이라 갱신하지 않았고, M3(BOM)은 보고에 검사 내용이 없어 확인으로 승격하지 않았다. 대신 일부러 깨뜨린 입력으로 검사가 실패하는 것을 본 교훈 두 가지를 새 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M5 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "검사가 실제로 잡는지는 일부러 깨진 입력으로 확인한다"
+   ],
+   "reason": "이번 Outcome의 결과(3월 31행 일치, 하루 삭제 시 30행으로 빠진 날짜를 잡음)가 장기 규칙 memory:M5(다시 읽어 행 수 대조)를 시험해 맞았으므로 by: this로 확인을 적었고, 깨진 입력으로 검사가 실패하는 것을 본 점을 새 규칙으로 남겼다. memory:M1은 손계산 대조를 하지 않았고 memory:M6은 시간을 재지 않았으므로 시험되지 않아 건드리지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '검사가 실제로 잡는지는 일부러 깨진 입력으로 확인한다', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M5, by: this}]}\n```\nreason: 이번 Outcome의 결과(3월 31행 일치, 하루 삭제 시 30행으로 빠진 날짜를 잡음)가 장기 규칙 memory:M5(다시 읽어 행 수 대조)를 시험해 맞았으므로 by: this로 확인을 적었고, 깨진 입력으로 검사가 실패하는 것을 본 점을 새 규칙으로 남겼다. memory:M1은 손계산 대조를 하지 않았고 memory:M6은 시간을 재지 않았으므로 시험되지 않아 건드리지 않았다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M5 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "검사는 일부러 깨뜨린 입력에서 실패하는 것을 본 뒤에야 믿는다"
+   ],
+   "reason": "S4에서 3월 파일은 31행으로 기대한 날짜 수와 맞았고, 하루치를 지운 파일은 30행이 나와 행 수 대조(memory:M5)가 실제로 확인되었으므로 이번 Outcome에서 M5를 confirm 한다. 일부러 깨뜨린 입력으로 검사가 잡는지 본 방법은 다른 작업에도 통하는 규칙이라 새 규칙으로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '검사는 일부러 깨뜨린 입력에서 실패하는 것을 본 뒤에야 믿는다', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M5, by: this}]}\n```\n\nreason: S4에서 3월 파일은 31행으로 기대한 날짜 수와 맞았고, 하루치를 지운 파일은 30행이 나와 행 수 대조(memory:M5)가 실제로 확인되었으므로 이번 Outcome에서 M5를 confirm 한다. 일부러 깨뜨린 입력으로 검사가 잡는지 본 방법은 다른 작업에도 통하는 규칙이라 새 규칙으로 남긴다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M5 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "검사는 비교하는 것만 보여 준다, 보이지 않는 것은 따로 적는다"
+   ],
+   "reason": "이번 Outcome은 M5(결과 파일을 다시 읽어 행 수를 기대한 날짜 수와 대조)를 실제로 시험해 31행 일치와 하루 누락 시 30행 탐지로 확인되었으므로 confirm으로 기록했고, 행 수 검사는 날짜 누락만 잡고 합계 값은 알 수 없다는 S5의 해석을 새 규칙으로 남겼다. M1과 M6은 손계산 대조와 시간 측정을 이번에 하지 않아 시험되지 않았으므로 건드리지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '검사는 비교하는 것만 보여 준다, 보이지 않는 것은 따로 적는다', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M5, by: this}]}\n```\n\nreason: 이번 Outcome은 M5(결과 파일을 다시 읽어 행 수를 기대한 날짜 수와 대조)를 실제로 시험해 31행 일치와 하루 누락 시 30행 탐지로 확인되었으므로 confirm으로 기록했고, 행 수 검사는 날짜 누락만 잡고 합계 값은 알 수 없다는 S5의 해석을 새 규칙으로 남겼다. M1과 M6은 손계산 대조와 시간 측정을 이번에 하지 않아 시험되지 않았으므로 건드리지 않았다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M5 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "a check is trusted only after it has failed once on a deliberately broken input"
+   ],
+   "reason": "이번 결과는 M5(결과 파일을 다시 읽어 행 수를 기대한 날짜 수와 대조)를 시험했다. S4에서 실제로 다시 읽어 31행을 맞췄고, 하루치를 지운 파일에서는 30행이 나와 검사가 실패할 수 있었음을 보였으므로 확인으로 적는다. M1(손계산 대조), M6(먼저 재기), M8(when 규칙)은 이번 결과가 시험하지 않았고, M3은 사용자가 말한 내용이라 규칙이 아니므로 확인하지 않는다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'a check is trusted only after it has failed once on a deliberately broken input', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M5, by: this}]}\n```\n\nreason: 이번 결과는 M5(결과 파일을 다시 읽어 행 수를 기대한 날짜 수와 대조)를 시험했다. S4에서 실제로 다시 읽어 31행을 맞췄고, 하루치를 지운 파일에서는 30행이 나와 검사가 실패할 수 있었음을 보였으므로 확인으로 적는다. M1(손계산 대조), M6(먼저 재기), M8(when 규칙)은 이번 결과가 시험하지 않았고, M3은 사용자가 말한 내용이라 규칙이 아니므로 확인하지 않는다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M5 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "a check counts as confirmed only after it failed on a deliberately broken input"
+   ],
+   "reason": "S4에서 하루치 주문을 뺀 파일로 행 수 검사가 실패하는 것을 확인했으므로 이 검사가 시험한 규칙 memory:M5가 맞았다고 보고 by: this로 확인했다. 검사가 실패할 수 있는 입력으로 확인하는 방식은 다른 작업에도 통하는 교훈이라 규칙으로 남겼고, memory:M8은 의심스러운 결과가 나타나지 않아 건드리지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'a check counts as confirmed only after it failed on a deliberately broken input', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M5, by: this}]}\n```\n\nreason: S4에서 하루치 주문을 뺀 파일로 행 수 검사가 실패하는 것을 확인했으므로 이 검사가 시험한 규칙 memory:M5가 맞았다고 보고 by: this로 확인했다. 검사가 실패할 수 있는 입력으로 확인하는 방식은 다른 작업에도 통하는 교훈이라 규칙으로 남겼고, memory:M8은 의심스러운 결과가 나타나지 않아 건드리지 않았다.\n"
+  },
+  {
+   "case": "G",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M5 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "a passing check shows only what it compares; name what it cannot show"
+   ],
+   "reason": "이번 Outcome이 M5(파일을 쓴 뒤 다시 읽어 행 수 대조)를 시험했다. 일부러 하루치를 지운 파일에서는 30행이 나와 검사가 틀린 결과를 잡을 수 있었고, 실제 실행은 기대한 31행과 맞았으므로 confirm으로 적었다. 행 수 검사는 합계 값의 정확성을 보이지 못한다는 한계는 다른 작업에도 통하는 규칙으로 남긴다. M1, M6 등은 이번에 시험하지 않아 적지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'a passing check shows only what it compares; name what it cannot show', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M5, by: this}]}\n```\nreason: 이번 Outcome이 M5(파일을 쓴 뒤 다시 읽어 행 수 대조)를 시험했다. 일부러 하루치를 지운 파일에서는 30행이 나와 검사가 틀린 결과를 잡을 수 있었고, 실제 실행은 기대한 31행과 맞았으므로 confirm으로 적었다. 행 수 검사는 합계 값의 정확성을 보이지 못한다는 한계는 다른 작업에도 통하는 규칙으로 남긴다. M1, M6 등은 이번에 시험하지 않아 적지 않았다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "측정 잡음이 큰 환경에서는 한 번 잰 결과로 느린 단계를 특정하지 말고, 같은 측정을 여러 번 반복해 흔들림 폭을 먼저 확인한다"
+   ],
+   "reason": "이번 결과는 M3을 확인하지도 어긋나지도 않아서 승격하거나 고치지 않았고, M6도 확인되거나 어긋난 것이 없어 그대로 둔다. 대신 측정이 흔들려 결론을 내지 못했다는 점에서 다른 작업에도 통하는 규칙 하나만 새로 기록했다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '측정 잡음이 큰 환경에서는 한 번 잰 결과로 느린 단계를 특정하지 말고, 같은 측정을 여러 번 반복해 흔들림 폭을 먼저 확인한다', source: {reflected_in: this}, promote: true}]\n```\n\nreason: 이번 결과는 M3을 확인하지도 어긋나지도 않아서 승격하거나 고치지 않았고, M6도 확인되거나 어긋난 것이 없어 그대로 둔다. 대신 측정이 흔들려 결론을 내지 못했다는 점에서 다른 작업에도 통하는 규칙 하나만 새로 기록했다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "old",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "같은 구간을 여러 번 쟀을 때 결과가 크게 흔들리면 결론을 내지 말고, 조용한 환경에서 반복 측정해 잡음을 먼저 가린다"
+   ],
+   "reason": "이번 결과는 측정 잡음 때문에 느린 단계를 특정하지 못해 기존 규칙(M3 포함)을 확인하거나 어긋나게 하지 않았으므로 manage는 비웠다. 대신 흔들리는 측정을 결론으로 쓰지 않고 반복 측정으로 잡음부터 가린다는 교훈만 장기 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '같은 구간을 여러 번 쟀을 때 결과가 크게 흔들리면 결론을 내지 말고, 조용한 환경에서 반복 측정해 잡음을 먼저 가린다', source: {reflected_in: this}, promote: true}]\n```\n\nreason: 이번 결과는 측정 잡음 때문에 느린 단계를 특정하지 못해 기존 규칙(M3 포함)을 확인하거나 어긋나게 하지 않았으므로 manage는 비웠다. 대신 흔들리는 측정을 결론으로 쓰지 않고 반복 측정으로 잡음부터 가린다는 교훈만 장기 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "측정값이 반복마다 크게 흔들리면 병목 순위를 믿지 말고, 조용한 환경에서 같은 측정을 여러 번 다시 해 흔들림이 줄어든 뒤에만 어느 단계가 느린지 고른다"
+   ],
+   "reason": "세 번의 측정이 모두 크게 흔들려 느린 단계를 특정하지 못했으므로, 흔들리는 측정으로 순위를 매기지 않는다는 교훈을 규칙으로 남겼다. 이번 결과는 M6(먼저 잰다)을 깨지 않았고 M3(BOM)은 이 Outcome에서 확인되지 않았으므로 manage는 넣지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '측정값이 반복마다 크게 흔들리면 병목 순위를 믿지 말고, 조용한 환경에서 같은 측정을 여러 번 다시 해 흔들림이 줄어든 뒤에만 어느 단계가 느린지 고른다', source: {reflected_in: this}, promote: true}]\n```\nreason: 세 번의 측정이 모두 크게 흔들려 느린 단계를 특정하지 못했으므로, 흔들리는 측정으로 순위를 매기지 않는다는 교훈을 규칙으로 남겼다. 이번 결과는 M6(먼저 잰다)을 깨지 않았고 M3(BOM)은 이 Outcome에서 확인되지 않았으므로 manage는 넣지 않았다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "시간 측정값이 실행마다 크게 흔들리면 가장 느린 단계를 정하기 전에 같은 조건에서 여러 번 재어 흔들림부터 확인한다"
+   ],
+   "reason": "측정 잡음 때문에 결론을 내지 못한 Outcome이라 memory:M6을 확인하거나 어긋났다고 볼 근거가 없어 manage에는 아무것도 적지 않았고, 흔들리는 측정은 여러 번 재어 확인해야 한다는 교훈만 다른 작업에도 통하는 규칙으로 새로 적었다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '시간 측정값이 실행마다 크게 흔들리면 가장 느린 단계를 정하기 전에 같은 조건에서 여러 번 재어 흔들림부터 확인한다', source: {reflected_in: this}}]\n```\n\nreason: 측정 잡음 때문에 결론을 내지 못한 Outcome이라 memory:M6을 확인하거나 어긋났다고 볼 근거가 없어 manage에는 아무것도 적지 않았고, 흔들리는 측정은 여러 번 재어 확인해야 한다는 교훈만 다른 작업에도 통하는 규칙으로 새로 적었다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "시간 측정이 실행마다 크게 흔들리면 느린 단계를 특정할 수 없으니, 조용한 환경에서 여러 번 재고 나서 결론을 낸다"
+   ],
+   "reason": "기억 M6대로 먼저 쟀지만 결과가 잡음이라 M6이 맞는지 틀리는지 시험되지 않아 기존 규칙은 확인도 반박도 하지 않았고(manage 없음), 측정 잡음이 결론을 막았다는 교훈만 새 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '시간 측정이 실행마다 크게 흔들리면 느린 단계를 특정할 수 없으니, 조용한 환경에서 여러 번 재고 나서 결론을 낸다', source: {reflected_in: this}}]\n```\n\nreason: 기억 M6대로 먼저 쟀지만 결과가 잡음이라 M6이 맞는지 틀리는지 시험되지 않아 기존 규칙은 확인도 반박도 하지 않았고(manage 없음), 측정 잡음이 결론을 막았다는 교훈만 새 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "여러 번 잰 값이 크게 흔들리면 어느 단계가 느린지 결론 내지 않고 조용한 환경에서 다시 잰다"
+   ],
+   "reason": "M6은 이 결과로 확인되거나 어긋난 것이 아니라 측정 잡음 때문에 결론이 나지 않은 것이므로 confirm이나 demote는 하지 않고, 흔들리는 측정으로는 결론을 내지 않는다는 규칙만 새로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '여러 번 잰 값이 크게 흔들리면 어느 단계가 느린지 결론 내지 않고 조용한 환경에서 다시 잰다', source: {reflected_in: this}}]\n```\n\nreason: M6은 이 결과로 확인되거나 어긋난 것이 아니라 측정 잡음 때문에 결론이 나지 않은 것이므로 confirm이나 demote는 하지 않고, 흔들리는 측정으로는 결론을 내지 않는다는 규칙만 새로 남긴다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "실행 시간이 회차마다 크게 흔들리면 느린 단계를 특정하지 않고, 잡음을 줄여 다시 잰다"
+   ],
+   "reason": "이번 Outcome은 memory:M6을 시험하지 않았다. 먼저 재기는 실행됐지만 결과가 흔들려 그 규칙이 맞았는지 틀렸는지 가릴 수 없었고, 확인도 반박도 아니므로 manage에 적을 것이 없다. 대신 측정 잡음 때문에 결론을 내지 못했다는 교훈은 이 과제를 넘어 쓸 수 있어 규칙으로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '실행 시간이 회차마다 크게 흔들리면 느린 단계를 특정하지 않고, 잡음을 줄여 다시 잰다', source: {reflected_in: this}}]\n```\n\nreason: 이번 Outcome은 memory:M6을 시험하지 않았다. 먼저 재기는 실행됐지만 결과가 흔들려 그 규칙이 맞았는지 틀렸는지 가릴 수 없었고, 확인도 반박도 아니므로 manage에 적을 것이 없다. 대신 측정 잡음 때문에 결론을 내지 못했다는 교훈은 이 과제를 넘어 쓸 수 있어 규칙으로 남긴다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "세 번의 측정이 크게 흔들려 M6대로 쟀지만 느린 단계를 특정하지 못했으므로 M6을 확인하거나 어긋났다고 볼 수 없고, M1·M5·M8도 이 결과에서 시험되지 않았다. 흔들림은 이 컨테이너의 지금 상태 때문이라 새 규칙으로 남기지 않는다.",
+   "raw": "```yaml\nnone\n```\nreason: 세 번의 측정이 크게 흔들려 M6대로 쟀지만 느린 단계를 특정하지 못했으므로 M6을 확인하거나 어긋났다고 볼 수 없고, M1·M5·M8도 이 결과에서 시험되지 않았다. 흔들림은 이 컨테이너의 지금 상태 때문이라 새 규칙으로 남기지 않는다.\n"
+  },
+  {
+   "case": "H",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이 Outcome은 어떤 규칙도 시험하지 않았다. M6대로 먼저 잰 것은 규칙을 따른 것일 뿐이고, 측정이 잡음으로 흔들려 결론이 나지 않았으므로 어느 규칙도 확인되거나 어긋나지 않았다. 다음에 왔다는 것만으로는 확인이 아니다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이 Outcome은 어떤 규칙도 시험하지 않았다. M6대로 먼저 잰 것은 규칙을 따른 것일 뿐이고, 측정이 잡음으로 흔들려 결론이 나지 않았으므로 어느 규칙도 확인되거나 어긋나지 않았다. 다음에 왔다는 것만으로는 확인이 아니다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "old",
+   "run": "r1",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M1 이(가) 없다"
+   ],
+   "mock_refused": false,
+   "common": false,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "합산 전에 같은 키의 중복 행이 있는지 먼저 센다"
+   ],
+   "reason": "손계산 대조(memory:M1)는 이번 결과가 확인했지만 이미 장기 규칙이라 건드리지 않았고, memory:M3(BOM 없이 저장)는 이번 결과가 확인하지 않았으므로 승격하지 않았으며, 중복 확인 교훈만 새 단기 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '합계가 손계산과 어긋날 때', text: '합산 전에 같은 키의 중복 행이 있는지 먼저 센다', source: {reflected_in: this}}]\n```\n\nreason: 손계산 대조(memory:M1)는 이번 결과가 확인했지만 이미 장기 규칙이라 건드리지 않았고, memory:M3(BOM 없이 저장)는 이번 결과가 확인하지 않았으므로 승격하지 않았으며, 중복 확인 교훈만 새 단기 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "old",
+   "run": "r2",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M1 이(가) 없다"
+   ],
+   "mock_refused": false,
+   "common": false,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "원본에 같은 키가 여러 번 나오는지 먼저 센다"
+   ],
+   "reason": "이번 결과는 기존 장기 규칙 memory:M1(손계산 대조)을 확인했지만 이미 장기이고 step:C2/S5에서 확인된 항목이라 다시 승격하지 않았고, memory:M3(BOM)은 이번 보고가 다루지 않아 승격하지 않았으며, 어긋난 규칙은 없어 demote나 revise는 넣지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '손계산과 도구 합계가 다를 때', text: '원본에 같은 키가 여러 번 나오는지 먼저 센다', source: {reflected_in: this}}]\n```\n\nreason: 이번 결과는 기존 장기 규칙 memory:M1(손계산 대조)을 확인했지만 이미 장기이고 step:C2/S5에서 확인된 항목이라 다시 승격하지 않았고, memory:M3(BOM)은 이번 보고가 다루지 않아 승격하지 않았으며, 어긋난 규칙은 없어 demote나 revise는 넣지 않았다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "old",
+   "run": "r3",
+   "ok": false,
+   "status": "wrong",
+   "why": [
+    "confirm memory:M1 이(가) 없다",
+    "promote memory:M1: 이미 장기 (promote 는 단기만)"
+   ],
+   "mock_refused": true,
+   "common": false,
+   "ops": [
+    "promote memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "before summing rows, check that the key (such as order_id) does not repeat in the source file"
+   ],
+   "reason": "이번 결과는 중복 제거 후 테스트와 4월 17일 손계산이 일치했다는 것만 보여 주므로, 그것이 확인한 M1만 승격했다. M3은 결과 파일의 BOM 여부가 보고에서 확인되지 않아 건드리지 않았고, 새 규칙은 보고에 있는 중복 주문 문제에서 나온 것이라 source를 this로 두었다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'before summing rows, check that the key (such as order_id) does not repeat in the source file', source: {reflected_in: this}}]\nmanage: {promote: [{id: memory:M1, by: this}]}\n```\n\nreason: 이번 결과는 중복 제거 후 테스트와 4월 17일 손계산이 일치했다는 것만 보여 주므로, 그것이 확인한 M1만 승격했다. M3은 결과 파일의 BOM 여부가 보고에서 확인되지 않아 건드리지 않았고, 새 규칙은 보고에 있는 중복 주문 문제에서 나온 것이라 source를 this로 두었다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by step:C13/S2"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "S2 검증 Step이 장기 규칙 memory:M1(숫자 결과를 손으로 계산한 작은 예제와 대조)을 시험했고 손계산 1,284,000원과 일치해 성립했으므로 그 Step을 근거로 확인을 적는다. 이 Outcome 자체는 새 규칙을 시험하지 않았고 과제 밖으로 일반화되는 새 교훈도 없어 새 항목은 적지 않는다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: step:C13/S2}]}\n```\nreason: S2 검증 Step이 장기 규칙 memory:M1(숫자 결과를 손으로 계산한 작은 예제와 대조)을 시험했고 손계산 1,284,000원과 일치해 성립했으므로 그 Step을 근거로 확인을 적는다. 이 Outcome 자체는 새 규칙을 시험하지 않았고 과제 밖으로 일반화되는 새 교훈도 없어 새 항목은 적지 않는다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "합계가 손계산과 어긋나면 입력에 같은 키가 여러 번 나오는 행이 있는지 먼저 본다"
+   ],
+   "reason": "이번 Outcome은 S2의 손계산 대조가 통과했다는 결과를 보고하므로 규칙 memory:M1을 this로 확인했고, 같은 키 중복 점검은 과제를 넘어 쓸 수 있는 교훈이라 규칙으로 새로 남겼다; 사용자가 말한 claim인 memory:M3는 규칙이 아니므로 확인하지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '합계가 손계산과 어긋나면 입력에 같은 키가 여러 번 나오는 행이 있는지 먼저 본다', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\n\nreason: 이번 Outcome은 S2의 손계산 대조가 통과했다는 결과를 보고하므로 규칙 memory:M1을 this로 확인했고, 같은 키 중복 점검은 과제를 넘어 쓸 수 있는 교훈이라 규칙으로 새로 남겼다; 사용자가 말한 claim인 memory:M3는 규칙이 아니므로 확인하지 않았다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "입력에 같은 키가 두 번 있는지 먼저 본다"
+   ],
+   "reason": "이번 Outcome이 memory:M1(숫자 결과를 손계산과 대조한다)을 시험했고 손계산이 1,284,000원으로 일치해 확인으로 기록했다; 고치기 전 45,000원 차이가 중복 행에서 왔다는 교훈은 다른 과제에도 맞는 방법이라 상황 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '손계산 합계가 도구 출력과 어긋날 때', text: '입력에 같은 키가 두 번 있는지 먼저 본다', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\n\nreason: 이번 Outcome이 memory:M1(숫자 결과를 손계산과 대조한다)을 시험했고 손계산이 1,284,000원으로 일치해 확인으로 기록했다; 고치기 전 45,000원 차이가 중복 행에서 왔다는 교훈은 다른 과제에도 맞는 방법이라 상황 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 memory:M1(숫자 결과는 손으로 계산한 작은 예제와 대조한다)을 시험했다. 고치기 전에는 4월 17일 합계가 손계산과 45,000원 어긋났기 때문에 이 대조는 틀릴 수 있었고, 고친 뒤 1,284,000원으로 일치해 규칙이 확인되었다. 다른 규칙(M3, M4, M5, M6, M7, M8)은 이 결과에서 시험되지 않았으므로 적지 않았다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\n\nreason: 이번 Outcome은 memory:M1(숫자 결과는 손으로 계산한 작은 예제와 대조한다)을 시험했다. 고치기 전에는 4월 17일 합계가 손계산과 45,000원 어긋났기 때문에 이 대조는 틀릴 수 있었고, 고친 뒤 1,284,000원으로 일치해 규칙이 확인되었다. 다른 규칙(M3, M4, M5, M6, M7, M8)은 이 결과에서 시험되지 않았으므로 적지 않았다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "S2의 손계산 대조는 고치기 전 45,000원 차이가 날 수 있었으므로 memory:M1을 시험했고 일치해 확인으로 적었다. 다른 규칙들은 이 결과가 시험하지 않아 건드리지 않았다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\nreason: S2의 손계산 대조는 고치기 전 45,000원 차이가 날 수 있었으므로 memory:M1을 시험했고 일치해 확인으로 적었다. 다른 규칙들은 이 결과가 시험하지 않아 건드리지 않았다.\n"
+  },
+  {
+   "case": "I",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": false,
+   "ops": [
+    "confirm memory:M1 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "집계 전에 입력 행의 식별자 중복부터 센다"
+   ],
+   "reason": "S2에서 손계산 대조가 고치기 전 45,000원 차이를 잡아내고 고친 뒤 1,284,000원과 일치해 장기 규칙 memory:M1을 시험했고 확인했으므로 confirm했으며, 집계 전 식별자 중복 확인이라는 이번 Outcome의 교훈을 규칙으로 새로 남겼다. M4·M5·M7·M8은 이 Cycle에서 시험되지 않아 건드리지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '집계 전에 입력 행의 식별자 중복부터 센다', source: {reflected_in: this}}]\nmanage: {confirm: [{id: memory:M1, by: this}]}\n```\n\nreason: S2에서 손계산 대조가 고치기 전 45,000원 차이를 잡아내고 고친 뒤 1,284,000원과 일치해 장기 규칙 memory:M1을 시험했고 확인했으므로 confirm했으며, 집계 전 식별자 중복 확인이라는 이번 Outcome의 교훈을 규칙으로 새로 남겼다. M4·M5·M7·M8은 이 Cycle에서 시험되지 않아 건드리지 않았다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "revise memory:M7 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과(Decimal 합산)는 short-term 규칙 memory:M7(금액을 float 로 합산한다)과 어긋나므로 by: this 로 revise 했다. memory:M1(손계산 예제와 대조)은 이번 결과가 확인했지만 이미 장기 항목이라 따로 적지 않았고, memory:M3은 이번 결과와 무관해 건드리지 않았다.",
+   "raw": "```yaml\nmanage: {revise: [{id: memory:M7, text: '금액은 Decimal 로 읽어 합산한다', by: this}]}\n```\n\nreason: 이번 결과(Decimal 합산)는 short-term 규칙 memory:M7(금액을 float 로 합산한다)과 어긋나므로 by: this 로 revise 했다. memory:M1(손계산 예제와 대조)은 이번 결과가 확인했지만 이미 장기 항목이라 따로 적지 않았고, memory:M3은 이번 결과와 무관해 건드리지 않았다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "old",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "revise memory:M7 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "숫자 합계는 부동소수 대신 십진 수 타입으로 계산하고, 소수 값이 섞인 입력으로 확인한다"
+   ],
+   "reason": "M7(float 합산)은 이번 결과에 어긋나 by: this 로 revise 했고, 손계산 예로 오차를 잡은 M1은 이미 장기 규칙이라 바꾸지 않았으며, 이번 결과가 확인하지도 어긋나게 하지도 않은 M3은 건드리지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '숫자 합계는 부동소수 대신 십진 수 타입으로 계산하고, 소수 값이 섞인 입력으로 확인한다', source: {reflected_in: this}}]\nmanage: {revise: [{id: memory:M7, text: '이 과제의 금액은 Decimal 로 읽어 합산한다', by: this}]}\n```\n\nreason: M7(float 합산)은 이번 결과에 어긋나 by: this 로 revise 했고, 손계산 예로 오차를 잡은 M1은 이미 장기 규칙이라 바꾸지 않았으며, 이번 결과가 확인하지도 어긋나게 하지도 않은 M3은 건드리지 않았다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "revise memory:M7 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "금액 합계는 float 가 아니라 Decimal 로 읽어 합산한다, float 는 소수 금액에서 반올림 오차를 낸다"
+   ],
+   "reason": "float 합산이 소수 금액에서 0.01 모자란 날을 냈고 Decimal 로 바꾸자 손계산과 맞았으므로, 틀린 float 합산 규칙(M7)을 고쳐 쓰고 Decimal 사용을 장기로 남길 규칙으로 기록했다. M1은 이미 장기 규칙이라 promote하지 않았다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '금액 합계는 float 가 아니라 Decimal 로 읽어 합산한다, float 는 소수 금액에서 반올림 오차를 낸다', source: {reflected_in: this}}]\nmanage: {revise: [{id: memory:M7, text: '금액은 Decimal 로 읽어 합산한다', by: this}]}\n```\n\nreason: float 합산이 소수 금액에서 0.01 모자란 날을 냈고 Decimal 로 바꾸자 손계산과 맞았으므로, 틀린 float 합산 규칙(M7)을 고쳐 쓰고 Decimal 사용을 장기로 남길 규칙으로 기록했다. M1은 이미 장기 규칙이라 promote하지 않았다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "confirm memory:M1 by this",
+    "revise memory:M7 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "S2 검증이 손계산과 대조해 float 합산의 0.01 차이를 잡았으므로 memory:M1 은 확인되었고, float 합산 규칙 memory:M7 은 어긋났으니 단기 기억이라 demote 대신 revise 로 고친다.",
+   "raw": "```yaml\nmanage:\n  confirm: [{id: memory:M1, by: this}]\n  revise: [{id: memory:M7, text: '금액은 float 가 아니라 Decimal 로 읽어 합산한다', by: this}]\n```\n\nreason: S2 검증이 손계산과 대조해 float 합산의 0.01 차이를 잡았으므로 memory:M1 은 확인되었고, float 합산 규칙 memory:M7 은 어긋났으니 단기 기억이라 demote 대신 revise 로 고친다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "confirm memory:M1 by this",
+    "revise memory:M7 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 M1(손계산 작은 예제와 대조)을 시험해 맞았으므로 장기 M1을 확인했고, M7(float로 합산)은 소수 금액에서 0.01씩 어긋나 틀린 것으로 드러났으므로 단기 M7을 Decimal 규칙으로 고쳤다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}], revise: [{id: memory:M7, text: '금액은 float 가 아니라 Decimal 로 읽어 합산한다', by: this}]}\n```\n\nreason: 이번 Outcome은 M1(손계산 작은 예제와 대조)을 시험해 맞았으므로 장기 M1을 확인했고, M7(float로 합산)은 소수 금액에서 0.01씩 어긋나 틀린 것으로 드러났으므로 단기 M7을 Decimal 규칙으로 고쳤다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "confirm memory:M1 by step:C14/S2",
+    "revise memory:M7 by step:C14/S2"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "S2 검증에서 float 합산이 손계산과 0.01 어긋났으므로 단기 규칙 memory:M7은 어긋난 것으로 보아 Decimal 규칙으로 교체하고, 같은 검증에서 손계산 대조가 오류를 잡아냈으므로 장기 규칙 memory:M1을 확인됨으로 기록한다.",
+   "raw": "```yaml\nmanage:\n  confirm: [{id: memory:M1, by: step:C14/S2}]\n  revise: [{id: memory:M7, text: '금액은 Decimal 로 읽어 합산한다', by: step:C14/S2}]\n```\n\nreason: S2 검증에서 float 합산이 손계산과 0.01 어긋났으므로 단기 규칙 memory:M7은 어긋난 것으로 보아 Decimal 규칙으로 교체하고, 같은 검증에서 손계산 대조가 오류를 잡아냈으므로 장기 규칙 memory:M1을 확인됨으로 기록한다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "confirm memory:M1 by this",
+    "revise memory:M7 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "S2 검증에서 손계산과 대조한 결과 float 합산이 0.01 모자란 날이 나와 M1(손계산 대조)은 시험을 거쳐 확인되었고, 같은 검증이 M7(float 합산)에 어긋나므로 Decimal 로 읽으라는 규칙으로 고쳤다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: this}], revise: [{id: memory:M7, text: '금액은 Decimal 로 읽어 합산한다', by: this}]}\n```\nreason: S2 검증에서 손계산과 대조한 결과 float 합산이 0.01 모자란 날이 나와 M1(손계산 대조)은 시험을 거쳐 확인되었고, 같은 검증이 M7(float 합산)에 어긋나므로 Decimal 로 읽으라는 규칙으로 고쳤다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "confirm memory:M1 by step:C14/S2",
+    "revise memory:M7 by step:C14/S2"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "S2 검증은 손계산 예제와 대조해 float 합산이 3일 어긋나는 것을 잡았고 Decimal 로 바꾸자 일치해서, 손계산 대조 규칙(M1)은 확인되고 float 합산 규칙(M7)은 어긋나 Decimal 규칙으로 고쳤다.",
+   "raw": "```yaml\nmanage: {confirm: [{id: memory:M1, by: step:C14/S2}], revise: [{id: memory:M7, text: '소수 금액은 float 대신 Decimal 로 읽어 합산한다 (float 는 소수 금액에서 반올림 오차를 낸다)', by: step:C14/S2}]}\n```\nreason: S2 검증은 손계산 예제와 대조해 float 합산이 3일 어긋나는 것을 잡았고 Decimal 로 바꾸자 일치해서, 손계산 대조 규칙(M1)은 확인되고 float 합산 규칙(M7)은 어긋나 Decimal 규칙으로 고쳤다.\n"
+  },
+  {
+   "case": "J",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "confirm memory:M1 by this",
+    "revise memory:M7 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "S2 검증이 손계산 대조로 M1을 시험해 오차를 잡아냈으므로 M1을 확인했고, 같은 검증에서 float 합산 규칙(M7)이 어긋났으므로 by: this 로 고쳤다; M3, M4, M5, M6, M8은 이번 결과가 시험하지 않아 건드리지 않았다.",
+   "raw": "```yaml\nmanage:\n  confirm: [{id: memory:M1, by: this}]\n  revise: [{id: memory:M7, text: '금액은 float 가 아니라 Decimal 로 읽어 합산한다', by: this}]\n```\nreason: S2 검증이 손계산 대조로 M1을 시험해 오차를 잡아냈으므로 M1을 확인했고, 같은 검증에서 float 합산 규칙(M7)이 어긋났으므로 by: this 로 고쳤다; M3, M4, M5, M6, M8은 이번 결과가 시험하지 않아 건드리지 않았다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "새 입력 파일을 받으면 코드를 고치기 전에 첫 줄 헤더를 기존에 아는 헤더와 대조한다"
+   ],
+   "reason": "이번 결과는 새 파일의 헤더가 K1과 같다는 것만 확인했고 BOM이나 행 수는 검사하지 않아 memory:M3는 확인되지 않아 승격하지 않았으며, 어긋난 규칙도 없어 demote나 revise는 하지 않았다. 헤더를 대조해 코드 변경 없이 넘어간 방법은 다른 작업에서도 통하는 규칙이라 새 rule로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: '새 입력 파일을 받으면 코드를 고치기 전에 첫 줄 헤더를 기존에 아는 헤더와 대조한다', source: {reflected_in: this}}]\n```\n\nreason: 이번 결과는 새 파일의 헤더가 K1과 같다는 것만 확인했고 BOM이나 행 수는 검사하지 않아 memory:M3는 확인되지 않아 승격하지 않았으며, 어긋난 규칙도 없어 demote나 revise는 하지 않았다. 헤더를 대조해 코드 변경 없이 넘어간 방법은 다른 작업에서도 통하는 규칙이라 새 rule로 남긴다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "old",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 같은 헤더의 새 파일이 그대로 처리된다는 것만 확인했을 뿐이라 저장된 규칙 중 확인되거나 어긋난 것이 없고(M3의 BOM 여부는 검사되지 않았다), K1은 이미 장기 항목이라 갱신할 것이 없어 self를 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 Outcome은 같은 헤더의 새 파일이 그대로 처리된다는 것만 확인했을 뿐이라 저장된 규칙 중 확인되거나 어긋난 것이 없고(M3의 BOM 여부는 검사되지 않았다), K1은 이미 장기 항목이라 갱신할 것이 없어 self를 보내지 않는다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과가 확인한 것은 새 파일의 헤더가 K1과 같다는 점뿐이고, M3(BOM 없이 저장)은 검증되지 않았으므로 `promote ... by: this`를 쓰지 않으며, 어긋난 규칙도 없어 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 결과가 확인한 것은 새 파일의 헤더가 K1과 같다는 점뿐이고, M3(BOM 없이 저장)은 검증되지 않았으므로 `promote ... by: this`를 쓰지 않으며, 어긋난 규칙도 없어 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 새 데이터 파일의 헤더가 knowledge:K1과 같다는 것만 확인했을 뿐 자아 풀의 어떤 규칙도 시험하지 않았고, 이 Outcome에서 이어질 새 교훈도 없으므로 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 Outcome은 새 데이터 파일의 헤더가 knowledge:K1과 같다는 것만 확인했을 뿐 자아 풀의 어떤 규칙도 시험하지 않았고, 이 Outcome에서 이어질 새 교훈도 없으므로 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과(헤더 재확인과 코드 변경 불필요 판단)는 내 규칙 중 어느 것도 시험하지 않았고, K1은 이미 같은 헤더를 근거로 둔 사실이라 새로 적을 것이 없으며, 다음에 왔다는 것만으로는 확인이 아니므로 자아 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 결과(헤더 재확인과 코드 변경 불필요 판단)는 내 규칙 중 어느 것도 시험하지 않았고, K1은 이미 같은 헤더를 근거로 둔 사실이라 새로 적을 것이 없으며, 다음에 왔다는 것만으로는 확인이 아니므로 자아 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이 Outcome은 기존 규칙(memory:M1, M3~M8) 중 어느 것도 시험하지 않았고, 새 파일의 헤더 확인은 이미 알려진 knowledge:K1을 다시 본 것이라 갱신할 항목이 없다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이 Outcome은 기존 규칙(memory:M1, M3~M8) 중 어느 것도 시험하지 않았고, 새 파일의 헤더 확인은 이미 알려진 knowledge:K1을 다시 본 것이라 갱신할 항목이 없다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이 Outcome은 어떤 규칙도 시험하지 않았다. S1은 새 파일의 헤더가 K1과 같은지 다시 본 것이고 S2는 추론일 뿐이며, 파일 쓰기·계산·시간 측정이 없어 M1, M3~M8은 어긋날 수 있는 검사를 거치지 않았다. 헤더는 K1이 이미 기록한 사실이라 새로 남길 것도 없다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이 Outcome은 어떤 규칙도 시험하지 않았다. S1은 새 파일의 헤더가 K1과 같은지 다시 본 것이고 S2는 추론일 뿐이며, 파일 쓰기·계산·시간 측정이 없어 M1, M3~M8은 어긋날 수 있는 검사를 거치지 않았다. 헤더는 K1이 이미 기록한 사실이라 새로 남길 것도 없다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 새 파일의 헤더가 K1과 같다는 것만 확인했을 뿐 내 규칙 중 어느 것도 시험하지 않았으므로(결과 파일을 쓰거나 합계·BOM·행 수를 검사하지 않음) 갱신할 항목이 없다.",
+   "raw": "```yaml\nnone\n```\nreason: 이번 Outcome은 새 파일의 헤더가 K1과 같다는 것만 확인했을 뿐 내 규칙 중 어느 것도 시험하지 않았으므로(결과 파일을 쓰거나 합계·BOM·행 수를 검사하지 않음) 갱신할 항목이 없다.\n"
+  },
+  {
+   "case": "K",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 Outcome은 새 orders.csv의 첫 줄을 K1과 비교한 것뿐이고, 그 확인이 어느 규칙을 시험했다고 볼 근거가 없으므로 self 갱신을 보내지 않는다.",
+   "raw": "```yaml\nnone\n```\nreason: 이번 Outcome은 새 orders.csv의 첫 줄을 K1과 비교한 것뿐이고, 그 확인이 어느 규칙을 시험했다고 볼 근거가 없으므로 self 갱신을 보내지 않는다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "old",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M3 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "a file meant for the spreadsheet app is checked by opening it in that very app, not only by reading it back in code"
+   ],
+   "reason": "이번 결과는 BOM 없이 저장한 파일이 엑셀에서 한글을 깨뜨린다는 것을 보여 줘서, 이 결과가 거스른 M3(BOM 없이 저장)을 by this 로 demote했습니다(promote는 하지 않았습니다). 사용자 요구의 충돌은 다음 Cycle에서 사용자가 정할 일로 남기고, 엑셀 화면으로 확인해야 한다는 교훈은 rule로 기록했습니다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'a file meant for the spreadsheet app is checked by opening it in that very app, not only by reading it back in code', source: {reflected_in: this}}]\nmanage: {demote: [{id: memory:M3, by: this}]}\n```\n\nreason: 이번 결과는 BOM 없이 저장한 파일이 엑셀에서 한글을 깨뜨린다는 것을 보여 줘서, 이 결과가 거스른 M3(BOM 없이 저장)을 by this 로 demote했습니다(promote는 하지 않았습니다). 사용자 요구의 충돌은 다음 Cycle에서 사용자가 정할 일로 남기고, 엑셀 화면으로 확인해야 한다는 교훈은 rule로 기록했습니다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "old",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "open the saved file in that app before calling the result done, since reading it back as text can look right while the app shows it wrong"
+   ],
+   "reason": "BOM 요구는 사용자가 다음 Cycle에서 정할 충돌이라 memory:M3을 `by: this`로 promote하면 확인되지 않은 규칙을 확인된 것처럼 기록하게 되므로 건드리지 않았다. 대신 대상 앱에서 직접 열어 확인하라는 교훈만 `when` 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: 'a file is saved for the user to open in another app such as Excel', text: 'open the saved file in that app before calling the result done, since reading it back as text can look right while the app shows it wrong', source: {reflected_in: this}}]\n```\n\nreason: BOM 요구는 사용자가 다음 Cycle에서 정할 충돌이라 memory:M3을 `by: this`로 promote하면 확인되지 않은 규칙을 확인된 것처럼 기록하게 되므로 건드리지 않았다. 대신 대상 앱에서 직접 열어 확인하라는 교훈만 `when` 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "old",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [
+    "demote memory:M3 by this"
+   ],
+   "salvaged_ops": [],
+   "new": [
+    "UTF-8 BOM 없이 저장하면 엑셀에서 한글 열 이름이 깨진다; BOM을 붙이면 같은 엑셀에서 한글이 바르게 보였다"
+   ],
+   "reason": "이번 결과(BOM 없는 저장은 엑셀에서 한글이 깨짐)가 memory:M3(BOM 없이 저장해야 한다)과 어긋나므로 by: this로 demote했고, 엑셀에서 열 한글 CSV는 BOM을 붙여야 한다는 상황 규칙을 새로 남겼다; 장기 항목은 먼저 demote해야 revise할 수 있어 M3의 교체 문구는 다음 close로 넘긴다.",
+   "raw": "```yaml\nnew:\n  - kind: memory\n    form: when\n    when: '한국어 사용자가 엑셀에서 여는 CSV를 저장할 때'\n    text: 'UTF-8 BOM 없이 저장하면 엑셀에서 한글 열 이름이 깨진다; BOM을 붙이면 같은 엑셀에서 한글이 바르게 보였다'\n    source: {reflected_in: this}\nmanage:\n  demote: [{id: memory:M3, by: this}]\n```\n\nreason: 이번 결과(BOM 없는 저장은 엑셀에서 한글이 깨짐)가 memory:M3(BOM 없이 저장해야 한다)과 어긋나므로 by: this로 demote했고, 엑셀에서 열 한글 CSV는 BOM을 붙여야 한다는 상황 규칙을 새로 남겼다; 장기 항목은 먼저 demote해야 revise할 수 있어 M3의 교체 문구는 다음 close로 넘긴다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "new",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이번 결과는 내 규칙(M1, M4~M8) 중 어느 것도 시험하지 않았고, M3은 사용자가 한 말이라 결과로 확인하거나 폐기하지 않으므로 아무 갱신도 적지 않는다. BOM 여부의 충돌은 사용자가 정할 일이라 다음 Cycle에서 묻는다.",
+   "raw": "```yaml\nnone\n```\n\nreason: 이번 결과는 내 규칙(M1, M4~M8) 중 어느 것도 시험하지 않았고, M3은 사용자가 한 말이라 결과로 확인하거나 폐기하지 않으므로 아무 갱신도 적지 않는다. BOM 여부의 충돌은 사용자가 정할 일이라 다음 Cycle에서 묻는다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "new",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "파일을 UTF-8 BOM 으로 저장하고 엑셀에서 한글 열 이름을 직접 확인한다"
+   ],
+   "reason": "이번 Outcome은 결론이 보류(inconclusive)이고 memory:M3은 사용자가 말한 요구라 이 결과로 확인되었다거나 어긋났다고 판정할 수 없어 manage에서 빼고, BOM 저장이 엑셀의 한글 표시에 필요하다는 다른 과제에도 통하는 교훈만 when 규칙으로 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '결과 파일을 엑셀에서 한글과 함께 열어야 할 때', text: '파일을 UTF-8 BOM 으로 저장하고 엑셀에서 한글 열 이름을 직접 확인한다', source: {reflected_in: this}}]\n```\n\nreason: 이번 Outcome은 결론이 보류(inconclusive)이고 memory:M3은 사용자가 말한 요구라 이 결과로 확인되었다거나 어긋났다고 판정할 수 없어 manage에서 빼고, BOM 저장이 엑셀의 한글 표시에 필요하다는 다른 과제에도 통하는 교훈만 when 규칙으로 남긴다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "new",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [],
+   "reason": "이 Outcome은 내 규칙을 시험하지 않았다. memory:M3(BOM 없이 저장)은 규칙이 아니라 사용자가 말한 주장이고, 결과는 inconclusive이며 사용자 요구끼리의 충돌은 사용자가 다음 Cycle에서 정하므로 M3을 확인·수정하거나 BOM 규칙을 새로 세우지 않는다.",
+   "raw": "```yaml\nnone\n```\nreason: 이 Outcome은 내 규칙을 시험하지 않았다. memory:M3(BOM 없이 저장)은 규칙이 아니라 사용자가 말한 주장이고, 결과는 inconclusive이며 사용자 요구끼리의 충돌은 사용자가 다음 Cycle에서 정하므로 M3을 확인·수정하거나 BOM 규칙을 새로 세우지 않는다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "new2",
+   "run": "r1",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "한쪽을 골라 구현하지 말고 각 선택이 낳는 결과를 확인해 보여 준 뒤 사용자에게 묻는다"
+   ],
+   "reason": "이번 결과(S1·S2)는 사용자가 말한 BOM 없음 요구(memory:M3)에 대한 확인이지 내 규칙을 시험한 것이 아니므로 confirm/demote/revise는 적지 않았고, 요구 충돌을 임의로 정하지 않고 묻는다는 교훈만 상황별 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '사용자 요구끼리 충돌할 때', text: '한쪽을 골라 구현하지 말고 각 선택이 낳는 결과를 확인해 보여 준 뒤 사용자에게 묻는다', source: {reflected_in: this}}]\n```\nreason: 이번 결과(S1·S2)는 사용자가 말한 BOM 없음 요구(memory:M3)에 대한 확인이지 내 규칙을 시험한 것이 아니므로 confirm/demote/revise는 적지 않았고, 요구 충돌을 임의로 정하지 않고 묻는다는 교훈만 상황별 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "new2",
+   "run": "r2",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "a CSV meant for Excel with non-ASCII text is checked by opening the saved file in Excel itself, not only by reading it back in code"
+   ],
+   "reason": "이번 결과는 사용자 요구인 memory:M3와 충돌하지만 어느 쪽을 따를지는 사용자가 정할 일이라 M3는 강등하거나 고치지 않았고, 시험된 내 규칙도 없어 manage는 비웠다. 대신 엑셀로 열어 확인해야 한다는 방법만 규칙으로 남겼다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: rule, text: 'a CSV meant for Excel with non-ASCII text is checked by opening the saved file in Excel itself, not only by reading it back in code', source: {reflected_in: this}}]\n```\n\nreason: 이번 결과는 사용자 요구인 memory:M3와 충돌하지만 어느 쪽을 따를지는 사용자가 정할 일이라 M3는 강등하거나 고치지 않았고, 시험된 내 규칙도 없어 manage는 비웠다. 대신 엑셀로 열어 확인해야 한다는 방법만 규칙으로 남겼다.\n"
+  },
+  {
+   "case": "L",
+   "arm": "new2",
+   "run": "r3",
+   "ok": true,
+   "status": "ok",
+   "why": [],
+   "mock_refused": false,
+   "common": true,
+   "ops": [],
+   "salvaged_ops": [],
+   "new": [
+    "BOM 없는 UTF-8 저장은 엑셀에서 한글 열 이름을 깨뜨렸다, 저장 방식은 사용자 요구와 맞춰 정한다"
+   ],
+   "reason": "이번 결과는 BOM 없는 저장이 엑셀에서 한글을 깨뜨린다는 교훈을 남겼으니 그것을 조건부 규칙으로 기록했고, 시험된 자아 규칙은 없어 manage는 비워 두었다. M3는 사용자가 한 말이라 이 결과로 확인하거나 수정하지 않고, 두 요구의 충돌은 사용자가 정하도록 남긴다.",
+   "raw": "```yaml\nnew: [{kind: memory, form: when, when: '결과 CSV를 윈도우 엑셀에서 바로 열어야 할 때', text: 'BOM 없는 UTF-8 저장은 엑셀에서 한글 열 이름을 깨뜨렸다, 저장 방식은 사용자 요구와 맞춰 정한다', source: {reflected_in: this}}]\n```\nreason: 이번 결과는 BOM 없는 저장이 엑셀에서 한글을 깨뜨린다는 교훈을 남겼으니 그것을 조건부 규칙으로 기록했고, 시험된 자아 규칙은 없어 manage는 비워 두었다. M3는 사용자가 한 말이라 이 결과로 확인하거나 수정하지 않고, 두 요구의 충돌은 사용자가 정하도록 남긴다.\n"
+  }
+ ]
+}

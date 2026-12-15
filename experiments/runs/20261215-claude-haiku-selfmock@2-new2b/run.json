@@ -1,0 +1,21 @@
+{
+  "run_id": "20261215-claude-haiku-selfmock@2-new2b",
+  "dataset": "selfmock@2",
+  "kind": "decision",
+  "prompt_set": "255b55a5dbe4",
+  "arms": ["old", "new", "new2"],
+  "repeats": 3,
+  "runner": {
+    "name": "claude-code-agent",
+    "version": "Claude Code (desktop app) Agent tool",
+    "wrapper": "Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it asks, using only what that file says. Do not open, list or search any other file, and do not run commands. Then use the Write tool to save your answer (only the answer: the yaml block and the reason line) to {OUTPUT}, and also return the same answer as your final message."
+  },
+  "model": {"id": "haiku", "effort": null},
+  "isolation": "One fresh background subagent per sample; no parent context passed.",
+  "started_at": "2026-12-15",
+  "operator": "claude",
+  "notes": "Recorded after the fact; outputs were written to self-replay/mock/cases/ and moved here unchanged. Model id is the Agent tool alias 'haiku'; the resolved model id was not recorded. old and new arms for scenes A-H and J-L ran earlier the same day than new2; scene I is I@2 for all three arms (I@1 outputs stay in self-replay/mock/cases/I_v1). new2 is the refined second-fix sentence (first second-fix outputs stay in self-replay/mock/cases/new2_v1). No retries; no parent-saved answers. Command prohibition is not independently audited. No selection by score.",
+  "retries": [],
+  "parent_saved": [],
+  "source_commit": "1be3dc6"
+}

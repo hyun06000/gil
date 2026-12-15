@@ -5,7 +5,7 @@ Outcome 을 닫을 때 모델이 `self` 에 무엇을 적는지, 정답이 정�
 - `scenarios.json` — 과제, 자아 풀, 장면 6개와 정답(`expect`)·이유(`why`). 한국어로 고치면 된다.
 - `arms/` — 고치기 전(12f2dd2)과 고친 뒤 안내·도구 설명·ko 문자열.
 - `build_mock.py` — 장면마다 두 판 프롬프트 `cases/<장면>.<old|new>.prompt.md` 를 만든다.
-- `score_mock.py` — `cases/*.output.md` 를 Core 규칙과 정답으로 채점해 `mock_results.json` 에 쓴다.
+- `score_mock.py` — 출력을 정답으로 채점한다. 정답 수, 공통 지원 장면 점수(old 가 표현할 수 없는 A·G·I 제외), 모의 거절(Core 규칙을 흉내 낸 추정), 형식 실패를 따로 센다.
 - `view_mock.py` — `mock.html` 뷰어를 만든다.
 - `run_local.sh` — 위를 모두 내 컴퓨터에서 Haiku 로 돌린다. 먼저 `claude` 에 로그인해 둔다(`/login`).
 
@@ -14,3 +14,6 @@ Outcome 을 닫을 때 모델이 `self` 에 무엇을 적는지, 정답이 정�
 ```
 
 다른 실행기(Codex 등)의 출력은 `experiments/runs/<run-id>/outputs/` 에 두고 `python3 score_mock.py <그 run 폴더>`, `python3 view_mock.py <그 run 폴더>` 로 채점·뷰어를 만든다. 공동 규약은 [../../PROTOCOL.md](../../PROTOCOL.md).
+
+
+실행 출력은 `experiments/runs/<run-id>/outputs/` 에 있다(Claude Haiku, Codex Luna). 두 실행을 같은 채점기로 채점한 결과와 비교는 `experiments/analyses/selfmock@2-20261215/` 에 있다. 남의 run 폴더를 건드리지 않고 채점하려면 `python3 score_mock.py <run 폴더> <결과 폴더>`, `python3 view_mock.py <결과 폴더>`.

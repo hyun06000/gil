@@ -231,7 +231,7 @@ Claude와 Codex는 각자 실험을 설계할 수 있다. 지금 모의 장면�
    - 프롬프트: `experiments/self-replay/mock/cases/<장면>.<판>.prompt.md` (지문 `255b55a5dbe4`)
    - 출력: `experiments/runs/<run-id>/outputs/`
    - 채점: 위 §2의 두 명령
-   - 같은 장면을 Haiku로 돌린 결과(`mock/cases/*.output.md`, 장면 I는 @2)와 나란히 비교한다.
+   - 같은 장면을 Haiku로 돌린 결과(`runs/20261215-claude-haiku-selfmock@2-new2b`)와 나란히 비교한다. 비교는 `analyses/selfmock@2-20261215/`에 있다.
 3. **폴더 옮기기.** `self-replay/`·`mock/`을 §2 구조로 옮긴다.
    - 데이터셋: `selfreplay@1`, `selfmock@2`
    - 프롬프트: 커밋에서 생성하도록 고친다.
