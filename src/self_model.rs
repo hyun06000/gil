@@ -1257,6 +1257,25 @@ new:
         assert!(orphan.check().is_err());
     }
 
+    /// The guidance writes its example ids as placeholders (`memory:M<n>`, `step:Cn/Sm`) so that an
+    /// example never names a real item of the pool. Copied as they are, they are refused as bad
+    /// references and nothing is recorded (2026-12-15).
+    #[test]
+    fn a_copied_placeholder_id_is_refused() {
+        for text in [
+            "manage: { confirm: [{ id: 'memory:M<n>', by: this }] }",
+            "manage: { promote: ['memory:M<n>'] }",
+            "manage: { forget: ['knowledge:K<k>'] }",
+            "manage: { promote: [{ id: memory:M1, by: 'step:Cn/Sm' }] }",
+        ] {
+            let (mut record, mut issued) = started();
+            let before = record.clone();
+            let refused = apply(&mut record, &mut issued, 3, text).unwrap_err();
+            assert!(matches!(refused, SelfError::BadRef { .. }), "{text}: {refused:?}");
+            assert_eq!(record, before, "{text}: a refused update records nothing");
+        }
+    }
+
     /// A promote, demote or revise may name the result it rests on: a closed Step after the item
     /// formed. The promote's `by` is what a long item shows as its confirmation (2026-12-15).
     #[test]

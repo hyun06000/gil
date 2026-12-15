@@ -1509,7 +1509,7 @@
   "cmd.self.what": "self の更新を受け付けなかった",
   "cmd.self.usage": "`gil close` は self の更新を `--self <yaml>` として一度だけ受け取る",
   "cmd.self.todo": "`gil context` の [Self] の部分を読み、理由に沿って更新を直して再度閉じる。何も閉じていない。",
-  "cmd.self.todo_mcp": "拒否されたのは self だけで、report はそのままで正しい。理由に沿って self を直し、report と self を同じ gil_close でもう一度送る。自己の項目は種類を付けて書く。例: self: \"manage: {promote: [memory:M1]}\"。書かなかった短期項目は短期のまま残る。コロンを含む文は単一引用符で囲む: text: 'a: b'。何も閉じていない。",
+  "cmd.self.todo_mcp": "拒否されたのは self だけで、report はそのままで正しい。理由に沿って self を直し、report と self を同じ gil_close でもう一度送る。自己の項目は種類を付けて書く。例: self: \"manage: {promote: [memory:M<n>]}\"。書かなかった短期項目は短期のまま残る。コロンを含む文は単一引用符で囲む: text: 'a: b'。何も閉じていない。",
   "cmd.self.not_a_step": "self の更新は Step の閉じにだけ載る。この閉じは Cycle か Chain の Report である",
   "cmd.self.not_a_step_todo": "self なしで同じ閉じをもう一度送り、残したいことは次の Step を閉じるときに記録する。何も閉じていない。",
   "ctx.self_head": "\n[自己]\n存在: {existence} · {journey}。世界はプロジェクトのファイルだけである。知っていることと覚えていることはここにある。\n",
@@ -1518,7 +1518,7 @@
   "ctx.self_none": "  （なし）\n",
   "ctx.self_relations": "関係:\n",
   "ctx.self_released": "忘却・置換済み: {count} 件、表示しない。必要なときだけ想起する。\n",
-  "ctx.self_how": "Step を閉じるとき gil_close に self を添える: 新しい Knowledge（ファイルが示したこと: 出典 {path, at}、古い版のときだけ snapshot）や Memory（関係から聞いた claim、自分で定めた rule・when — この課題の外でも通じる教訓であって、課題のファイルが述べる事実ではない）を記録し、短期項目は決められるときに決める（{short}）: 後の作業にも要るものは promote、使い終えたものや一時的にしか正しくないもの（残り時間、過ぎ去る状態）は forget、誤っていたものは revise。結果 — Verify・Analysis・Outcome — が規則を試したなら書く: 当たっていれば {id: memory:M3, by: step:C7/S5} で promote か confirm、外れていれば by 付きの demote か revise。後に来ただけの Step は結果ではない。書かなかった項目は短期のまま残る。長期項目は降格でき、直接忘却はしない。\n",
+  "ctx.self_how": "Step を閉じるとき gil_close に self を添える: 新しい Knowledge（ファイルが示したこと: 出典 {path, at}、古い版のときだけ snapshot）や Memory（関係から聞いた claim、自分で定めた rule・when — この課題の外でも通じる教訓であって、課題のファイルが述べる事実ではない）を記録し、短期項目は決められるときに決める（{short}）: 後の作業にも要るものは promote、使い終えたものや一時的にしか正しくないもの（残り時間、過ぎ去る状態）は forget、誤っていたものは revise。結果 — Verify・Analysis・Outcome — が規則を試したなら書く: 当たっていれば {id: memory:M<n>, by: step:Cn/Sm} で promote か confirm、外れていれば by 付きの demote か revise。後に来ただけの Step は結果ではない。書かなかった項目は短期のまま残る。長期項目は降格でき、直接忘却はしない。\n",
   "receipt.self_short": "自己: Step を閉じて決めるまで残る短期項目 — gil_close self の manage(promote, forget, revise): {ids}\n",
   "self.by_without_decision": "{id} に by があるが、この閉じはその項目を promote・demote・revise せず、その項目は長期でもない。by は promote・demote・revise が根拠とした結果、またはすでに長期の項目を確認する結果である（manage.confirm）。",
   "self.by_not_after": "{id} は {formed} で形成されたが、by が指す {by} はそれより後ではない。by は項目を裏づけたか反した後の結果である。形成したその場で昇格する項目は by なしで昇格する。",
@@ -1527,7 +1527,7 @@
   "ctx.self_confirmed": " · {step} が確認",
   "ctx.self_unconfirmed": " · 確認なし",
   "receipt.self_long_open": "自己、記録された長期項目 — この {kind} に関わるものを判断する:\n",
-  "receipt.self_outcome_ask": "自己: この結果が自分の規則のどれかを試したなら、この Outcome を閉じるときに書く — 裏づけたなら manage: {confirm: [{id: memory:M3, by: this}]}（まだ短期なら by 付きの promote）、反したなら by: this 付きの demote か revise。どの規則も試さなかった結果は何も書かない: 次に来ただけでは確認ではない。\n",
+  "receipt.self_outcome_ask": "自己: この結果が自分の規則のどれかを試したなら、この Outcome を閉じるときに書く — 裏づけたなら manage: {confirm: [{id: memory:M<n>, by: this}]}（まだ短期なら by 付きの promote）、反したなら by: this 付きの demote か revise。どの規則も試さなかった結果は何も書かない: 次に来ただけでは確認ではない。\n",
   "receipt.self_failed_outcome": "自己: この Outcome は失敗した。持っていた規則がここへ導いたなら by: this を付けて demote か revise する。その教訓がこの項目の外でも通じるなら — 通じない方法、除外された原因 — rule か状況に付く when として記録する（gil_close self → new）。義務ではない。\n",
   "receipt.self_empty": "自己: 短期項目はない。引き継ぐ価値のあるもの(ユーザーが言ったこと、ファイルが示したこと、結果が教えた規則)が残ったら、その Step を閉じるときに gil_close self で記録する。\n"
 }

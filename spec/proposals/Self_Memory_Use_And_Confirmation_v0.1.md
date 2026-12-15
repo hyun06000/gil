@@ -278,3 +278,15 @@ run 49424721813(head 12f2dd2, 같은 조건)은 Codex 계정 사용량 한도로
 함께 바꾼 것: 확인·확인 없음 표시는 스스로 만든(reflected) 기억에만 붙인다. Knowledge는 파일이, 들은 claim은 말한
 사람이 근거이므로 결과로 확인할 대상이 아니다(run 49424721813에서 Knowledge를 Outcome으로 "확인"한 승격이 있었다).
 `by`를 받는 항목의 출처는 제한하지 않았다.
+
+### 11.1 예시 id는 자리표시로 쓴다(2026-12-15)
+
+안내·도구 설명·영수증의 예시가 `memory:M3`, `knowledge:K1`, `step:C7/S5`처럼 실제로 있을 수 있는 id를 쓰면,
+모델이 예시를 지시로 읽어 자기 풀의 같은 id 항목에 그 조작을 적을 수 있다. 모의 시험에서 GPT 루나는 보완 전
+영수증의 예시 `promote: [{id: memory:M3, by: this}]`를 36개 표본 중 15개에서 그대로 적었다
+(`experiments/analyses/selfmock@2-20261215/notes.md`).
+
+그래서 조작이 붙은 예시의 id는 `memory:M<n>`, `knowledge:K<k>`, `step:Cn/Sm`, `snapshot:A<n>`,
+`relation:R<n>`처럼 실제 id가 될 수 없는 자리표시로 쓴다. 그대로 베껴 쓰면 Core가 잘못된 참조로 거절하고
+아무것도 기록하지 않는다. id의 모양을 설명하는 문장(`memory:M1`, `knowledge:K2`처럼 종류를 붙여 쓴다)과
+참조 오류 문구의 예는 조작이 붙지 않으므로 그대로 둔다.

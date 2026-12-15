@@ -1509,7 +1509,7 @@
   "cmd.self.what": "未接受 self 更新",
   "cmd.self.usage": "`gil close` 只接受一次 self 更新，寫作 `--self <yaml>`",
   "cmd.self.todo": "閱讀 `gil context` 的 [Self] 部分，依原因修正更新後重新關閉。沒有關閉任何內容。",
-  "cmd.self.todo_mcp": "被拒絕的只有 self，report 本身沒有問題。依原因修改 self，再用同一個 gil_close 同時送出 report 和 self。自我條目要帶上種類書寫，例如 self: \"manage: {promote: [memory:M1]}\"；沒寫到的短期條目保持短期。文字含冒號時用單引號括起：text: 'a: b'。沒有關閉任何東西。",
+  "cmd.self.todo_mcp": "被拒絕的只有 self，report 本身沒有問題。依原因修改 self，再用同一個 gil_close 同時送出 report 和 self。自我條目要帶上種類書寫，例如 self: \"manage: {promote: [memory:M<n>]}\"；沒寫到的短期條目保持短期。文字含冒號時用單引號括起：text: 'a: b'。沒有關閉任何東西。",
   "cmd.self.not_a_step": "只有關閉 Step 時才帶 self 更新；這次關閉的是 Cycle 或 Chain Report",
   "cmd.self.not_a_step_todo": "去掉 self 再送出同一個關閉，想保留的內容在下次關閉 Step 時記錄。沒有關閉任何內容。",
   "ctx.self_head": "\n[自我]\n存在：{existence} · {journey}。世界只是專案的檔案；你知道和記得的東西在這裡。\n",
@@ -1518,7 +1518,7 @@
   "ctx.self_none": "  （無）\n",
   "ctx.self_relations": "關係：\n",
   "ctx.self_released": "已遺忘或被替換：{count} 條，不顯示。只在需要時回想。\n",
-  "ctx.self_how": "關閉 Step 時，在 gil_close 中附上 self：記錄新的 Knowledge（檔案顯示的內容：來源 {path, at}，只有引用舊版本時才寫 snapshot）或 Memory（來自關係的 claim，自己形成的 rule、when——在本任務之外也成立的教訓，而不是任務檔案本身陳述的事實），短期條目在能決定時再決定（{short}）：之後的工作仍需要的就 promote，用完的或只是一時成立的（剩餘時間、短暫狀態）就 forget，錯了的就 revise。當結果——Verify、Analysis 或 Outcome——檢驗了某條規則時寫下：成立就用 {id: memory:M3, by: step:C7/S5} promote 或 confirm，不成立就用帶 by 的 demote 或 revise。只是後來出現的 Step 不是結果。沒寫到的條目保持短期。長期條目可以降級，但不會被直接遺忘。\n",
+  "ctx.self_how": "關閉 Step 時，在 gil_close 中附上 self：記錄新的 Knowledge（檔案顯示的內容：來源 {path, at}，只有引用舊版本時才寫 snapshot）或 Memory（來自關係的 claim，自己形成的 rule、when——在本任務之外也成立的教訓，而不是任務檔案本身陳述的事實），短期條目在能決定時再決定（{short}）：之後的工作仍需要的就 promote，用完的或只是一時成立的（剩餘時間、短暫狀態）就 forget，錯了的就 revise。當結果——Verify、Analysis 或 Outcome——檢驗了某條規則時寫下：成立就用 {id: memory:M<n>, by: step:Cn/Sm} promote 或 confirm，不成立就用帶 by 的 demote 或 revise。只是後來出現的 Step 不是結果。沒寫到的條目保持短期。長期條目可以降級，但不會被直接遺忘。\n",
   "receipt.self_short": "自我：在某次關閉 Step 決定之前保留的短期項目——寫在 gil_close self 的 manage（promote、forget、revise）中：{ids}\n",
   "self.by_without_decision": "{id} 帶有 by，但這次關閉既不 promote、demote 也不 revise 它，它也不是長期條目。by 寫的是 promote、demote、revise 所依據的結果，或確認已是長期條目的結果（manage.confirm）。",
   "self.by_not_after": "{id} 形成於 {formed}，而 by 指向的 {by} 並不在其之後。by 是之後證實或違背該條目的結果；在形成之處立即升級的條目不寫 by。",
@@ -1527,7 +1527,7 @@
   "ctx.self_confirmed": " · 由 {step} 證實",
   "ctx.self_unconfirmed": " · 未證實",
   "receipt.self_long_open": "自我，已記錄的長期條目——判斷哪些與此次 {kind} 有關：\n",
-  "receipt.self_outcome_ask": "自我：若這次結果檢驗了你的某條規則，在關閉這個 Outcome 時寫下——證實了：manage: {confirm: [{id: memory:M3, by: this}]}（仍是短期則用帶 by 的 promote）；違背了：帶 by: this 的 demote 或 revise。沒有檢驗任何規則的結果什麼也不寫：只是接著出現並不算證實。\n",
+  "receipt.self_outcome_ask": "自我：若這次結果檢驗了你的某條規則，在關閉這個 Outcome 時寫下——證實了：manage: {confirm: [{id: memory:M<n>, by: this}]}（仍是短期則用帶 by 的 promote）；違背了：帶 by: this 的 demote 或 revise。沒有檢驗任何規則的結果什麼也不寫：只是接著出現並不算證實。\n",
   "receipt.self_failed_outcome": "自我：這個 Outcome 失敗了。若是你持有的規則導致了這裡，帶 by: this 將其 demote 或 revise。若教訓在此條目之外也成立——行不通的方法、已排除的原因——將其記錄為 rule，或附於情境的 when（gil_close self → new）。並非必須。\n",
   "receipt.self_empty": "自我：沒有短期項目。若留下值得延續的內容（使用者說過的話、檔案顯示的內容、結果教給你的規則），在關閉該 Step 時用 gil_close self 記錄。\n"
 }
