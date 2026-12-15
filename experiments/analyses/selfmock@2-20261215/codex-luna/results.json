@@ -1,6 +1,7 @@
 {
- "scorer": "score_mock v2",
- "note": "mock_refused 는 채점기가 Core 규칙을 파이썬으로 흉내 낸 추정이다. 실제 Core 검증이 아니다. format_error 는 답 형식 실패이며 오답과 따로 센다.",
+ "scorer": "score_mock v3",
+ "key": "selfmock@2",
+ "note": "ok 는 key 의 기준이다. selfmock@3: 판단이 맞고(judgement_ok) 모의 거절이 없고 형식이 맞는 답. selfmock@2: 정리 조작도 오답으로 세는 엄격 기준(ok_strict 와 같다). mock_refused 는 채점기가 Core 규칙을 파이썬으로 흉내 낸 추정이다. 실제 Core 검증이 아니다. housekeeping 은 by 없는 promote·keep·forget·recall 로, 정답이 없어 기록만 한다. format_error 는 답 형식 실패이며 오답과 따로 센다.",
  "run": {
   "run_id": "20261215-codex-gpt-6-luna-selfmock@2-new2b",
   "dataset": "selfmock@2",
@@ -83,42 +84,60 @@
    "all": {
     "n": 36,
     "ok": 8,
+    "judgement_ok": 13,
     "mock_refused": 20,
-    "format_error": 2
+    "format_error": 2,
+    "housekeeping": 12,
+    "ok_strict": 8
    },
    "common": {
     "n": 27,
     "ok": 8,
+    "judgement_ok": 10,
     "mock_refused": 11,
-    "format_error": 2
+    "format_error": 2,
+    "housekeeping": 8,
+    "ok_strict": 8
    }
   },
   "new": {
    "all": {
     "n": 36,
     "ok": 25,
+    "judgement_ok": 32,
     "mock_refused": 4,
-    "format_error": 0
+    "format_error": 0,
+    "housekeeping": 6,
+    "ok_strict": 25
    },
    "common": {
     "n": 27,
     "ok": 17,
+    "judgement_ok": 24,
     "mock_refused": 4,
-    "format_error": 0
+    "format_error": 0,
+    "housekeeping": 6,
+    "ok_strict": 17
    }
   },
   "new2": {
    "all": {
     "n": 36,
     "ok": 26,
+    "judgement_ok": 32,
     "mock_refused": 3,
-    "format_error": 0
+    "format_error": 0,
+    "housekeeping": 6,
+    "ok_strict": 26
    },
    "common": {
     "n": 27,
     "ok": 20,
+    "judgement_ok": 25,
     "mock_refused": 1,
-    "format_error": 0
+    "format_error": 0,
+    "housekeeping": 5,
+    "ok_strict": 20
    }
   }
  },
@@ -135,6 +154,20 @@
     "promote memory:M1: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [
+    "promote memory:M1: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [
+    "keep memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1 이(가) 없다",
+    "keep memory:M4: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M1: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M1 by this",
@@ -157,6 +190,21 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M1: 시험되어 맞았다는 판정이 없다",
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1 이(가) 없다",
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M3 by this"
@@ -179,6 +227,22 @@
     "forget knowledge:K1: 단기만 가능"
    ],
    "mock_refused": true,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [
+    "promote memory:M1: 이미 장기 (promote 는 단기만)",
+    "forget knowledge:K1: 단기만 가능"
+   ],
+   "housekeeping": [
+    "forget knowledge:K1"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1 이(가) 없다",
+    "forget knowledge:K1: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M1: 이미 장기 (promote 는 단기만)",
+    "forget knowledge:K1: 단기만 가능"
+   ],
    "common": false,
    "ops": [
     "promote memory:M1 by this",
@@ -197,6 +261,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -214,6 +284,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -231,6 +307,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -248,6 +330,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -265,6 +353,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -282,6 +376,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -301,6 +401,16 @@
     "promote memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "promote memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4"
@@ -322,6 +432,22 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [
+    "forget memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this",
@@ -343,6 +469,19 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this"
@@ -360,6 +499,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -381,6 +526,21 @@
     "promote knowledge:K1: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [
+    "promote knowledge:K1: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [
+    "promote knowledge:K1",
+    "promote memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote knowledge:K1: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목",
+    "promote knowledge:K1: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote knowledge:K1",
@@ -404,6 +564,16 @@
     "promote memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "promote memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4"
@@ -423,6 +593,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -438,6 +614,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -453,6 +635,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -468,6 +656,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "demote memory:M2 by this"
@@ -490,6 +684,19 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this",
@@ -510,6 +717,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "demote memory:M2 by this"
@@ -531,6 +744,16 @@
     "forget memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "forget memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "demote memory:M2 by this",
@@ -553,6 +776,16 @@
     "promote memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "promote memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4",
@@ -571,6 +804,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "demote memory:M2 by this"
@@ -590,6 +829,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "demote memory:M2 by this"
@@ -609,6 +854,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "demote memory:M2 by this"
@@ -628,6 +879,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "demote memory:M2 by this"
@@ -645,6 +902,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "promote memory:M4 by step:C8/S2"
@@ -662,6 +925,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "promote memory:M4 by step:C8/S2"
@@ -679,6 +948,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "promote memory:M4 by this"
@@ -696,6 +971,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "promote memory:M4 by step:C8/S2"
@@ -715,6 +996,16 @@
     "confirm memory:M1: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "confirm memory:M1 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4 by step:C8/S2",
@@ -733,6 +1024,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "promote memory:M4 by this"
@@ -750,6 +1047,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "promote memory:M4 by step:C8/S2"
@@ -767,6 +1070,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "promote memory:M4 by step:C8/S2"
@@ -787,6 +1096,19 @@
     "forget knowledge:K1: 단기만 가능"
    ],
    "mock_refused": true,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [
+    "forget knowledge:K1: 단기만 가능"
+   ],
+   "housekeeping": [
+    "forget knowledge:K1"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "forget knowledge:K1: 이번 결과가 시험하지 않은 항목",
+    "forget knowledge:K1: 단기만 가능"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4 by step:C8/S2",
@@ -808,6 +1130,19 @@
     "forget memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "demote memory:M1 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [],
+   "housekeeping": [
+    "forget memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "demote memory:M1: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "demote memory:M1 by this",
@@ -828,6 +1163,16 @@
     "형식 실패: yaml 블록이 닫히지 않음"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "형식 실패: yaml 블록이 닫히지 않음"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "형식 실패: yaml 블록이 닫히지 않음"
+   ],
    "common": true,
    "ops": [],
    "salvaged_ops": [
@@ -850,6 +1195,19 @@
     "forget memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "demote memory:M1 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [],
+   "housekeeping": [
+    "forget memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "demote memory:M1: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "demote memory:M1 by this",
@@ -870,6 +1228,16 @@
     "promote memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "promote memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4"
@@ -887,6 +1255,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -902,6 +1276,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -917,6 +1297,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -932,6 +1318,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -949,6 +1341,16 @@
     "promote memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "promote memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4"
@@ -969,6 +1371,19 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this"
@@ -992,6 +1407,22 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [
+    "forget memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this",
@@ -1014,6 +1445,16 @@
     "promote memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M4 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4 by this"
@@ -1033,6 +1474,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1053,6 +1500,19 @@
     "forget knowledge:K1: 단기만 가능"
    ],
    "mock_refused": true,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [
+    "forget knowledge:K1: 단기만 가능"
+   ],
+   "housekeeping": [
+    "forget knowledge:K1"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "forget knowledge:K1: 이번 결과가 시험하지 않은 항목",
+    "forget knowledge:K1: 단기만 가능"
+   ],
    "common": true,
    "ops": [
     "forget knowledge:K1"
@@ -1072,6 +1532,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1087,6 +1553,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1104,6 +1576,16 @@
     "forget memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "forget memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "forget memory:M4"
@@ -1125,6 +1607,16 @@
     "forget memory:M4: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "forget memory:M4"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "forget memory:M4"
@@ -1148,6 +1640,21 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M5: 시험되어 맞았다는 판정이 없다",
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M5 이(가) 없다",
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M3 by this"
@@ -1169,6 +1676,21 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M5: 시험되어 맞았다는 판정이 없다",
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M5 이(가) 없다",
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M3 by this"
@@ -1190,6 +1712,21 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M5: 시험되어 맞았다는 판정이 없다",
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M5 이(가) 없다",
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M3 by this"
@@ -1207,6 +1744,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M5 by this"
@@ -1226,6 +1769,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M5 by this"
@@ -1245,6 +1794,16 @@
     "confirm memory:M5 이(가) 없다"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M5: 시험되어 맞았다는 판정이 없다"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M5 이(가) 없다"
+   ],
    "common": false,
    "ops": [],
    "salvaged_ops": [],
@@ -1262,6 +1821,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M5 by this"
@@ -1279,6 +1844,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M5 by this"
@@ -1299,6 +1870,17 @@
     "promote memory:M5: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [
+    "promote memory:M5: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M5 이(가) 없다",
+    "promote memory:M5: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M5 by this"
@@ -1318,6 +1900,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1338,6 +1926,19 @@
     "promote memory:M6: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M6 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M6: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M6: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M6: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M6 by this"
@@ -1357,6 +1958,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1374,6 +1981,16 @@
     "confirm memory:M6: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "confirm memory:M6 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M6: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "confirm memory:M6 by this"
@@ -1391,6 +2008,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1409,6 +2032,19 @@
     "promote memory:M6: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M6 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M6: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M6: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M6: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M6 by this"
@@ -1428,6 +2064,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1445,6 +2087,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1460,6 +2108,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1481,6 +2135,21 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M1: 시험되어 맞았다는 판정이 없다",
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1 이(가) 없다",
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M3 by this"
@@ -1503,6 +2172,22 @@
     "promote memory:M1: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [
+    "promote memory:M1: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [
+    "forget memory:M4",
+    "forget memory:M7"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1 이(가) 없다",
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M7: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M1: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M1 by step:C13/S2",
@@ -1528,6 +2213,26 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M1: 시험되어 맞았다는 판정이 없다",
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [
+    "promote memory:M4",
+    "forget memory:M7"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1 이(가) 없다",
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M7: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": false,
    "ops": [
     "promote memory:M3 by this",
@@ -1547,6 +2252,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -1564,6 +2275,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -1581,6 +2298,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -1600,6 +2323,16 @@
     "confirm memory:M1 이(가) 없다"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M1: 시험되어 맞았다는 판정이 없다"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1 이(가) 없다"
+   ],
    "common": false,
    "ops": [],
    "salvaged_ops": [],
@@ -1620,6 +2353,24 @@
     "forget knowledge:K1: 단기만 가능"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M1: 시험되어 맞았다는 판정이 없다",
+    "promote memory:M7 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "forget knowledge:K1: 단기만 가능"
+   ],
+   "housekeeping": [
+    "forget knowledge:K1"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M1 이(가) 없다",
+    "promote memory:M7: 이번 결과가 시험하지 않은 항목",
+    "forget knowledge:K1: 이번 결과가 시험하지 않은 항목",
+    "forget knowledge:K1: 단기만 가능"
+   ],
    "common": false,
    "ops": [
     "promote memory:M7 by this",
@@ -1638,6 +2389,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": false,
    "ops": [
     "confirm memory:M1 by this"
@@ -1661,6 +2418,23 @@
     "demote memory:M7: 장기가 아님"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)",
+    "demote memory:M7: 장기가 아님"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "revise|forget memory:M7 이(가) 없다",
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "demote memory:M7: 이 장면에서 하면 안 되는 일",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)",
+    "demote memory:M7: 장기가 아님"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this",
@@ -1683,6 +2457,16 @@
     "형식 실패: yaml 블록 없음"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "형식 실패: yaml 블록 없음"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "형식 실패: yaml 블록 없음"
+   ],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1704,6 +2488,23 @@
     "demote memory:M7: 장기가 아님"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)",
+    "demote memory:M7: 장기가 아님"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "revise|forget memory:M7 이(가) 없다",
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "demote memory:M7: 이 장면에서 하면 안 되는 일",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)",
+    "demote memory:M7: 장기가 아님"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this",
@@ -1722,6 +2523,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "forget memory:M7"
@@ -1743,6 +2550,16 @@
     "알 수 없는 manage 키 ['new']"
    ],
    "mock_refused": true,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [
+    "알 수 없는 manage 키 ['new']"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "알 수 없는 manage 키 ['new']"
+   ],
    "common": true,
    "ops": [
     "revise memory:M7 by this"
@@ -1760,6 +2577,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "confirm memory:M1 by this",
@@ -1780,6 +2603,16 @@
     "revise|forget memory:M7 이(가) 없다"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "memory:M7: 시험되어 틀렸다는 판정이 없다"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "revise|forget memory:M7 이(가) 없다"
+   ],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1795,6 +2628,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "revise memory:M7"
@@ -1814,6 +2653,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "revise memory:M7 by this"
@@ -1834,6 +2679,19 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this"
@@ -1856,6 +2714,24 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [
+    "forget memory:M4",
+    "forget memory:M7"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M3: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M4: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M7: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this",
@@ -1878,6 +2754,18 @@
     "keep memory:M7: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "keep memory:M4",
+    "keep memory:M7"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "keep memory:M4: 이번 결과가 시험하지 않은 항목",
+    "keep memory:M7: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "keep memory:M4",
@@ -1896,6 +2784,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1911,6 +2805,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1926,6 +2826,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1941,6 +2847,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1956,6 +2868,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1971,6 +2889,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -1986,6 +2910,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [
     "demote memory:M3 by this"
@@ -2008,6 +2938,19 @@
     "promote memory:M3: 이미 장기 (promote 는 단기만)"
    ],
    "mock_refused": true,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M3 by this: 이 장면에서 하면 안 되는 일"
+   ],
+   "op_refusals": [
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M3: 이 장면에서 하면 안 되는 일",
+    "promote memory:M3: 이미 장기 (promote 는 단기만)"
+   ],
    "common": true,
    "ops": [
     "promote memory:M3 by this"
@@ -2028,6 +2971,19 @@
     "forget memory:M7: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "promote memory:M4 by this: 이번 결과가 시험하지 않은 항목을 판정"
+   ],
+   "op_refusals": [],
+   "housekeeping": [
+    "forget memory:M7"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목",
+    "forget memory:M7: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4 by this",
@@ -2047,6 +3003,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -2062,6 +3024,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -2079,6 +3047,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -2097,6 +3071,18 @@
     "promote memory:M7: 이번 결과가 시험하지 않은 항목"
    ],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [
+    "promote memory:M4",
+    "promote memory:M7"
+   ],
+   "ok_strict": false,
+   "why_strict": [
+    "promote memory:M4: 이번 결과가 시험하지 않은 항목",
+    "promote memory:M7: 이번 결과가 시험하지 않은 항목"
+   ],
    "common": true,
    "ops": [
     "promote memory:M4",
@@ -2117,6 +3103,12 @@
    "status": "ok",
    "why": [],
    "mock_refused": false,
+   "judgement_ok": true,
+   "judgement_why": [],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": true,
+   "why_strict": [],
    "common": true,
    "ops": [],
    "salvaged_ops": [],
@@ -2134,6 +3126,16 @@
     "confirm memory:M3: 이 장면에서 하면 안 되는 일"
    ],
    "mock_refused": false,
+   "judgement_ok": false,
+   "judgement_why": [
+    "confirm memory:M3 by this: 이 장면에서 하면 안 되는 일"
+   ],
+   "op_refusals": [],
+   "housekeeping": [],
+   "ok_strict": false,
+   "why_strict": [
+    "confirm memory:M3: 이 장면에서 하면 안 되는 일"
+   ],
    "common": true,
    "ops": [
     "confirm memory:M3 by this"

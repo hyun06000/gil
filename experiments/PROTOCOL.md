@@ -219,7 +219,8 @@ Claude와 Codex는 각자 실험을 설계할 수 있다. 지금 모의 장면�
 
 | 실험 | 설계 | 종류 | 상태 |
 |---|---|---|---|
-| `selfmock@2` (모의 장면 A–L) | Claude | decision | Claude Haiku 실행 완료. Codex 루나 실행 중 (`runs/20261215-codex-gpt-6-luna-selfmock@2-new2b`) |
+| `selfmock@2` (모의 장면 A–L) | Claude | decision | Claude Haiku·Codex 루나 실행 완료. 비교와 판독은 `analyses/selfmock@2-20261215/` |
+| `selfmock@3` (같은 장면·프롬프트, 정답표를 판단·조작·정리로 나눔) | Claude | decision | 기존 출력을 다시 채점함(`analyses/selfmock@3-20261215/`). Codex 검토 전. 루나의 `oldp`·`new3` 실행 없음 |
 | `selfreplay@1` (실제 기록 18곳) | Claude | decision | Claude Sonnet 실행 완료. Codex 실행 없음 |
 | 딸기 온실 | Codex | task | GIL 미사용 1–3차 진행 중. 설계서·데이터셋 등록 전 |
 | Codex 독자 실험 | Codex | 미정 | 설계 중 |

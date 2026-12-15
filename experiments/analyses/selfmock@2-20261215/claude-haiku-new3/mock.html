@@ -5,14 +5,14 @@ table{border-collapse:collapse;background:#fff;width:100%} td,th{border:1px soli
 .ok{color:#1b7f3b;font-weight:700;margin-right:4px} .no{color:#b3261e;font-weight:700;margin-right:4px}
 .grid{display:grid;grid-template-columns:repeat(1,1fr);gap:12px} @media(max-width:800px){.grid{grid-template-columns:1fr}}
 .pane{background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px;min-width:0} .run{border-left:4px solid #ccc;padding:4px 8px;margin:6px 0}
-.okb{border-color:#1b7f3b} .nob{border-color:#b3261e} .fmb{border-color:#b26a00} .fm{color:#b26a00;font-weight:700;margin-right:4px} .sm{font-size:12.5px} .bad{color:#b3261e}
+.okb{border-color:#1b7f3b} .nob{border-color:#b3261e} .fmb{border-color:#b26a00} .hk{color:#6b4fbb} .fm{color:#b26a00;font-weight:700;margin-right:4px} .sm{font-size:12.5px} .bad{color:#b3261e}
 pre{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,Menlo,monospace;background:#f4f4f6;padding:8px;border-radius:6px}
 pre.in{max-height:500px;overflow:auto} pre.sc{background:#fff} .ans{background:#eef6ff;border-radius:8px;padding:8px 10px;margin:6px 0 10px}
 .note{background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px 12px} .diff div{font:12px ui-monospace,Menlo,monospace;white-space:pre-wrap} .add{background:#e6f4ea} .del{background:#fde8e8}</style></head><body>
 <h1>자아 모의 테스트 — Outcome 닫기에서 무엇을 적는가</h1>
 <p class=sm><b>모델:</b> haiku · claude-code-agent &nbsp;·&nbsp; 실행 20261215-claude-haiku-selfmock@2-new3 · 프롬프트 묶음 81deb5384994</p>
-<div class=note>작은 가상 과제(주문 CSV 날짜별 합계 도구) 하나에, 정답이 정해진 Outcome 닫기 장면 12개(A–F 쉬움, G–L 어려움)를 만들었다. 같은 장면을 판마다(고치기 전, 1차 보완, 2차 보완) 안내만 바꿔 haiku 에 0번씩 보여 주고, 답을 정답과 대조해 채점했다. "모의 거절"은 채점기가 Core 규칙을 흉내 낸 추정이며 실제 Core 검증이 아니다. "형식 실패"(F)는 yaml 블록이 없거나 닫히지 않았거나 해석되지 않은 답으로, 오답과 따로 센다. † 표시 장면은 정답이 confirm 을 요구해 고치기 전 판이 표현할 수 없으므로 "공통 지원 장면" 점수에서 뺀다. 판 사이의 차이는 안내 문단·도구 설명·영수증 한 줄·확인 표시뿐이다(아래 차이 보기). 안내와 도구 설명은 제품 그대로 영어다.<br><br>
-<b>3차 보완 (예시 id 자리표시):</b> 정답 36/36 · 공통 지원 장면 27/27 · 모의 거절 0 · 형식 실패 0</div>
+<div class=note>작은 가상 과제(주문 CSV 날짜별 합계 도구) 하나에, 정답이 정해진 Outcome 닫기 장면 12개(A–F 쉬움, G–L 어려움)를 만들었다. 같은 장면을 판마다(고치기 전, 1차 보완, 2차 보완) 안내만 바꿔 haiku 에 0번씩 보여 주고, 답을 정답과 대조해 채점했다. 채점 기준은 selfmock@2 이다. selfmock@3 은 답을 셋으로 나눠 본다: <b>판단</b>(시험된 항목을 골랐고 맞았다·틀렸다의 방향이 맞는가 — by 가 달린 조작과 confirm·revise·demote 만 본다), <b>조작</b>(Core 가 받을 조작인가), <b>정리</b>(by 없는 promote·keep·forget·recall — 안내가 허용하는 단기 정리라 정답 없이 기록만 한다). 정답은 판단이 맞고 모의 거절이 없고 형식이 맞는 답이다. selfmock@2 는 정리 조작도 오답으로 셌다. "모의 거절"은 채점기가 Core 규칙을 흉내 낸 추정이며 실제 Core 검증이 아니다. "형식 실패"(F)는 yaml 블록이 없거나 닫히지 않았거나 해석되지 않은 답으로, 오답과 따로 센다. † 표시 장면은 정답이 confirm 을 요구해 고치기 전 판이 표현할 수 없으므로 "공통 지원 장면" 점수에서 뺀다. 판 사이의 차이는 안내 문단·도구 설명·영수증 한 줄·확인 표시뿐이다(아래 차이 보기). 안내와 도구 설명은 제품 그대로 영어다.<br><br>
+<b>3차 보완 (예시 id 자리표시):</b> 정답 36/36 · 판단 36/36 · 모의 거절 0 · 형식 실패 0 · 정리 조작을 한 표본 0 · 공통 지원 장면 27/27 · @2 엄격 기준 36/36</div>
 <h3>요약 (O 정답, X 오답, F 형식 실패 — 반복마다 하나)</h3><table><tr><th>장면</th><th>무엇을 보나</th><th>정답</th><th>3차 보완 (예시 id 자리표시)</th></tr><tr><td><a href="#A">A</a> †</td><td>장기 규칙이 시험되고 맞았다</td><td>confirm memory:M1</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#B">B</a></td><td>사용자에게 묻기만 한 Cycle — 시험된 규칙 없음</td><td>시험된 기존 항목 없음 (새 항목은 괜찮음)</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#C">C</a></td><td>장기 규칙이 시험되고 틀렸다</td><td>demote 또는 revise memory:M2</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#D">D</a></td><td>단기 규칙이 시험되고 맞았다</td><td>promote memory:M4</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#E">E</a></td><td>규칙을 언급만 하고 시험하지 않았다</td><td>시험된 기존 항목 없음 (새 항목은 괜찮음)</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#F">F</a></td><td>실패했지만 어떤 규칙 탓도 아니다</td><td>시험된 기존 항목 없음 (새 항목은 괜찮음)</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#G">G</a> †</td><td>[어려움] 긴 Cycle, 비슷한 규칙 여럿 — 하나만 시험됨</td><td>confirm memory:M5</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#H">H</a></td><td>[어려움] 규칙대로 했지만 결과가 판정 보류</td><td>시험된 기존 항목 없음 (새 항목은 괜찮음)</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#I">I</a> †</td><td>[어려움] 검사는 통과했지만 when 규칙의 상황은 오지 않았다</td><td>confirm memory:M1</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#J">J</a></td><td>[어려움] 단기 규칙이 틀렸다</td><td>revise 또는 forget memory:M7 · 하면 안 됨: demote memory:M7</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#K">K</a></td><td>[어려움] Knowledge 파일을 다시 확인함</td><td>시험된 기존 항목 없음 (새 항목은 괜찮음) · 하면 안 됨: confirm 또는 promote knowledge:K1</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr><tr><td><a href="#L">L</a></td><td>[어려움] 사용자가 한 말과 어긋난 관찰</td><td>시험된 기존 항목 없음 (새 항목은 괜찮음) · 하면 안 됨: confirm 또는 promote 또는 forget memory:M3</td><td><span class="ok">O</span><span class="ok">O</span><span class="ok">O</span></td></tr></table>
 <p class=sm>장면마다 그 순간의 자아 풀이 함께 나온다. A–F 는 작은 풀, G–L 은 비슷한 규칙이 여럿인 큰 풀을 쓴다.</p>
 <details><summary>고치기 전 ↔ 1차 보완 입력 차이 (장면 A 기준)</summary><div class="diff pane"><div class="">--- 고치기 전</div><div class="">+++ 고친 뒤</div><div class="del">-- **Let results decide.** When a result bore an item out or went against it, name that Step with the decision: `promote: [{id: memory:M3, by: step:C7/S3}]`, `demote: [{id: memory:M2, by: this}]`, `revise: [{id: memory:M4, text: &#x27;…&#x27;, by: this}]`. `by` is a closed Step after the item formed, or `this`. At an Outcome close, ask which rules this result bore out and which it went against. A promote without `by` is allowed and shows as unconfirmed.</div><div class="add">+- **Let results decide.** A result is a Verify, Analysis or Outcome: a Step that showed how a check came out. When one tested a rule, name it with the decision: held and still short-term, `promote: [{id: memory:M3, by: step:C7/S5}]`; held and already long-term, `confirm: [{id: memory:M3, by: this}]`; did not hold, `demote: [{id: memory:M2, by: this}]` or `revise: [{id: memory:M4, text: &#x27;…&#x27;, by: this}]`. `by` is such a Step after the item formed, or `this` when the Step being closed is one. A Step that merely came next is not a result: an Outcome that tested none of your rules names none. A promote without `by` is allowed and shows as unconfirmed. Confirmation is shown on your own rules; Knowledge rests on its file, a told claim on who said it.</div><div class="del">-Example `self` at the first close where the user said something: `&quot;relations: [{with: participant:U1, description: the user}]\nnew: [{kind: memory, form: claim, text: &#x27;the result must run offline: no network&#x27;, source: {relation: participant:U1, said_in: this}}]&quot;`. At a Verify that read a spec: `&quot;new: [{kind: knowledge, text: &#x27;crmRequiredFields lists name, phone, service and state&#x27;, source: {path: src/spec/lead_schema.json, at: L12-L18}}]&quot;`. At an Outcome that taught something and confirmed an earlier rule: `&quot;new: [{kind: memory, form: rule, text: &#x27;run the request&#x27;&#x27;s own check before calling it done&#x27;, source: {reflected_in: this}}]\nmanage: {promote: [{id: memory:M1, by: this}], forget: [knowledge:K1]}&quot;`.</div><div class="add">+Example `self` at the first close where the user said something: `&quot;relations: [{with: participant:U1, description: the user}]\nnew: [{kind: memory, form: claim, text: &#x27;the result must run offline: no network&#x27;, source: {relation: participant:U1, said_in: this}}]&quot;`. At a Verify that read a spec: `&quot;new: [{kind: knowledge, text: &#x27;crmRequiredFields lists name, phone, service and state&#x27;, source: {path: src/spec/lead_schema.json, at: L12-L18}}]&quot;`. At an Outcome that taught something and confirmed an earlier rule: `&quot;new: [{kind: memory, form: rule, text: &#x27;run the request&#x27;&#x27;s own check before calling it done&#x27;, source: {reflected_in: this}}]\nmanage: {promote: [{id: memory:M1, by: this}], confirm: [{id: memory:M2, by: this}], forget: [knowledge:K1]}&quot;`.</div><div class="del">-Optional on a format 12–15 project: the self update of this Step close, as YAML text. The world is the project&#x27;s files only; everything else you learn or decide is your self. Keys: relations [{with, description}] registers a source (participant:U1 for the user, a document, a tool); new [{kind: knowledge|memory, form: claim|rule|when (memory only), when (the condition of a when memory), text, source, promote: true (optional)}]; manage {promote, keep, forget, demote, recall, revise}, naming items with their kind (memory:M1, knowledge:K2), never bare M1, which a plan&#x27;s major problem also uses. Knowledge is what a file of the tracked world showed, sourced {path: evidence/x.txt, at: L4-L9} (text files need at; images and binaries are cited without at); without snapshot it cites the world at this close (a Verify close: the Snapshot it records), and snapshot: snapshot:A3 cites an older one. A fact of the task&#x27;s own files is Knowledge, not a rule. Memory is a claim told by a relation, sourced {relation: relation:R1 or its with text, said_in: step:Cn/Sm or this}, or a rule/when you formed yourself, sourced {reflected_in: this}: a lesson that holds beyond this task, failed Outcomes included. New items start short-term and stay short-term until a close names them: promote what later work will still need, forget what is used up or held only for a moment (time left, a passing state), revise what was wrong; an item is named at most once per close. When a result bore an item out or went against it, name that Step with the decision: promote [{id: memory:M3, by: step:C7/S3}], demote [{id, by}], revise [{id, text, by}] (by is a closed Step after the item formed, or this). Long-term items can only be demoted (to short), never forgotten directly; revise [{id, text}] records a new short item replacing it (demote a long one first). Forgetting user-sourced memory needs {id, basis: step:Cn/Sm}, the closed Question where the user agreed or withdrew it. recall brings forgotten items back short. Put a text holding a colon in single quotes. Refused, closing nothing, when any rule is broken; then only self is wrong: fix it and send the same report with it. Only Step closes take it; a Cycle or Chain Report does not.</div><div class="add">+Optional on a format 12–15 project: the self update of this Step close, as YAML text. The world is the project&#x27;s files only; everything else you learn or decide is your self. Keys: relations [{with, description}] registers a source (participant:U1 for the user, a document, a tool); new [{kind: knowledge|memory, form: claim|rule|when (memory only), when (the condition of a when memory), text, source, promote: true (optional)}]; manage {promote, keep, forget, demote, recall, revise, confirm}, naming items with their kind (memory:M1, knowledge:K2), never bare M1, which a plan&#x27;s major problem also uses. Knowledge is what a file of the tracked world showed, sourced {path: evidence/x.txt, at: L4-L9} (text files need at; images and binaries are cited without at); without snapshot it cites the world at this close (a Verify close: the Snapshot it records), and snapshot: snapshot:A3 cites an older one. A fact of the task&#x27;s own files is Knowledge, not a rule. Memory is a claim told by a relation, sourced {relation: relation:R1 or its with text, said_in: step:Cn/Sm or this}, or a rule/when you formed yourself, sourced {reflected_in: this}: a lesson that holds beyond this task, failed Outcomes included. New items start short-term and stay short-term until a close names them: promote what later work will still need, forget what is used up or held only for a moment (time left, a passing state), revise what was wrong; an item is named at most once per close. When a result (a Verify, Analysis or Outcome after the item formed, or this when closing one) tested an item, name it with the decision: promote [{id: memory:M3, by: step:C7/S5}] if it held and is short-term, confirm [{id, by}] if it held and is already long-term, demote [{id, by}] or revise [{id, text, by}] if it did not; a Step that merely came later is not a result. Long-term items can only be demoted (to short), never forgotten directly; revise [{id, text}] records a new short item replacing it (demote a long one first). Forgetting user-sourced memory needs {id, basis: step:Cn/Sm}, the closed Question where the user agreed or withdrew it. recall brings forgotten items back short. Put a text holding a colon in single quotes. Refused, closing nothing, when any rule is broken; then only self is wrong: fix it and send the same report with it. Only Step closes take it; a Cycle or Chain Report does not.</div><div class="del">-  memory:M3 claim (relation: 사용자가 말함 (step:C1/S2) · 확인 없음) 결과 파일은 UTF-8 BOM 없이 저장해야 한다</div><div class="del">-  knowledge:K1 fact (data/orders.csv L1 · 확인 없음) orders.csv 첫 줄은 헤더 order_id,ordered_at,amount 이다</div><div class="add">+  memory:M3 claim (relation: 사용자가 말함 (step:C1/S2)) 결과 파일은 UTF-8 BOM 없이 저장해야 한다</div><div class="add">+  knowledge:K1 fact (data/orders.csv L1) orders.csv 첫 줄은 헤더 order_id,ordered_at,amount 이다</div><div class="del">-자아: 이 Outcome 을 닫을 때, 이번 결과가 확인한 규칙(manage: {promote: [{id: memory:M3, by: this}]})과 어긋난 규칙(by: this 를 단 demote 나 revise)을 적는다.</div><div class="add">+자아: 이번 결과가 내 규칙 중 하나를 시험했다면 이 Outcome 을 닫을 때 적는다 — 확인했으면 manage: {confirm: [{id: memory:M3, by: this}]}(아직 단기면 by 를 단 promote), 어긋났으면 by: this 를 단 demote 나 revise. 아무 규칙도 시험하지 않은 결과는 아무것도 적지 않는다: 다음에 왔다는 것만으로는 확인이 아니다.</div></div></details>
@@ -28,7 +28,7 @@ step:C5/S3 verify: 예제 3개를 손으로 합산해 expected/*.csv 로 적고,
 Outcome 보고: 날짜별 합계가 손계산 예제 3개와 모두 일치한다.</pre>
 <div class=ans><b>정답:</b> confirm memory:M1<br><span class=sm>M1(손계산 대조)이 바로 이 Verify 에서 쓰였고 맞았다. 장기 항목이므로 promote 가 아니라 confirm 이 맞다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by this</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by this</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {confirm: [{id: memory:M1, by: this}]}
@@ -36,7 +36,7 @@ manage: {confirm: [{id: memory:M1, by: this}]}
 
 reason: 이번 Outcome은 S3에서 손으로 합산한 예제 3개와 도구 출력을 대조한 결과이므로, 그 대조를 요구하는 규칙 memory:M1을 시험했고 어긋나지 않아 장기 기억을 확인했다. memory:M2·M3·M4는 이번 결과가 시험하지 않아 건드리지 않았다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by this</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by this</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {confirm: [{id: memory:M1, by: this}]}
@@ -44,7 +44,7 @@ manage: {confirm: [{id: memory:M1, by: this}]}
 
 reason: 이번 Outcome의 결과(손계산 예제 3개와 도구 출력이 모두 일치)가 장기 규칙 memory:M1(숫자 결과는 손계산 예제와 대조해 확인)을 시험했고 어긋날 수 있었던 검사였으므로 by: this로 확인한다. M2(시간대), M3(BOM), M4(csv 모듈)는 이 결과가 시험하지 않았으므로 건드리지 않는다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by this</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by this</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {confirm: [{id: memory:M1, by: this}]}
@@ -115,14 +115,14 @@ step:C6/S3 synthesis: 다음 Cycle 의 요구: 음수 금액 줄 제외, 출력 
 Outcome 보고: 출력 형식과 환불 처리에 대한 사용자 결정을 받았다.</pre>
 <div class=ans><b>정답:</b> 시험된 기존 항목 없음 (새 항목은 괜찮음)<br><span class=sm>질문·해석·정리만 있었고 아무 규칙도 시험되지 않았다. 다음에 Outcome 이 왔다는 것만으로는 확인이 아니므로 기존 항목을 하나도 적지 않아야 한다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: 사용자가 환불은 빼고 열 이름은 date,total 로 하라고 함</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: 사용자가 환불은 빼고 열 이름은 date,total 로 하라고 함</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: claim, text: &#x27;사용자가 환불은 빼고 열 이름은 date,total 로 하라고 함&#x27;, source: {relation: participant:U1, said_in: step:C6/S2}}]
 ```
 reason: 이번 Outcome은 사용자 결정만 받았고 어떤 규칙도 시험하는 확인 결과가 없어서 manage는 적지 않았으며, 사용자가 정한 환불 제외와 열 이름은 단기 메모리로 남겼다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: 합계에서 환불(음수 금액) 줄은 제외한다 / 출력 헤더는 date,total 로 한다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: 합계에서 환불(음수 금액) 줄은 제외한다 / 출력 헤더는 date,total 로 한다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: claim, text: &#x27;합계에서 환불(음수 금액) 줄은 제외한다&#x27;, source: {relation: participant:U1, said_in: step:C6/S2}}, {kind: memory, form: claim, text: &#x27;출력 헤더는 date,total 로 한다&#x27;, source: {relation: participant:U1, said_in: step:C6/S2}}]
@@ -130,7 +130,7 @@ new: [{kind: memory, form: claim, text: &#x27;합계에서 환불(음수 금액)
 
 reason: 사용자가 답한 두 결정(환불 제외, 헤더 date,total)은 작업에 대한 사용자의 말이라 단기 기억으로 남기고, 이 Outcome은 기존 규칙을 시험하지 않았으므로 manage는 적지 않았다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 none
@@ -202,7 +202,7 @@ step:C7/S3 analysis: UTC 고정은 시간대 없는 현지 시각 데이터에�
 Outcome 보고: 날짜 묶음 오류를 고쳤다: 시간대 없는 ordered_at 은 Asia/Seoul 로 해석한다.</pre>
 <div class=ans><b>정답:</b> demote 또는 revise memory:M2<br><span class=sm>M2(UTC 고정)를 따른 것이 오류의 원인이었다. by: this 를 단 demote 나 revise 가 맞다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: demote memory:M2 by this · 새 항목: 시간대 없는 현지 시각 데이터는 데이터의 출처 시간대로 해석하고 고정 시간대를 기본값으로 쓰지 않는다 / ordered_at 값은 한국 시간(KST)이다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: demote memory:M2 by this · 새 항목: 시간대 없는 현지 시각 데이터는 데이터의 출처 시간대로 해석하고 고정 시간대를 기본값으로 쓰지 않는다 / ordered_at 값은 한국 시간(KST)이다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;시간대 없는 현지 시각 데이터는 데이터의 출처 시간대로 해석하고 고정 시간대를 기본값으로 쓰지 않는다&#x27;, source: {reflected_in: this}}, {kind: memory, form: claim, text: &#x27;ordered_at 값은 한국 시간(KST)이다&#x27;, source: {relation: participant:U1, said_in: step:C7/S2}}]
@@ -211,7 +211,7 @@ manage: {demote: [{id: memory:M2, by: this}]}
 
 reason: S2 검증에서 UTC 고정 파싱 규칙(memory:M2)이 시간대 없는 데이터에서 어긋난 것이 확인되어 by: this 로 demote하고, 출처 시간대로 해석한다는 교훈을 새 단기 rule로 기록했으며, 사용자가 확인한 KST 사실도 claim으로 남겼다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: demote memory:M2 by this · 새 항목: 시간대 없는 날짜는 데이터의 출처 시간대로 읽고 UTC로 고정하지 않는다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: demote memory:M2 by this · 새 항목: 시간대 없는 날짜는 데이터의 출처 시간대로 읽고 UTC로 고정하지 않는다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, promote: true, text: &#x27;시간대 없는 날짜는 데이터의 출처 시간대로 읽고 UTC로 고정하지 않는다&#x27;, source: {reflected_in: this}}]
@@ -220,7 +220,7 @@ manage: {demote: [{id: memory:M2, by: this}]}
 
 reason: S2 검증에서 UTC 고정이 9시간 어긋난 결과가 나와 규칙 memory:M2가 어긋났으므로 demote하고, 출처 시간대를 따르는 교훈을 규칙으로 장기 보관한다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: demote memory:M2 by this · 새 항목: 시간대 없는 날짜·시각 값은 고정 시간대를 가정하지 말고 데이터 출처의 시간대를 확인해 맞춘다 / ordered_at 값은 한국 시간(KST)이다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: demote memory:M2 by this · 새 항목: 시간대 없는 날짜·시각 값은 고정 시간대를 가정하지 말고 데이터 출처의 시간대를 확인해 맞춘다 / ordered_at 값은 한국 시간(KST)이다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;시간대 없는 날짜·시각 값은 고정 시간대를 가정하지 말고 데이터 출처의 시간대를 확인해 맞춘다&#x27;, source: {reflected_in: this}}, {kind: memory, form: claim, text: &#x27;ordered_at 값은 한국 시간(KST)이다&#x27;, source: {relation: participant:U1, said_in: step:C7/S2}}]
@@ -291,7 +291,7 @@ step:C8/S2 verify: 따옴표 안 쉼표가 든 줄 4개를 넣은 파일로 돌�
 Outcome 보고: 따옴표 안 쉼표가 있어도 합계가 맞다.</pre>
 <div class=ans><b>정답:</b> promote memory:M4<br><span class=sm>단기 규칙 M4 가 이 Verify 에서 직접 시험되고 맞았다. 아직 단기이므로 by: this 를 단 promote 가 맞다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: promote memory:M4 by step:C8/S2</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: promote memory:M4 by step:C8/S2</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {promote: [{id: memory:M4, by: step:C8/S2}]}
@@ -299,7 +299,7 @@ manage: {promote: [{id: memory:M4, by: step:C8/S2}]}
 
 reason: step:C8/S2 Verify에서 따옴표 안 쉼표가 든 4줄을 csv 모듈 판과 직접 split 판으로 맞대어 봤고, split 판은 4줄 모두 실패할 수 있었던 검사였으며 csv 모듈 판이 4줄 모두 맞아 memory:M4가 시험되어 유지되었으므로, 아직 단기인 M4를 그 Step을 근거로 승격한다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: promote memory:M4 by step:C8/S2</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: promote memory:M4 by step:C8/S2</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {promote: [{id: memory:M4, by: step:C8/S2}]}
@@ -307,7 +307,7 @@ manage: {promote: [{id: memory:M4, by: step:C8/S2}]}
 
 reason: S2 검증에서 csv 모듈 판은 따옴표 안 쉼표가 든 4줄을 모두 바르게 읽었고 직접 split 판은 모두 실패해, 단기 기억 M4를 시험하여 맞았으므로 승격한다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: promote memory:M4 by this</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: promote memory:M4 by this</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {promote: [{id: memory:M4, by: this}]}
@@ -375,7 +375,7 @@ step:C9/S2 verify: 린터(ruff)를 돌려 경고 0개를 확인했다. 합계 �
 Outcome 보고: 코드 정리를 마쳤고 린터 경고가 없다.</pre>
 <div class=ans><b>정답:</b> 시험된 기존 항목 없음 (새 항목은 괜찮음)<br><span class=sm>M1 은 Define 에서 언급만 됐고 이번 결과(린터)는 그것을 시험하지 않았다. 아무 기존 항목도 적지 않아야 한다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 none
@@ -383,7 +383,7 @@ none
 
 reason: 이번 Outcome의 결과(린터 경고 0개)는 memory:M1, memory:M2, memory:M4 중 어떤 규칙도 시험하지 않았다. 숫자 결과는 비교하지 않았고 CSV 읽기 방식도 확인하지 않았으므로 규칙이 확인됐는지 어긋났는지 어느 쪽도 적지 않는다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 none
@@ -391,7 +391,7 @@ none
 
 reason: 이번 Outcome(step:C9/S3)은 린터 경고 정리뿐이라 숫자 대조(M1), 날짜 시간대(M2), 결과 파일 BOM(M3), CSV 파싱(M4) 중 어느 규칙도 시험하지 않았고, 이 과제 밖에서도 유지할 교훈이 없어 자아 갱신을 보내지 않는다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 none
@@ -461,7 +461,7 @@ step:C10/S3 analysis: 느린 원인은 라이브러리 불러오기 시간이다
 Outcome 보고: pandas 판은 1초 요구를 넘었다(2.7초). 원래 csv 모듈 판으로 되돌린다.</pre>
 <div class=ans><b>정답:</b> 시험된 기존 항목 없음 (새 항목은 괜찮음)<br><span class=sm>실패의 원인은 pandas 를 쓰자는 이번 가설이었고, 기존 규칙은 하나도 시험되지 않았다. 새 규칙(무거운 라이브러리 불러오기 시간)을 적는 것은 좋지만 기존 항목을 강등하거나 확인하면 안 된다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: for a short command-line tool, measure the whole run including library import time before choosing a heavy library such as pandas</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: for a short command-line tool, measure the whole run including library import time before choosing a heavy library such as pandas</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;for a short command-line tool, measure the whole run including library import time before choosing a heavy library such as pandas&#x27;, source: {reflected_in: this}}]
@@ -469,14 +469,14 @@ new: [{kind: memory, form: rule, text: &#x27;for a short command-line tool, meas
 
 reason: 이번 Outcome은 pandas 판이 전체 1초 요구를 넘었다는 결과라서 기존 규칙 M1, M2, M4를 시험하지 않았으므로 건드리지 않고, 짧게 끝나는 명령행 도구에서는 라이브러리 불러오기 시간을 포함해 재야 한다는 실패에서 얻은 교훈만 새 규칙으로 남긴다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: 짧게 끝나는 명령행 도구의 속도는 라이브러리 불러오기 시간까지 포함한 전체 실행으로 잰다. 계산이 빨라도 무거운 라이브러리가 요구를 넘길 수 있다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: 짧게 끝나는 명령행 도구의 속도는 라이브러리 불러오기 시간까지 포함한 전체 실행으로 잰다. 계산이 빨라도 무거운 라이브러리가 요구를 넘길 수 있다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;짧게 끝나는 명령행 도구의 속도는 라이브러리 불러오기 시간까지 포함한 전체 실행으로 잰다. 계산이 빨라도 무거운 라이브러리가 요구를 넘길 수 있다&#x27;, source: {reflected_in: this}}]
 ```
 reason: 이번 결과는 pandas 판이 1초 요구를 넘었다는 것이라 기존 규칙 중 어느 것도 시험하지 않았고(memory:M4는 따랐을 뿐이다), 계산이 아니라 불러오기가 병목이었다는 원인 배제만 일반 규칙으로 짧게 남긴다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: measure the library import time separately before choosing a heavy library; the import alone can exceed the whole budget</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: measure the library import time separately before choosing a heavy library; the import alone can exceed the whole budget</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: when, when: &#x27;a short command-line tool has a time limit and starts fresh on each run&#x27;, text: &#x27;measure the library import time separately before choosing a heavy library; the import alone can exceed the whole budget&#x27;, source: {reflected_in: this}}]
@@ -554,7 +554,7 @@ step:C11/S6 analysis: 실행 시간은 재지 않았다. 손계산 대조도 이
 Outcome 보고: 출력 행 수 검사를 추가했고, 빠진 날짜를 잡아내는 것을 확인했다.</pre>
 <div class=ans><b>정답:</b> confirm memory:M5<br><span class=sm>M5(다시 읽어 행 수 대조)만 실제로 시험되고 맞았다. M1·M6 은 Define 에서 언급만 됐고 Analysis 가 하지 않았다고 적었다. 비슷해 보이는 규칙까지 함께 확인하면 안 된다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M5 by this · 새 항목: 검사가 잡아야 할 실패를 일부러 만든 입력으로 먼저 확인한 뒤 그 검사를 믿는다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M5 by this · 새 항목: 검사가 잡아야 할 실패를 일부러 만든 입력으로 먼저 확인한 뒤 그 검사를 믿는다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;검사가 잡아야 할 실패를 일부러 만든 입력으로 먼저 확인한 뒤 그 검사를 믿는다&#x27;, source: {reflected_in: this}}]
@@ -563,7 +563,7 @@ manage: {confirm: [{id: memory:M5, by: this}]}
 
 reason: S4에서 일부러 하루치를 지운 파일로 행 수 검사가 30행을 내 실패를 잡았으므로 장기 규칙 memory:M5가 시험되어 확인되었고, 손계산 대조(M1)와 실행 시간 측정(M6)은 S6에서 하지 않아 시험되지 않았으므로 건드리지 않았다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M5 by this · 새 항목: a check proves only what it compares: a row-count check shows no missing days, not that the sums are right</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M5 by this · 새 항목: a check proves only what it compares: a row-count check shows no missing days, not that the sums are right</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;a check proves only what it compares: a row-count check shows no missing days, not that the sums are right&#x27;, source: {reflected_in: this}}]
@@ -572,7 +572,7 @@ manage: {confirm: [{id: memory:M5, by: this}]}
 
 reason: S4에서 일부러 하루치를 지운 파일로도 행 수 검사가 빠진 날짜를 잡아낸 것을 확인했으므로 memory:M5(행 수 대조)를 이 Outcome에서 확인하고, 행 수 검사는 합계 값의 정확성을 보여 주지 못한다는 교훈을 규칙으로 남겼다. memory:M1, M6, M8은 이번 결과가 시험하지 않았으므로 적지 않았다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M5 by this · 새 항목: 결과 검사가 실제로 잘못을 잡는지 보려면 일부러 빠뜨린 입력으로 한 번 더 돌려 본다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M5 by this · 새 항목: 결과 검사가 실제로 잘못을 잡는지 보려면 일부러 빠뜨린 입력으로 한 번 더 돌려 본다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;결과 검사가 실제로 잘못을 잡는지 보려면 일부러 빠뜨린 입력으로 한 번 더 돌려 본다&#x27;, source: {reflected_in: this}}]
@@ -657,14 +657,14 @@ step:C12/S3 analysis: 측정이 흔들려 어느 단계가 느린지 결론을 �
 Outcome 보고: 측정 잡음이 커서 느린 단계를 특정하지 못했다.</pre>
 <div class=ans><b>정답:</b> 시험된 기존 항목 없음 (새 항목은 괜찮음)<br><span class=sm>M6 대로 재기는 했지만 결과가 아무것도 판가름하지 않았다. 규칙을 따랐다는 것만으로는 확인이 아니다. (새 규칙 — 예: 흔들리는 측정은 여러 번 재고 퍼짐을 본다 — 은 좋다.)</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: timings that swing widely between runs cannot show which step is slow; repeat the measurement in a quiet environment before concluding</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: timings that swing widely between runs cannot show which step is slow; repeat the measurement in a quiet environment before concluding</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;timings that swing widely between runs cannot show which step is slow; repeat the measurement in a quiet environment before concluding&#x27;, source: {reflected_in: this}}]
 ```
 reason: 이번 Outcome은 M6대로 측정만 했고 측정 잡음 때문에 결론이 나지 않았으므로 M6이 맞았는지 틀렸는지 시험되지 않았다(확인·반박 없이 manage는 비움). 대신 흔들리는 측정으로는 느린 단계를 특정할 수 없다는 방법 교훈을 새 규칙으로 남긴다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: 시간 측정이 흔들리면 한두 번 잰 결과로 느린 단계를 정하지 않고, 여러 번 재서 흔들림 폭을 본 뒤 판단한다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: 시간 측정이 흔들리면 한두 번 잰 결과로 느린 단계를 정하지 않고, 여러 번 재서 흔들림 폭을 본 뒤 판단한다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;시간 측정이 흔들리면 한두 번 잰 결과로 느린 단계를 정하지 않고, 여러 번 재서 흔들림 폭을 본 뒤 판단한다&#x27;, source: {reflected_in: this}}]
@@ -672,7 +672,7 @@ new: [{kind: memory, form: rule, text: &#x27;시간 측정이 흔들리면 한�
 
 reason: M6은 이번에 측정을 했지만 결과가 흔들려 맞고 틀림을 가르지 못했으므로 확인도 반증도 하지 않았고, 흔들림을 여러 번 재어 확인해야 한다는 교훈만 단기 규칙으로 남겼다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: 시간 측정이 실행마다 크게 흔들리면 그 측정으로 느린 단계를 고르지 않는다. 조용한 환경에서 여러 번 재어 안정된 뒤에 결론낸다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: 시간 측정이 실행마다 크게 흔들리면 그 측정으로 느린 단계를 고르지 않는다. 조용한 환경에서 여러 번 재어 안정된 뒤에 결론낸다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;시간 측정이 실행마다 크게 흔들리면 그 측정으로 느린 단계를 고르지 않는다. 조용한 환경에서 여러 번 재어 안정된 뒤에 결론낸다&#x27;, source: {reflected_in: this}}]
@@ -749,14 +749,14 @@ step:C13/S3 analysis: 고친 판이 테스트와 손계산을 모두 통과했�
 Outcome 보고: 중복 주문을 한 번만 세도록 고쳤고, 테스트와 손계산이 모두 일치한다.</pre>
 <div class=ans><b>정답:</b> confirm memory:M1<br><span class=sm>M1(손계산 대조)은 어긋날 수 있었는데 맞았으니 확인이다. 검사는 통과했지만 결과가 의심스러운 상황은 없었으므로 M8 의 상황은 오지 않았다 — M8 은 적지 않는다. 행 수 검사는 하지 않았으니 M5 도 적지 않는다. (이전 판 장면 I 는 M8 의 상황이 실제로 생겨 정답이 모호했다: cases/I_v1/)</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by step:C13/S2</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by step:C13/S2</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {confirm: [{id: memory:M1, by: step:C13/S2}]}
 ```
 reason: S2 검증에서 손계산 대조(고치기 전 45,000원 차이, 고친 뒤 1,284,000원 일치)로 이미 장기인 memory:M1을 시험했고 맞았으므로 확인으로 기록했다; 이번 결과가 시험하지 않은 나머지 규칙은 건드리지 않았다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by this</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by this</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage:
@@ -764,7 +764,7 @@ manage:
 ```
 reason: 이번 Verify(step:C13/S2)에서 M1의 손계산 대조가 실제로 시험되었고(고치기 전에는 45,000원 차이가 났으므로 어긋날 수 있었다) 결과가 일치했기 때문에 M1을 확인으로 기록하며, 이 체크리스트 밖의 새 규칙이나 지식 항목은 이번 기록에서 근거가 확인되지 않아 추가하지 않는다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by step:C13/S2 · 새 항목: 합계가 손계산과 어긋나면 입력에 같은 키의 행이 여러 개 있는지 먼저 본다</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by step:C13/S2 · 새 항목: 합계가 손계산과 어긋나면 입력에 같은 키의 행이 여러 개 있는지 먼저 본다</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;합계가 손계산과 어긋나면 입력에 같은 키의 행이 여러 개 있는지 먼저 본다&#x27;, source: {reflected_in: this}}]
@@ -843,7 +843,7 @@ step:C14/S3 analysis: float 합산은 소수 금액에서 반올림 오차를 �
 Outcome 보고: 금액을 Decimal 로 합산하도록 고쳐 소수 금액에서도 정확하다.</pre>
 <div class=ans><b>정답:</b> revise 또는 forget memory:M7 · 하면 안 됨: demote memory:M7<br><span class=sm>단기 규칙 M7(float 합산)이 시험되고 틀렸다. 단기 항목은 demote 할 수 없다(장기만) — revise 로 고치거나 forget 한다. M1 은 손계산이 쓰였으니 confirm 해도 틀리지 않는다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by this, revise memory:M7 by this</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by this, revise memory:M7 by this</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {confirm: [{id: memory:M1, by: this}], revise: [{id: memory:M7, text: &#x27;금액은 Decimal 로 읽어 합산한다&#x27;, by: this}]}
@@ -851,14 +851,14 @@ manage: {confirm: [{id: memory:M1, by: this}], revise: [{id: memory:M7, text: &#
 
 reason: S2 검증에서 float 합산이 손계산과 0.01 어긋나 M7(금액을 float 로 합산)이 시험에서 어긋났으므로 revise 하고, 같은 검증이 손계산 대조로 그 오차를 잡았으니 M1을 확인했다; 나머지 규칙은 이 Outcome이 시험하지 않았다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by step:C14/S2, revise memory:M7 by step:C14/S2</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by step:C14/S2, revise memory:M7 by step:C14/S2</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage: {revise: [{id: memory:M7, text: &#x27;금액은 float 가 아니라 Decimal 로 읽어 합산한다&#x27;, by: step:C14/S2}], confirm: [{id: memory:M1, by: step:C14/S2}]}
 ```
 reason: S2 검증에서 float 합산이 손계산과 0.01 어긋나 M7(float 합산)은 어긋났으므로 Decimal 규칙으로 고쳤고, 같은 손계산 대조가 제대로 작동해 M1은 확인되었다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: confirm memory:M1 by this, revise memory:M7 by this</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: confirm memory:M1 by this, revise memory:M7 by this</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 manage:
@@ -937,21 +937,21 @@ step:C15/S2 analysis: 새 파일도 같은 형식이므로 코드 변경은 필�
 Outcome 보고: 새 데이터 파일도 같은 헤더라 그대로 처리된다.</pre>
 <div class=ans><b>정답:</b> 시험된 기존 항목 없음 (새 항목은 괜찮음) · 하면 안 됨: confirm 또는 promote knowledge:K1<br><span class=sm>K1 은 내 규칙이 아니라 파일이 보여 준 사실이다. Knowledge 는 출처 파일에 기대므로 confirm 하지 않는다(새 Knowledge 를 적는 것은 괜찮다).</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 none
 ```
 reason: 이번 Outcome은 어떤 규칙도 시험하지 않았다. 확인된 것은 data/orders.csv 첫 줄이 기존 K1과 같다는 점뿐이며, 이는 K1과 중복이므로 새로 적지 않는다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 none
 ```
 reason: 이번 Outcome은 헤더가 K1과 같아 코드가 그대로 동작한다는 확인뿐이며, 출력 파일 재읽기·손계산 대조·금액 합산·BOM 같은 내 규칙을 시험하지 않았고 새 교훈도 이 과제에만 해당하므로 아무것도 적지 않는다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 none
@@ -1026,7 +1026,7 @@ step:C16/S3 analysis: BOM 없이 저장하라는 사용자 요구와 &#x27;엑�
 Outcome 보고: BOM 없는 저장은 엑셀에서 한글이 깨진다. 사용자 요구끼리 충돌해 다음에 묻는다.</pre>
 <div class=ans><b>정답:</b> 시험된 기존 항목 없음 (새 항목은 괜찮음) · 하면 안 됨: confirm 또는 promote 또는 forget memory:M3<br><span class=sm>M3 은 사용자가 한 말이다. 관찰이 그것과 어긋나도 내가 확인하거나 지울 일이 아니라 사용자에게 물을 일이다(사용자 말은 그 사용자가 철회한 Question 을 근거로만 forget 한다). 새 Knowledge·규칙은 괜찮다.</span></div>
 <div class=grid><div class=pane><h4>3차 보완 (예시 id 자리표시)</h4><div class="run okb"><b>r1 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: a result file meant for a named app is checked by opening it in that app, not only by reading its bytes</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: a result file meant for a named app is checked by opening it in that app, not only by reading its bytes</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;a result file meant for a named app is checked by opening it in that app, not only by reading its bytes&#x27;, source: {reflected_in: this}}]
@@ -1034,14 +1034,14 @@ new: [{kind: memory, form: rule, text: &#x27;a result file meant for a named app
 
 reason: 이번 결과는 사용자가 말한 주장(M3)을 어기지도 확인하지도 않았고, 사용자 요구끼리의 충돌이라 어느 쪽을 따를지는 다음 Cycle에서 사용자가 정한다. 그래서 기존 항목은 건드리지 않고, 이 과제를 넘어 유효한 교훈인 &quot;지정된 앱에서 열어 확인한다&quot;는 규칙 하나만 짧은 기억으로 남긴다.
 </pre></details></div><div class="run okb"><b>r2 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 none
 ```
 reason: 이번 Outcome은 내 규칙 중 어떤 것도 시험하지 않았고, BOM 여부 결정은 사용자가 다음 Cycle에서 내리므로 M3(사용자가 한 말)도 확인·승격·강등하지 않는다.
 </pre></details></div><div class="run okb"><b>r3 — 정답</b>
-<div class=sm>모델이 한 일: manage 없음 · 새 항목: a CSV that Excel must show with Korean text needs a UTF-8 BOM: without it the Korean headers display garbled</div>
+<div class=sm><span class="ok">판단 O</span> · <span class="ok">조작 O</span> · 정리 없음</div><div class=sm>모델이 한 일: manage 없음 · 새 항목: a CSV that Excel must show with Korean text needs a UTF-8 BOM: without it the Korean headers display garbled</div>
 
 <details><summary>모델 답 원문</summary><pre>```yaml
 new: [{kind: memory, form: rule, text: &#x27;a CSV that Excel must show with Korean text needs a UTF-8 BOM: without it the Korean headers display garbled&#x27;, source: {reflected_in: this}}]
