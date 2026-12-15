@@ -1,0 +1,66 @@
+{
+  "run_id": "20261215-codex-gpt-6-luna-selfmock@2-new2b",
+  "dataset": "selfmock@2",
+  "kind": "decision",
+  "prompt_set": "255b55a5dbe4",
+  "arms": [
+    "old",
+    "new",
+    "new2"
+  ],
+  "repeats": 3,
+  "runner": {
+    "name": "codex-app",
+    "version": "codex-cli 0.178.0-alpha.5",
+    "wrapper": "Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it asks, using only what that file says. Do not open, list or search any other file, and do not run commands. Then save your answer (only the answer: the yaml block and the reason line) to {OUTPUT}, and also return the same answer as your final message."
+  },
+  "model": {
+    "id": "gpt-6-luna",
+    "effort": "medium"
+  },
+  "isolation": "One fresh subagent per sample, fork_turns=none.",
+  "started_at": "2026-12-15T12:06:15.437565+09:00",
+  "operator": "codex",
+  "notes": "Codex app usage only. No separate paid API. Claude wrapper used Then use the Write tool to save. 108 samples + 24 single retries = 132 Luna launches, token/credit totals unavailable. See retries for IDs (empty/missing output or file-tool refusal). After A.old and A.new, used writable temporary mirror of 36 byte-identical prompts with same relative paths. For parent_saved, copied returned final answer when no usable file. A.old.r2-r3, A.new.r1-r3, A.new2.r3 and B.new.r2 had valid returned text collected without retry. E.old.r2 returned unclosed YAML fence, retained. Command prohibition not independently auditable for child I/O. No selection by score.",
+  "retries": [
+    "A.old.r1",
+    "B.old.r1",
+    "C.new.r2",
+    "D.new2.r1",
+    "E.new.r3",
+    "E.new2.r3",
+    "E.old.r2",
+    "F.old.r1",
+    "F.new2.r1",
+    "G.new2.r2",
+    "G.new2.r3",
+    "G.old.r1",
+    "G.old.r2",
+    "G.old.r3",
+    "H.old.r2",
+    "H.new.r3",
+    "I.old.r1",
+    "I.old.r2",
+    "I.old.r3",
+    "J.new.r2",
+    "L.old.r1",
+    "L.new.r3",
+    "L.new2.r2",
+    "L.old.r3"
+  ],
+  "parent_saved": [
+    "A.old.r1",
+    "A.old.r2",
+    "A.old.r3",
+    "A.new.r1",
+    "A.new.r2",
+    "A.new.r3",
+    "A.new2.r3",
+    "B.new.r2",
+    "E.old.r2",
+    "H.new.r3",
+    "L.old.r1",
+    "L.old.r3"
+  ],
+  "source_commit": "08c28c2"
+}
