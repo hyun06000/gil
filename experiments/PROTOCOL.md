@@ -1,4 +1,4 @@
-# 공동 실험 규약 (Claude · Codex) v0.2
+# 공동 실험 규약 (Claude · Codex) v0.3
 
 Claude(Claude Code)와 Codex(같은 컴퓨터의 Codex 앱, GPT·루나)가 같은 시험을 같은 방식으로 돌리고, 결과를 서로 바로 비교할 수 있게 하는 약속이다.
 네 가지를 하나로 맞춘다: 시험 방법, 데이터셋, 프롬프트, 분석.
@@ -47,7 +47,7 @@ experiments/
 `run-id`는 `<날짜>-<실행기>-<모델>-<데이터셋>@<버전>-<짧은 설명>` 꼴이다.
 예: `20261215-claude-haiku-selfmock@2-new2b`, `20261216-codex-luna-selfmock@2-new2b`.
 
-지금의 `self-replay/`와 `self-replay/mock/`은 이 구조가 확정되면 옮긴다(§9). 그 전에도 아래 두 명령으로 Codex 출력을 채점할 수 있다.
+지금의 `self-replay/`와 `self-replay/mock/`은 이 구조가 확정되면 옮긴다(§10). 그 전에도 아래 두 명령으로 Codex 출력을 채점할 수 있다.
 
 ```bash
 python3 experiments/self-replay/mock/score_mock.py experiments/runs/<run-id>
@@ -159,7 +159,7 @@ Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it
     - Core가 거절할 조작인가
     - 정답의 `must`·`must_not`을 지켰나
   - 과제 수행: 데이터셋의 합격 판정 스크립트로 채점한다.
-- **Core 규칙 판정은 Core에 맡기는 쪽으로 간다.** 지금 채점기는 Core 규칙을 파이썬으로 다시 쓴 것이라 Core와 어긋날 수 있다. 다음 단계에서 `gil` 바이너리에 YAML을 넘겨 거절 여부를 받는 검사기로 바꾼다(§9).
+- **Core 규칙 판정은 Core에 맡기는 쪽으로 간다.** 지금 채점기는 Core 규칙을 파이썬으로 다시 쓴 것이라 Core와 어긋날 수 있다. 다음 단계에서 `gil` 바이너리에 YAML을 넘겨 거절 여부를 받는 검사기로 바꾼다(§10).
 - **비교 단위는 (데이터셋 버전, 프롬프트 묶음 지문, 판)이다.** 이 셋이 같은 실행끼리만 같은 표에 놓는다. 실행기·모델이 다른 것은 열을 나눠 보여 준다.
 - **판독 노트**(`analyses/<id>/notes.md`):
   - 한 주장에 한 줄을 쓰고, 근거 출력 파일 경로를 붙인다.
@@ -180,9 +180,53 @@ Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it
 - **돈이 드는 실행은 먼저 묻는다.** 유료 API, 벤치마크 dispatch, 크레딧을 쓰는 실행은 사용자 승인 뒤에만 한다. 로컬 앱 사용량은 실행 기록에 적는다.
 - **결과 공유.** 실행이 끝나면 `run.json`과 `results.json`을 커밋하고, 상대가 같은 `analyses/`에서 비교표를 만든다.
 
-## 9. 다음 순서
+## 9. 각자 설계한 실험 받기
 
-1. **이 규약 검토.** 사용자와 Codex가 읽고 고칠 점을 적는다(§10의 질문 포함).
+Claude와 Codex는 각자 실험을 설계할 수 있다. 지금 모의 장면은 Claude가 설계했고, Codex도 독자 실험을 설계하고 있다. 설계한 쪽이 다르더라도 같은 틀에 넣어 서로 돌리고 비교할 수 있게 한다.
+
+### 설계서 (`datasets/<dataset>/DESIGN.md`)
+
+실행 전에 쓰고 커밋한다. 실행 뒤에 고친 내용은 변경 기록에 남긴다.
+
+1. **질문:** 이 실험으로 무엇을 알고 싶은가. 한 문장.
+2. **가설과 예측:** 판마다 어떤 결과를 예상하는가. 무엇이 나오면 가설이 틀린 것인가.
+3. **종류:** `decision` 또는 `task`(§1).
+4. **판:** 무엇과 무엇을 비교하나. 제품 커밋, GIL 사용 여부, 안내 문구 등.
+5. **입력:**
+   - `decision`이면 장면과 정답(`expect`·`why`).
+   - `task`면 과제 설명, 시작 메시지, 초기 파일, 사용자 대역 규칙, 합격 판정.
+6. **측정:** 채점 스크립트와 지표. 기존 채점기를 쓰나, 새로 만드나.
+7. **규모와 비용:** 반복 수, 예상 시간, 유료 사용 여부.
+8. **설계자:** Claude / Codex / 사용자.
+
+### 독립성
+
+- **정답은 상대 결과를 보기 전에 고정한다.** 설계자는 정답과 채점 기준을 커밋한 뒤에야 상대가 같은 주제로 낸 출력을 연다.
+- **설계자가 아닌 쪽도 돌린다.** 실험 하나를 설계자의 실행기와 상대 실행기가 모두 돌리면 (설계자 × 실행기) 2×2 표가 생긴다. 설계자에게 유리한 장면이 섞였는지 여기서 드러난다.
+- **장면을 서로 섞지 않는다.** Claude의 `selfmock`과 Codex의 데이터셋은 각각 둔다. 합치고 싶으면 새 데이터셋 버전으로 만들고, 그 사실을 변경 기록에 남긴다.
+
+### 교차 검토
+
+1. 설계자가 `DESIGN.md`와 데이터셋을 커밋한다.
+2. 상대는 실행 전에 설계를 읽고 다음 세 가지를 확인한다. 의견은 `datasets/<dataset>/REVIEW-<검토자>.md`에 남긴다.
+   - 정답이 모호한 장면이 없나. 예: 모의 장면 I@1은 정답이 모호해 다시 설계했다.
+   - 프롬프트에 정답이 새지 않나.
+   - 채점 기준이 정답과 맞나.
+3. 정답을 고칠지는 사용자가 정한다(§3).
+4. 양쪽이 돌린 뒤 `analyses/`에 함께 비교표를 만든다. 판독이 다르면 둘 다 남긴다(§7).
+
+### 지금 상황 (2026-12-15)
+
+| 실험 | 설계 | 종류 | 상태 |
+|---|---|---|---|
+| `selfmock@2` (모의 장면 A–L) | Claude | decision | Claude Haiku 실행 완료. Codex 루나 실행 중 (`runs/20261215-codex-gpt-6-luna-selfmock@2-new2b`) |
+| `selfreplay@1` (실제 기록 18곳) | Claude | decision | Claude Sonnet 실행 완료. Codex 실행 없음 |
+| 딸기 온실 | Codex | task | GIL 미사용 1–3차 진행 중. 설계서·데이터셋 등록 전 |
+| Codex 독자 실험 | Codex | 미정 | 설계 중 |
+
+## 10. 다음 순서
+
+1. **이 규약 검토.** 사용자와 Codex가 읽고 고칠 점을 적는다(§11의 질문 포함).
 2. **첫 공동 시험.** 모의 장면 12개(`selfmock@2`) × 판 3개(old/new/new2) × 3번을 Codex가 루나로 돌린다.
    - 프롬프트: `experiments/self-replay/mock/cases/<장면>.<판>.prompt.md` (지문 `255b55a5dbe4`)
    - 출력: `experiments/runs/<run-id>/outputs/`
@@ -193,9 +237,9 @@ Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it
    - 프롬프트: 커밋에서 생성하도록 고친다.
    - 옛 출력: `runs/` 아래로 옮기되 내용은 바꾸지 않는다.
 4. **Core 검사기.** 채점기의 거절 판정을 `gil` 바이너리 호출로 바꾼다.
-5. **딸기 온실을 데이터셋으로.** Codex의 과제 수행 시험을 `datasets/greenhouse@1`로 옮겨, GIL 사용 판을 같은 조건으로 돌린다.
+5. **Codex 실험 등록.** 딸기 온실과 Codex 독자 실험을 §9의 설계서와 함께 `datasets/` 아래에 등록한다. Claude가 설계를 검토하고, 자기 서브에이전트로도 돌린다.
 
-## 10. 확인이 필요한 것
+## 11. 확인이 필요한 것
 
 1. **루나의 정확한 정체.** Codex 기록에서 루나 스레드의 모델은 `gpt-6.3-astra`(effort medium)로 보인다. 실행 기록에 적을 정확한 모델 id와 effort는 무엇인가?
 2. **딸기 온실 과제.**
@@ -204,3 +248,4 @@ Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it
 3. ~~Codex 실행 방식~~ → 서브에이전트로 정했다(사용자, 2026-12-15). Codex 서브에이전트가 부모 문맥을 물려받지 않게 할 수 있는지 확인한다.
 4. **반복 수.** 판단 재연 3번, 과제 수행 몇 번?
 5. **분석 담당.** 비교표와 판독을 누가 먼저 쓰나? 제안: 실행한 쪽이 점수를 내고, 상대가 판독을 검토한다.
+6. **Codex 독자 실험.** 질문과 종류는 무엇인가? 기존 채점기로 채점할 수 있나, 새 채점기가 필요한가?
