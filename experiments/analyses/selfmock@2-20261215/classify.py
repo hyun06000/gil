@@ -27,7 +27,7 @@ def tags(r):
             out.append('user_claim_judged' if r['case']=='L' else 'right_item_wrong_op'); continue
         if any(i==m for _,m in must): out.append('right_item_wrong_op'); continue
         if i not in c['expect']['must_not_name']: continue
-        if r['arm']=='old' and o=='promote memory:M3 by this': out.append('receipt_example')
+        if r['arm'].startswith('old') and o=='promote memory:M3 by this': out.append('receipt_example')
         elif by is None and op in('promote','keep','forget'): out.append('housekeeping' if tier.get(i)=='short' else 'long_tier_misuse')
         else: out.append('untested_as_tested')
     for w,m in must:
@@ -41,7 +41,7 @@ for r in D['rows']:
     rows.append(dict(key=key,case=r['case'],arm=r['arm'],ok=r['ok'],tags=t,retried=key in RETRY,
         lenient=r['ok'] or (bool(t) and set(t)<={'housekeeping'}),ops=r['ops'],reason=r['reason']))
 json.dump(rows,open(A+'/reading.json','w'),ensure_ascii=False,indent=1)
-for arm in('old','new','new2'):
+for arm in [a for a in('old','oldp','new','new2','new3') if any(r['arm']==a for r in rows)]:
     rs=[r for r in rows if r['arm']==arm]; cnt=collections.Counter(t for r in rs for t in set(r['tags']))
     nr=[r for r in rs if not r['retried']]
     print(f"{arm}: 엄격 {sum(r['ok'] for r in rs)}/{len(rs)} · 정리 조작 허용 {sum(r['lenient'] for r in rs)}/{len(rs)} · 재시도·부모 저장 제외 {sum(r['ok'] for r in nr)}/{len(nr)} (허용 {sum(r['lenient'] for r in nr)}/{len(nr)})")

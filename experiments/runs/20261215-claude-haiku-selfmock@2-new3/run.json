@@ -1,0 +1,21 @@
+{
+  "run_id": "20261215-claude-haiku-selfmock@2-new3",
+  "dataset": "selfmock@2",
+  "kind": "decision",
+  "prompt_set": "81deb5384994",
+  "arms": ["new3"],
+  "repeats": 3,
+  "runner": {
+    "name": "claude-code-agent",
+    "version": "Claude Code (desktop app) Agent tool",
+    "wrapper": "Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it asks, using only what that file says. Do not open, list or search any other file, and do not run commands. Then use the Write tool to save your answer (only the answer: the yaml block and the reason line) to {OUTPUT}, and also return the same answer as your final message."
+  },
+  "model": {"id": "haiku", "effort": null},
+  "isolation": "One fresh background subagent per sample; no parent context passed.",
+  "started_at": "2026-12-15",
+  "operator": "claude",
+  "notes": "Regression check of the new3 arm only (product text with placeholder example ids, working tree after 1fa10ed). Model id is the Agent tool alias 'haiku'; the resolved model id was not recorded. The prompt set 81deb5384994 adds the new3 and oldp prompts; the old, new and new2 prompt files are byte-identical to set 255b55a5dbe4. The oldp arm was not run. Command prohibition is not independently audited. No selection by score.",
+  "retries": [],
+  "parent_saved": [],
+  "source_commit": "af6f145 + working tree"
+}

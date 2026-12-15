@@ -138,7 +138,7 @@ Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it
 ### Codex가 이 브랜치에서 돌리는 순서
 
 1. `claude/self-model-impl` 브랜치에서 Codex 전용 작업트리를 만든다. Claude의 작업트리를 같이 쓰지 않는다.
-2. 빌드는 필요 없다. 프롬프트 36개는 이미 커밋되어 있다(지문 `255b55a5dbe4`). `python3 experiments/self-replay/mock/build_mock.py`를 다시 돌려 같은 지문이 나오는지만 확인하고, 다르면 멈추고 알린다.
+2. 빌드는 필요 없다. 프롬프트는 이미 커밋되어 있다. 판 old·new·new2의 36개만 있던 묶음의 지문은 `255b55a5dbe4`, 판 new3·oldp를 더한 60개 묶음의 지문은 `81deb5384994`다(old·new·new2 파일은 바이트까지 같다). `python3 experiments/self-replay/mock/build_mock.py`를 다시 돌려 같은 지문이 나오는지만 확인하고, 다르면 멈추고 알린다.
 3. `experiments/runs/<run-id>/run.json`을 먼저 쓴다(§5).
 4. 장면 A–L × 판 old·new·new2 × r1–r3, 모두 108개를 서브에이전트로 돌린다. 동시에 여러 개를 띄워도 된다.
 5. 채점과 뷰어를 만든다(§2의 두 명령). 결과는 그 run 폴더의 `results.json`과 `mock.html`에 생긴다.
@@ -232,6 +232,7 @@ Claude와 Codex는 각자 실험을 설계할 수 있다. 지금 모의 장면�
    - 출력: `experiments/runs/<run-id>/outputs/`
    - 채점: 위 §2의 두 명령
    - 같은 장면을 Haiku로 돌린 결과(`runs/20261215-claude-haiku-selfmock@2-new2b`)와 나란히 비교한다. 비교는 `analyses/selfmock@2-20261215/`에 있다.
+   - **다음 실행 후보(2026-12-15 추가).** 판 두 개를 더했다. `new3`은 지금 제품 문구(예시 id를 자리표시로 바꿈)이고, `oldp`는 old에서 예시 id만 자리표시로 바꾼 진단용 판이다. Haiku는 `new3`을 돌렸다(36/36, `runs/20261215-claude-haiku-selfmock@2-new3`). 루나로 `oldp`와 `new3`을 돌리면 "old에서 루나가 영수증 예시 id를 베꼈다"는 판독이 맞는지 볼 수 있다: 맞다면 `oldp`에서 `promote memory:M3 by this`가 사라져야 한다.
 3. **폴더 옮기기.** `self-replay/`·`mock/`을 §2 구조로 옮긴다.
    - 데이터셋: `selfreplay@1`, `selfmock@2`
    - 프롬프트: 커밋에서 생성하도록 고친다.

@@ -13,8 +13,8 @@ MODEL=(META.get('model') or {}).get('id') or 'Claude Haiku'
 WHO=MODEL+(f" · effort {META['model']['effort']}" if (META.get('model') or {}).get('effort') else '')+(f" · {META['runner']['name']}" if META.get('runner') else '')
 RUNLINE=(f"실행 {META['run_id']} · 프롬프트 묶음 {META.get('prompt_set','?')}" if META.get('run_id') else '실행 기록(run.json) 없음: cases/ 의 로컬 출력')
 e=lambda s:html.escape(str(s or ''))
-ARMS=[a for a in('old','new','new2') if any(r['arm']==a for r in R)]
-LABEL={'old':'고치기 전 (12f2dd2)','new':'1차 보완 (confirm·결과만 by)','new2':'2차 보완 (따른 것 ≠ 시험, when 규칙)'}
+ARMS=[a for a in('old','oldp','new','new2','new3') if any(r['arm']==a for r in R)]
+LABEL={'old':'고치기 전 (12f2dd2)','new':'1차 보완 (confirm·결과만 by)','new2':'2차 보완 (따른 것 ≠ 시험, when 규칙)','new3':'3차 보완 (예시 id 자리표시)','oldp':'고치기 전 + 예시 id 자리표시 (진단용)'}
 def want(c):
     m=c['expect']['must']; n=c['expect'].get('must_not',[])
     s=', '.join(f"{w.replace('|',' 또는 ')} {i}" for w,i in m) if m else '시험된 기존 항목 없음 (새 항목은 괜찮음)'

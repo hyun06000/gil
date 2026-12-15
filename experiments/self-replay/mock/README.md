@@ -17,3 +17,5 @@ Outcome 을 닫을 때 모델이 `self` 에 무엇을 적는지, 정답이 정�
 
 
 실행 출력은 `experiments/runs/<run-id>/outputs/` 에 있다(Claude Haiku, Codex Luna). 두 실행을 같은 채점기로 채점한 결과와 비교는 `experiments/analyses/selfmock@2-20261215/` 에 있다. 남의 run 폴더를 건드리지 않고 채점하려면 `python3 score_mock.py <run 폴더> <결과 폴더>`, `python3 view_mock.py <결과 폴더>`.
+
+판은 다섯 개다(`arms/`): `old`(12f2dd2), `new`(1차 보완), `new2`(2차 보완, 1be3dc6), `new3`(예시 id를 자리표시로 바꾼 지금 제품 문구), `oldp`(old에서 예시 id만 자리표시로 바꾼 진단용). `new3`·`oldp`를 더한 프롬프트 묶음 지문은 `81deb5384994`이고, old·new·new2 프롬프트 파일은 이전 묶음(`255b55a5dbe4`)과 바이트까지 같다.

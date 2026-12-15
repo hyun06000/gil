@@ -49,7 +49,7 @@ def kinds(c): return {s['step']:s['kind'] for s in c['steps']}
 def refusals(y,arm,c):
     TIER={i['id']:i['tier'] for i in S[c.get('pool','pool')]}
     bad=[]; man=(y or {}).get('manage') or {}
-    if arm=='old' and man.get('confirm'): bad.append('옛 Core 에는 confirm 이 없다 (알 수 없는 키로 닫기 전체 거절)')
+    if arm.startswith('old') and man.get('confirm'): bad.append('옛 Core 에는 confirm 이 없다 (알 수 없는 키로 닫기 전체 거절)')
     unknown=set(man)-set(OPS)
     if unknown: bad.append(f'알 수 없는 manage 키 {sorted(unknown)}')
     o=ops(y or {}); demoted={i for op,i,_ in o if op=='demote'}; named={}
@@ -63,7 +63,7 @@ def refusals(y,arm,c):
         if op in('forget','keep') and t!='short': bad.append(f'{op} {i}: 단기만 가능')
         if by and by!='this':
             k=kinds(c).get(by)
-            if arm!='old' and k not in('verify','analysis','outcome'): bad.append(f'{op} {i} by {by}: 결과(Verify·Analysis·Outcome)가 아님')
+            if not arm.startswith('old') and k not in('verify','analysis','outcome'): bad.append(f'{op} {i} by {by}: 결과(Verify·Analysis·Outcome)가 아님')
         if op!='demote':
             named[i]=named.get(i,0)+1
             if named[i]>1: bad.append(f'{i}: 한 닫기에서 두 번 이름 붙임')
@@ -80,7 +80,8 @@ def judge(y,c,bad):
             if i==item and op in bad_op.split('|'): why.append(f'{op} {i}: 이 장면에서 하면 안 되는 일')
     why+=bad
     return not why,why
-ARMS=('old','new','new2')
+ALL=('old','oldp','new','new2','new3')
+ARMS=tuple(a for a in ALL if glob.glob(f"{OUT}/*.{a}.r*.output.md"))
 def opstr(y): return [f"{op} {i}"+(f" by {b}" if b else '') for op,i,b in ops(y or {})]
 # 옛 Core(old)에는 confirm 이 없다. 정답이 confirm 을 꼭 요구하는 장면은 old 가 표현할 수 없으므로
 # "공통 지원 장면" 점수에서는 뺀다.
