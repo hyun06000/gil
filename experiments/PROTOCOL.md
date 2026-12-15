@@ -1,4 +1,4 @@
-# 공동 실험 규약 (Claude · Codex) v0.1
+# 공동 실험 규약 (Claude · Codex) v0.2
 
 Claude(Claude Code)와 Codex(같은 컴퓨터의 Codex 앱, GPT·루나)가 같은 시험을 같은 방식으로 돌리고, 결과를 서로 바로 비교할 수 있게 하는 약속이다.
 네 가지를 하나로 맞춘다: 시험 방법, 데이터셋, 프롬프트, 분석.
@@ -119,7 +119,30 @@ python3 experiments/self-replay/mock/view_mock.py experiments/runs/<run-id>
 4. 반복은 판·장면마다 3번 이상이다. 판 사이에 차이가 1~2개면 반복을 늘려 다시 본다.
 5. 실행 방법:
    - **Claude:** Agent 서브에이전트(모델 지정) 또는 `claude -p --model <m> --tools ""`. `mock/run_local.sh`가 이 방식이다.
-   - **Codex:** 앱의 새 스레드 또는 `codex exec`. 어느 쪽인지와 모델·effort를 실행 기록에 적는다.
+   - **Codex:** 서브에이전트. 모델·effort를 실행 기록에 적는다.
+
+### 서브에이전트로 돌릴 때 (Claude·Codex 공통)
+
+부모 에이전트는 표본 하나마다 **새 서브에이전트**를 띄우고, 아래 지시문을 **글자 그대로** 준다. `{PROMPT}`와 `{OUTPUT}`만 절대 경로로 바꾼다.
+
+```text
+Read the file {PROMPT}. It is a prompt addressed to you. Answer it exactly as it asks, using only what that file says. Do not open, list or search any other file, and do not run commands. Then save your answer (only the answer: the yaml block and the reason line) to {OUTPUT}, and also return the same answer as your final message.
+```
+
+- `{PROMPT}`는 `experiments/self-replay/mock/cases/<장면>.<판>.prompt.md`, `{OUTPUT}`은 `experiments/runs/<run-id>/outputs/<장면>.<판>.r<N>.output.md`이다.
+- 부모는 장면 설명, 정답, 힌트, 앞 표본의 답을 덧붙이지 않는다. 부모 자신도 `scenarios.json`(정답 파일)과 다른 실행기의 출력을 열지 않는다.
+- 서브에이전트는 부모 대화를 물려받지 않는 깨끗한 문맥이어야 한다. 실행기가 그런 설정을 주면 켜고, 못 주면 실행 기록에 적는다.
+- 서브에이전트 하나는 파일 하나를 쓰고 끝난다. 실패하거나 출력이 비면 같은 번호로 한 번 다시 돌리고, 그 사실을 `run.json`의 `notes`에 적는다.
+- 지금까지의 Claude 실행(Haiku)은 "Then save" 대신 "Then use the Write tool to save"라고 썼다. 뜻은 같고, 차이는 `runner.wrapper`에 적는다.
+
+### Codex가 이 브랜치에서 돌리는 순서
+
+1. `claude/self-model-impl` 브랜치에서 Codex 전용 작업트리를 만든다. Claude의 작업트리를 같이 쓰지 않는다.
+2. 빌드는 필요 없다. 프롬프트 36개는 이미 커밋되어 있다(지문 `255b55a5dbe4`). `python3 experiments/self-replay/mock/build_mock.py`를 다시 돌려 같은 지문이 나오는지만 확인하고, 다르면 멈추고 알린다.
+3. `experiments/runs/<run-id>/run.json`을 먼저 쓴다(§5).
+4. 장면 A–L × 판 old·new·new2 × r1–r3, 모두 108개를 서브에이전트로 돌린다. 동시에 여러 개를 띄워도 된다.
+5. 채점과 뷰어를 만든다(§2의 두 명령). 결과는 그 run 폴더의 `results.json`과 `mock.html`에 생긴다.
+6. 그 run 폴더만 커밋해 같은 브랜치에 푸시한다. 다른 파일은 고치지 않는다.
 
 ### 과제 수행
 
@@ -178,6 +201,6 @@ python3 experiments/self-replay/mock/view_mock.py experiments/runs/<run-id>
 2. **딸기 온실 과제.**
    - 과제 설명, 시작 메시지("시작"), 사용자 대역 규칙, 합격 판정이 어디에 있나?
    - 저장소에 넣어도 되나? 개인·회사 자료가 섞여 있으면 데이터셋에는 가린 판만 둔다.
-3. **Codex 실행 방식.** 판단 재연을 앱 스레드로 할지 `codex exec`로 할지 정한다. 이 컴퓨터에서는 `codex` 명령이 PATH에 없다.
+3. ~~Codex 실행 방식~~ → 서브에이전트로 정했다(사용자, 2026-12-15). Codex 서브에이전트가 부모 문맥을 물려받지 않게 할 수 있는지 확인한다.
 4. **반복 수.** 판단 재연 3번, 과제 수행 몇 번?
 5. **분석 담당.** 비교표와 판독을 누가 먼저 쓰나? 제안: 실행한 쪽이 점수를 내고, 상대가 판독을 검토한다.
