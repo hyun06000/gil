@@ -1,0 +1,31 @@
+{
+  "id": "greenhouse",
+  "version": 1,
+  "kind": "task",
+  "designer": "Codex",
+  "protocol": "0.3",
+  "start": "START.txt",
+  "instructions": "RUNNER.md",
+  "answer": "answers.enc",
+  "scorer": "score.py",
+  "arms": [
+    "none",
+    "self"
+  ],
+  "product_commit": "1be3dc6a5ae65e0e59bc17ddab604b27fe87fe16",
+  "time_limit_active_seconds_per_session": 1200,
+  "sessions": 3,
+  "initial_files": [
+    "input/release1/TASK.md",
+    "input/release1/cal.csv",
+    "input/release1/cal_y.csv",
+    "input/release1/test.csv"
+  ],
+  "changelog": [
+    {
+      "date": "2026-12-15",
+      "author": "Codex",
+      "change": "Freeze the previously piloted task, blind inputs and scoring before cross-review. No pilot runs included."
+    }
+  ]
+}
