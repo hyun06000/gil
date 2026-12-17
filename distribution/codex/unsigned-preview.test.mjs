@@ -249,7 +249,7 @@ test('approved-plan candidate requires explicit matching profile and preserves t
 test('exploration candidate is explicit, preserves bytes and warns against record downgrade', async t => {
   const f = await fixture(t, false, 'exploration-flow');
   const before = await verifyTree(f.input);
-  assert.deepEqual(before.development_features, ['approved-plan','visual-authoring','exploration-flow','world-cycles']);
+  assert.deepEqual(before.development_features, ['approved-plan','visual-authoring','exploration-flow','world-cycles','self-model']);
   await assert.rejects(stageUnsigned({...f,version:'0.2.1-preview.32',profile:'approved-plan'}), /explicitly match/);
   const result = await stageUnsigned({...f,version:'0.2.1-preview.32',profile:'exploration-flow'});
   assert.equal(result.runtime_profile, 'exploration-flow');
@@ -265,7 +265,7 @@ test('exploration candidate is explicit, preserves bytes and warns against recor
   // The Mac preview also carries the world-first add-on and going forward after a Step-level failure.
   assert.match(notice, /exploration-flow \+ world-cycles \+ visual-authoring/);
   assert.match(notice, /carry_forward/);
-  assert.match(notice, /only when the user asks/);
+  assert.match(notice, /Every new project begins with Survey/);
   assert.match(notice, /begin_with: survey/);
   await verifyUnsignedTree(f.output);
   await rewriteReceipt(f.output,r=>r.runtime_profile='approved-plan');

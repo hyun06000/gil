@@ -23,9 +23,9 @@ test('the product profile is one explicit feature set, the same on both platform
   assert.deepEqual(startKinds(PROFILE), [{start_kind: 'tracked_scope', storage_format: 10}, {start_kind: 'image_reports', storage_format: 9}]);
   assert.equal(startKinds('exploration-flow'), undefined, 'existing profiles keep their receipts');
   // Existing profiles are unchanged by the addition (the Mac preview holds the world-first add-on since 2026-12-13).
-  assert.equal(cargoFeatures('exploration-flow'), 'exploration-flow,world-cycles,visual-authoring,product-safety');
+  assert.equal(cargoFeatures('exploration-flow'), 'exploration-flow,world-cycles,visual-authoring,product-safety,self-model');
   assert.equal(cargoFeatures('default'), 'product-safety');
-  assert.deepEqual(compatibility('exploration-flow').storage_format, {min: 4, max: 7});
+  assert.deepEqual(compatibility('exploration-flow').storage_format, {min: 4, max: 13});
 });
 
 test('a probe is checked against the platform it was packaged for', () => {
@@ -153,7 +153,7 @@ test('the Linux tree assembles from the real inventory with exact members and mo
 test('the Linux preview is the macOS preview feature set, never the development product', () => {
   assert.equal(LINUX_PREVIEW_PROFILE, 'exploration-flow', 'the profile the macOS preview is built with');
   assert.deepEqual(LINUX_PROFILES, [PROFILE, LINUX_PREVIEW_PROFILE]);
-  assert.equal(cargoFeatures(LINUX_PREVIEW_PROFILE), 'exploration-flow,world-cycles,visual-authoring,product-safety');
+  assert.equal(cargoFeatures(LINUX_PREVIEW_PROFILE), 'exploration-flow,world-cycles,visual-authoring,product-safety,self-model');
   assert.ok(!cargoFeatures(LINUX_PREVIEW_PROFILE).includes('tracking-policy'), 'no start-kind choice in the preview');
   assert.equal(startKinds(LINUX_PREVIEW_PROFILE), undefined);
   assert.deepEqual(linuxChannel(PROFILE), {channel: 'development_unsigned', publishable: false, guide: 'distribution/linux/INSTALL.md'});

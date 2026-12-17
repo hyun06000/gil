@@ -96,11 +96,11 @@ jobs:
               node tools/ci/expect-tests.mjs 150 cargo test --locked -p gil --lib -- runtime_ install:: monitor::serve:: --test-threads=1 ;;
             visual-authoring) cargo test --locked -p gil --features visual-authoring -- --test-threads=1 ;;
             approved-plan) cargo test --locked -p gil --features approved-plan,visual-authoring,product-safety --lib --test context --test context_profiles --test guidance_wave1 --test guidance_wave2 --test approved_plan_wire_wave1 -- --test-threads=1 ;;
-            exploration-flow) cargo test --locked -p gil --features exploration-flow,world-cycles,visual-authoring,product-safety --lib -- --test-threads=1
+            exploration-flow) cargo test --locked -p gil --features exploration-flow,world-cycles,visual-authoring,product-safety,self-model --lib -- --test-threads=1
               # With world-cycles every new project begins with a Survey and its world-first rules; the
               # Interview-first exploration Chain these five files drive is the build without it.
               node tools/ci/expect-tests.mjs 20 cargo test --locked -p gil --features exploration-flow,visual-authoring,product-safety --test exploration_flow --test exploration_tools --test exploration_evidence --test exploration_plan_panel --test closing_handoff
-              node tools/ci/expect-tests.mjs 3 cargo test --locked -p gil --features exploration-flow,world-cycles,visual-authoring,product-safety --test world_cycles ;;
+              node tools/ci/expect-tests.mjs 3 cargo test --locked -p gil --features exploration-flow,world-cycles,visual-authoring,product-safety,self-model --test world_cycles ;;
             *) exit 2 ;;
           esac
       - name: Packaging regression tests

@@ -17,7 +17,7 @@ import {fileURLToPath} from 'node:url';
 import {deflateSync} from 'node:zlib';
 import {checkCore, compatibility} from '../codex/compatibility.mjs';
 import {checkVersionAgreement} from '../codex/build-version.mjs';
-import {checkExplorationTools, checkProductTools, withoutRecoveryTools} from '../codex/tool-contract.mjs';
+import {checkSelfPreviewTools, checkProductTools, withoutRecoveryTools} from '../codex/tool-contract.mjs';
 import {CORE as DARWIN_CORE, MANIFEST as DARWIN_MANIFEST, PREFIX as DARWIN_PREFIX, verifyTree as verifyDarwinTree} from '../codex/artifact.mjs';
 import {DARWIN, LINUX, LINUX_PREVIEW_PROFILE, PROFILE, verifyLinuxTree} from './artifact.mjs';
 import {Mcp, mustRefuse, mustSucceed, said, succeeded} from './mcp-client.mjs';
@@ -92,9 +92,34 @@ class Project {
 
   // Opening Interview up to an approved plan, the way a Host reaches it: proposal, the App-only
   // review and decision (harness input here), the exact close report, Outcome, Cycle Report.
-  async interview(ids) {
+  async surveyAndExplore() {
+    const open = async kind => stepRef(mustSucceed(await this.model('gil_open', {kind, contract: CONTRACT}), kind), kind);
+    const close = async (report, args = {}) => mustSucceed(await this.model('gil_close', {report, ...args}), 'world step');
+    const finish = async next => {
+      const outcome = await open('outcome');
+      await close('verdict: success\nlesson: inputs recorded\nnext_direction.action: close_cycle\nnext_direction.reason: recorded');
+      await close('verdict: success\noutcome_ref: ' + outcome + '\nhandoff_summary: dates recorded\nnext_direction.action: open_child\nnext_direction.reason: continue');
+      mustSucceed(await this.model('gil_open', {kind: next}), next);
+    };
+    await open('question');
+    await close('question: What data is available?\nchoices: files or none\nresponse: data/dates.csv');
+    await open('interpretation');
+    await close('told_given: dates\nreal_input: data/dates.csv\njudged_by: none\nreference: none\nlook_first: data/dates.csv\nkeep_out: none\ndeadline: none\nuser_unknown: formats');
+    await finish('explore');
+    const ref = await open('verify');
+    const input = await readFile(join(this.root, 'data/dates.csv'), 'utf8');
+    await this.write('evidence/dates.txt', input);
+    await close('execution: read dates\nresult: one ISO date\ncommand: readFile data/dates.csv\nobserved: 2026-01-02\nevidence_files: evidence/dates.txt',
+      {expected_owner: {kind:'step', ref}, visuals: {attachments:[], uses:[], declaration:{state:'not_needed',reason:'One text row'}},
+       self: "new: [{kind: knowledge, text: 'One ISO date', source: {path: evidence/dates.txt, at: L2}}]"});
+    await open('analysis');
+    await close('given: data/dates.csv\nran: read dates\nreference: none\nonly_at_run_time: none\nbefore_judged: none\nhow_much: not said\ninput_kinds: ISO — seen in evidence/dates.txt\nby_answer: none: dates\nmeasure: none\nnot_seen: none\ncannot_be_seen: none\ntold_vs_seen: one date\nunanswered: desired report');
+    await finish('interview');
+    assert.match(said(mustSucceed(await this.model('gil_context'), 'Self context')), /knowledge:K1/);
+  }
+  async interview(ids, worldFirst = false) {
     const basis = [];
-    for (const [kind, report] of [['question', QUESTION], ['interpretation', INTERPRETATION]]) {
+    for (const [kind, report] of [['question', QUESTION], ['interpretation', worldFirst ? INTERPRETATION + 'needs_running: none\nchecks_itself: compare row count to input\n' : INTERPRETATION]]) {
       basis.push(stepRef(mustSucceed(await this.model('gil_open', {kind, contract: CONTRACT}), kind), kind));
       mustSucceed(await this.model('gil_close', {report}), `close ${kind}`);
     }
@@ -409,10 +434,11 @@ export async function verifyPreviewStart(binary, {home} = {}) {
       assert.equal(started.structuredContent.next_call?.name, 'show_gil_monitor', 'the start hands the Monitor over');
       p.scope = started.structuredContent.next_call.arguments.scope_id;
       const format = Number(/^format: (\d+)\n/.exec((await p.record()).toString('utf8'))?.[1]);
-      assert.ok(format >= 4 && format <= compatibility(LINUX_PREVIEW_PROFILE).storage_format.max, `a preview project of this build (format ${format})`);
+      assert.equal(format, compatibility(LINUX_PREVIEW_PROFILE).storage_format.max, `a preview project of this build (format ${format})`);
       await assert.rejects(lstat(join(p.root, '.gilignore')), 'no tracking policy file was written');
       assert.ok(mustSucceed(await p.mcp.call('show_gil_monitor', {scope_id: p.scope}), 'show monitor').structuredContent.view, 'a started project shows its graph');
-      const plan = await p.interview(['R1']);
+      await p.surveyAndExplore();
+      const plan = await p.interview(['R1'], true);
       return {started_format: format, plan: plan.contract,
         scope: 'a synthetic project and harness App input; not a person\'s approval or a Host screen'};
     } finally { await p.mcp.close(); }
@@ -453,7 +479,7 @@ export async function verifyProtocol(binary, {platform, expectedVersion, expecte
     checkVersionAgreement(expectedVersion, version.stdout, core.core_version, initialized.serverInfo.version);
     const {tools} = await mcp.request('tools/list', {});
     // The checks count the surface of one platform; a Linux binary has the macOS-sized catalog.
-    (profile === PROFILE ? checkProductTools : checkExplorationTools)(withoutRecoveryTools(tools), 'linux');
+    (profile === PROFILE ? checkProductTools : checkSelfPreviewTools)(withoutRecoveryTools(tools), 'linux');
     const show = tools.find(t => t.name === 'show_gil_monitor');
     const uri = show?._meta?.ui?.resourceUri;
     assert.match(uri, /^ui:\/\/gil-monitor\/[a-f0-9]{20}\.html$/);

@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {CORE, MANIFEST, PREFIX, checkLibraries, hash, verifyTree} from './artifact.mjs';
-import {checkDefaultTools, checkAuthoringTools, checkApprovedPlanTools, checkWorldFirstExplorationTools, checkProductTools, withoutRecoveryTools} from './tool-contract.mjs';
+import {checkDefaultTools, checkAuthoringTools, checkApprovedPlanTools, checkSelfPreviewTools, checkProductTools, withoutRecoveryTools} from './tool-contract.mjs';
 import {PROFILES, checkCore, compatibility, developmentFeatures} from './compatibility.mjs';
 import {checkVersionAgreement} from './build-version.mjs';
 
@@ -97,9 +97,11 @@ export async function smoke(root, expectedHtml, verify = verifyTree, profile = '
     child.stdin.write(JSON.stringify({jsonrpc: '2.0', method: 'notifications/initialized'}) + '\n');
     const initMs = Math.round(performance.now() - at);
     const {tools} = await request('tools/list', {});
-    (profile === 'default' ? checkDefaultTools : profile === 'product' ? checkProductTools : profile === 'exploration-flow' ? checkWorldFirstExplorationTools : profile === 'approved-plan' ? checkApprovedPlanTools : checkAuthoringTools)(withoutRecoveryTools(tools));
+    (profile === 'default' ? checkDefaultTools : profile === 'product' ? checkProductTools : profile === 'exploration-flow' ? checkSelfPreviewTools : profile === 'approved-plan' ? checkApprovedPlanTools : checkAuthoringTools)(withoutRecoveryTools(tools));
     let exploration;
     if (profile === 'exploration-flow') {
+      const {verifyPreviewStart} = await import('../product/verify-install.mjs');
+      await verifyPreviewStart(binary);
       const project = join(state, 'project');
       await mkdir(project);
       const start = spawnSync(binary, ['start'], {cwd: project, env, encoding: 'utf8', timeout: 30000});
