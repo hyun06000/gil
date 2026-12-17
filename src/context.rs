@@ -99,6 +99,8 @@ pub fn context(project: &Project) -> String {
         let report = previous.report().expect("historical Chains are closed");
         out.push_str(&tr!("ctx.chain_previous", id = previous.id(), verdict = report.get("verdict").unwrap(), basis = report.get("closing_synthesis_ref").unwrap(), handoff = report.get("handoff_summary").unwrap()));
     }
+    #[cfg(feature = "self-model")]
+    write_self(&mut out, project);
     write_previous_cycles(&mut out, cycles);
     write_failed_cycles(&mut out, cycles);
     write_current_cycle(&mut out, project);
@@ -804,6 +806,122 @@ fn write_current_will(out: &mut String, project: &Project) {
         out.push_str(&tr!("ctx.will_unachieved_how", will = will.id()));
     }
     write_last_ended(out, project);
+}
+
+/// One pool item as the context and the close receipt list it: qualified id, form, source, text.
+#[cfg(feature = "self-model")]
+fn self_line(record: &crate::self_model::SelfRecord, id: crate::self_model::ItemId) -> String {
+    use crate::self_model::Source;
+    let item = record.item(id).expect("the pool names recorded items");
+    // The qualified id already says knowledge; a memory adds its form (claim, rule, when).
+    let kind = item.form.map_or(String::new(), |form| format!(" {}", form.as_str()));
+    let source = match &item.source {
+        Source::Relation { relation, said_in } => {
+            let with = record.relation(*relation).map_or(String::new(), |r| format!(" {}", r.with));
+            format!("{relation}{with} @ {said_in}")
+        }
+        other => other.to_string(),
+    };
+    // A long-term item says whether a result confirmed it (decided 2026-12-15): promoted one Cycle
+    // later without naming what bore it out is not the same as confirmed.
+    let confirmed = match record.confirmation(id) {
+        Some(Some(step)) => tr!("ctx.self_confirmed", step = step),
+        Some(None) => text("ctx.self_unconfirmed").to_owned(),
+        None => String::new(),
+    };
+    let when = item.when.as_deref().map_or(String::new(), |when| format!("when {} → ", indent_more(when)));
+    format!("  {}{kind} ({source}{confirmed}) {when}{}\n", item.id, indent_more(&item.text))
+}
+
+/// The self part of an open receipt (decided 2026-12-15). A Define or Hypothesis decides what to check
+/// or change, so it shows every long-term item as recorded — which bear on it is the model's call, no
+/// score picks them. An Outcome asks which rules its result bore out or went against.
+#[cfg(feature = "self-model")]
+pub(crate) fn self_open(project: &Project, kind: crate::NodeKind) -> Option<String> {
+    use crate::self_model::{MemoryForm, Tier};
+    let record = project.current_existence().journey().self_record()?;
+    let pool = record.pool();
+    match kind {
+        crate::NodeKind::Define | crate::NodeKind::Hypothesis => {
+            let long: Vec<_> = pool.iter().filter(|(_, tier)| **tier == Tier::Long).map(|(id, _)| *id).collect();
+            let short = pool.iter().filter(|(_, tier)| **tier == Tier::Short)
+                .map(|(id, _)| id.to_string()).collect::<Vec<_>>();
+            let mut out = String::new();
+            if !long.is_empty() {
+                out.push_str(&tr!("receipt.self_long_open", kind = kind));
+                for id in long { out.push_str(&self_line(record, id)); }
+            }
+            if !short.is_empty() {
+                out.push_str(&tr!("receipt.self_pending", ids = short.join(", ")));
+            }
+            (!out.is_empty()).then_some(out)
+        }
+        crate::NodeKind::Verify => Some(text("receipt.self_verify").to_owned()),
+        crate::NodeKind::Analysis if pool.values().any(|tier| tier.is_held()) =>
+            Some(text("receipt.self_analysis").to_owned()),
+        crate::NodeKind::Outcome => {
+            let rules = pool.iter().any(|(id, tier)| tier.is_held()
+                && record.item(*id).and_then(|item| item.form).is_some_and(|form| matches!(form, MemoryForm::Rule | MemoryForm::When)));
+            rules.then(|| text("receipt.self_outcome_ask").to_owned())
+        }
+        _ => None,
+    }
+}
+
+/// The self part of a Step close receipt: short-term items held until a decision, or,
+/// with none, one line on what is worth recording. `None` where the project keeps no self pool.
+#[cfg(feature = "self-model")]
+pub(crate) fn self_receipt(project: &Project, failed_outcome: bool) -> Option<String> {
+    use crate::self_model::Tier;
+    let record = project.current_existence().journey().self_record()?;
+    // A failed Outcome rarely left a rule (1 of 39 in run 49326581963): its receipt asks once.
+    let mut out = match failed_outcome {
+        true => text("receipt.self_failed_outcome").to_owned(),
+        false => String::new(),
+    };
+    let short: Vec<_> = record.pool().into_iter().filter(|(_, tier)| *tier == Tier::Short).map(|(id, _)| id).collect();
+    if short.is_empty() {
+        out.push_str(text("receipt.self_empty"));
+        return Some(out);
+    }
+    out.push_str(&tr!("receipt.self_short", ids = short.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")));
+    for id in short { out.push_str(&self_line(record, id)); }
+    Some(out)
+}
+
+/// The self axis (format 12–15): long-term and short-term items with their sources, and the relations.
+///
+/// Forgotten and replaced items are not listed — only counted. The projection judges nothing: items
+/// whose sources disagree are both shown as recorded.
+#[cfg(feature = "self-model")]
+fn write_self(out: &mut String, project: &Project) {
+    use crate::self_model::Tier;
+    let existence = project.current_existence();
+    let Some(record) = existence.journey().self_record() else { return };
+    out.push_str(&tr!("ctx.self_head", existence = existence.id(), journey = existence.current_journey()));
+    let pool = record.pool();
+    let line = |id: crate::self_model::ItemId| self_line(record, id);
+    let of = |tier: Tier| pool.iter().filter(move |(_, t)| **t == tier).map(|(id, _)| *id);
+    out.push_str(text("ctx.self_long"));
+    let long: Vec<_> = of(Tier::Long).collect();
+    if long.is_empty() { out.push_str(text("ctx.self_none")); }
+    for id in long { out.push_str(&line(id)); }
+    let short: Vec<_> = of(Tier::Short).collect();
+    out.push_str(text("ctx.self_short"));
+    if short.is_empty() { out.push_str(text("ctx.self_none")); }
+    for id in &short { out.push_str(&line(*id)); }
+    if !record.relations().is_empty() {
+        out.push_str(text("ctx.self_relations"));
+        for relation in record.relations() {
+            out.push_str(&format!("  {} {} — {}\n", relation.id, relation.with, indent_more(&relation.description)));
+        }
+    }
+    let released = pool.values().filter(|tier| !tier.is_held()).count();
+    if released > 0 {
+        out.push_str(&tr!("ctx.self_released", count = released));
+    }
+    let answer = short.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+    out.push_str(&tr!("ctx.self_how", short = if answer.is_empty() { "-".to_owned() } else { answer }));
 }
 
 /// 마지막으로 끝난 약속과 그 결과 — 종료 결과를 기록하는 형식에서만 적는다.

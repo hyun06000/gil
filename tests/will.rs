@@ -727,6 +727,12 @@ fn a_new_revision_inherits_every_head_it_did_not_change() {
         head["relations_head_ref"] = Value::from("relation:R4");
     });
 
+    // Format 12/13: the heads are the newest Knowledge, Memory and Relation actually recorded, so
+    // planted heads with no items behind them are refused. The self-model tests measure inheritance there.
+    if cfg!(feature = "self-model") {
+        assert!(matches!(load(spec(), &path), Err(gil::StoreError::SelfPool(_))));
+        return;
+    }
     let mut project = load(spec(), &path).expect("머리가 실린 파일은 되살아난다");
     walked(&mut project, NodeKind::Interpretation);
 

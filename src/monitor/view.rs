@@ -155,6 +155,7 @@ wire_words! {
     VerdictV1 {
         Success => "success",
         Failure => "failure",
+        Inconclusive => "inconclusive",
     }
 
     /// 그때 적어 둔 다음 방향. **지금의 행동이 아니다.**
@@ -201,6 +202,10 @@ pub struct MonitorViewV1 {
     pub world: WorldV1,
     /// **지금 실제로 성공할 수 있는 동작만.** 내부 read model 의 차례 그대로.
     pub next_actions: Vec<NextActionV1>,
+    /// Additive v1 extension (formats 12–15): the current Existence's self pool and the strand of its
+    /// changes. Absent for every project without a self pool.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub self_pool: Option<super::self_view::SelfPoolV1>,
 }
 
 /// Actual Chain containment and boundaries. No invented Report or approval.
@@ -309,6 +314,13 @@ pub struct StepV1 {
     /// reason is not here: it is the Step's Report, read through the detail view.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub will_end: Option<String>,
+    /// Additive v1 extension (formats 12–15): what this Step's close did to the self pool.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub self_change: Option<super::self_view::StepSelfV1>,
+    /// Additive v1 extension (formats 12–15): the Snapshot a closed Verify recorded — the world half
+    /// of the Step node. Absent for other Steps (the world did not move) and other formats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub world_snapshot_ref: Option<String>,
 }
 
 /// Count and state only; image metadata and bytes stay in the App-only visual reads.
@@ -482,6 +494,7 @@ pub fn monitor_view_v1(seen: &MonitorSnapshot) -> Result<MonitorViewV1, ViewErro
             .iter()
             .map(action)
             .collect::<Result<Vec<_>, _>>()?,
+        self_pool: seen.self_pool.clone(),
     })
 }
 
@@ -535,6 +548,8 @@ fn step(facts: &StepFacts) -> Result<StepV1, ViewError> {
         summary: facts.summary.clone(),
         visuals: facts.visuals.as_ref().map(visuals_summary),
         will_end: facts.will_end.map(|result| result.as_str().to_string()),
+        self_change: facts.self_change.clone(),
+        world_snapshot_ref: facts.world_snapshot.map(|at| at.to_string()),
     })
 }
 
@@ -1070,7 +1085,8 @@ mod tests {
         assert_eq!(interview_question(&crate::InterviewQuestion::Asking).question, None);
 
         // 두 낱말 표는 Grammar 가 허용하는 글자와 짝이 맞는다.
-        assert_eq!(VerdictV1::ALL.len(), 2);
+        assert_eq!(VerdictV1::ALL.len(), 3);
+        assert_eq!(verdict("cycle:C9", crate::rules::INCONCLUSIVE), Ok(VerdictV1::Inconclusive));
         for (word, value) in VerdictV1::ALL_WORDS {
             assert_eq!(verdict("cycle:C1", word).expect("아는 낱말"), *value);
         }
@@ -1080,7 +1096,7 @@ mod tests {
         }
         // 그리고 **모르는 낱말은 지어내지 않고 거절한다.**
         assert!(matches!(
-            verdict("cycle:C9", "inconclusive"),
+            verdict("cycle:C9", "undecided"),
             Err(ViewError::UnknownVerdict { .. })
         ));
         assert!(matches!(
@@ -1367,6 +1383,8 @@ mod tests {
             "steps", "success_condition", "summary", "target_cycle_ref", "target_step_ref",
             "timeline", "verdict", "verify_can_confirm", "will_ref", "world",
             "visuals", "count", "will_end",
+            // The self axis (formats 12–15); `None` here, but Debug prints the field names.
+            "self_pool", "self_change", "world_snapshot_ref",
         ];
         for name in &seen {
             assert!(allowed.contains(name), "View 에 모르는 칸 {name:?} 이 생겼다");

@@ -124,10 +124,12 @@ fn image_reports_creates_the_visual_project_at_once_and_nothing_turns_it_into_a_
     let mut c = Client::serve(&settings);
     let started = ok(start(&mut c, &r, Some("image_reports")), "image-report start");
     assert_eq!(sc(&started)["ok"], true, "{started}");
-    assert_eq!(sc(&started)["storage_format"], json!(gil::END_HISTORY_VISUAL_FORMAT), "{started}");
+    // A self-model build adds the self pool: 13 instead of 9.
+    let visual = if cfg!(feature = "self-model") { gil::SELF_VISUAL_FORMAT } else { gil::END_HISTORY_VISUAL_FORMAT };
+    assert_eq!(sc(&started)["storage_format"], json!(visual), "{started}");
     assert_eq!(sc(&started)["next_call"]["name"], "show_gil_monitor", "the direct start hands the Monitor over: {started}");
     let state = std::fs::read(root.join(".gil/state.yaml")).unwrap();
-    assert!(state.starts_with(format!("format: {}\n", gil::END_HISTORY_VISUAL_FORMAT).as_bytes()));
+    assert!(state.starts_with(format!("format: {visual}\n").as_bytes()));
     assert!(!root.join(".gil/start").exists(), "no tracked-scope preparation was begun");
     assert!(!root.join(".gilignore").exists(), "no tracking policy file was written");
     let scope = sc(&started)["next_call"]["arguments"]["scope_id"].as_str().unwrap().to_owned();
@@ -202,7 +204,8 @@ fn tracked_scope_archives_nothing_before_the_monitor_approval_and_nothing_turns_
     let decided = c.call("gil_start_decide", json!({"scope_id": scope, "revision": revision, "digest": digest, "token": capability, "decision": "approve"}));
     assert_eq!(sc(&decided)["phase"], "started", "{decided}");
     let state = std::fs::read(root.join(".gil/state.yaml")).unwrap();
-    assert!(state.starts_with(format!("format: {}\n", gil::TRACKING_FORMAT).as_bytes()), "a tracked-scope project, with no visual registry");
+    let tracked = if cfg!(feature = "self-model") { gil::SELF_TRACKING_FORMAT } else { gil::TRACKING_FORMAT };
+    assert!(state.starts_with(format!("format: {tracked}\n").as_bytes()), "a tracked-scope project, with no visual registry");
     assert_eq!(std::fs::read_to_string(root.join(".gilignore")).unwrap(), "data/\n");
 
     // After the start: every further start request reports the project and changes nothing.

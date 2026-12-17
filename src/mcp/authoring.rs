@@ -65,6 +65,9 @@ struct Close {
     /// request into an achieved end; a string (`Some(Some(_))`) must be a canonical Will reference.
     #[serde(default, deserialize_with = "present")]
     unachieved_will: Option<Option<String>>,
+    /// The self update (YAML text) of a self-model build, carried by the same close.
+    #[serde(default, rename = "self")]
+    self_update: Option<String>,
 }
 
 /// Keeps an explicit `null` apart from an absent field: present values, `null` included, become
@@ -148,6 +151,7 @@ impl Close {
                 return fail("$.unachieved_will", "expected the canonical reference of the active Will from gil_status, for example will:W9");
             },
         }
+        if self.self_update.is_some() && !cfg!(feature = "self-model") { return fail("$.self", "not supported by this GIL; nothing was dropped silently"); }
         if self.visuals.attachments.len() > 8 { return fail("$.visuals.attachments", "maximum 8 entries"); }
         if self.visuals.uses.len() > 8 { return fail("$.visuals.uses", "maximum 8 entries"); }
         let mut keys = BTreeSet::new();
@@ -250,6 +254,7 @@ fn close_error(error: crate::SessionError) -> (String, Option<String>) {
                 .unwrap_or_else(|| "visual_rejected".into());
             (code, Some(reason))
         }
+        crate::SessionError::Action(error @ crate::ActionError::SelfModel(_)) => ("self_refused".into(), Some(error.to_string())),
         other => ("close_not_confirmed".into(), Some(other.to_string())),
     }
 }
@@ -261,6 +266,9 @@ fn fail_with(code: &str, reason: Option<String>) -> CallToolResult {
         crate::locale::text("authoring.verify_evidence_required")
     } else if code == "invalid_report" {
         crate::locale::text("authoring.invalid_report")
+    } else if code == "self_refused" {
+        // The self update was refused; its own reason (which item, which rule) follows on the next line.
+        crate::locale::text("cmd.self.what")
     } else if code == "unachieved_refused" {
         crate::locale::text("mcp.unachieved_refused")
     } else if code == "visual_upgrade_required" {
@@ -351,6 +359,16 @@ fn execute_inner(name: &str, input: Value) -> Result<Value, (String, Option<Stri
         Some(None) => return Err(plain("invalid_request")),
         Some(Some(will)) => Some(will.parse().map_err(|_| plain("invalid_request"))?),
     };
+    #[cfg(feature = "self-model")]
+    let self_update = match &r.self_update {
+        None => None,
+        Some(text) => Some(crate::self_model::SelfUpdate::parse(text)
+            .map_err(|error| ("self_refused".to_owned(), Some(error.to_string())))?),
+    };
+    #[cfg(feature = "self-model")]
+    let self_update = self_update.as_ref();
+    #[cfg(not(feature = "self-model"))]
+    let self_update: Option<&()> = None;
     let mut session = crate::open_project_root(rules, Path::new(&r.project_root))
         .map_err(|_| plain("project_unavailable"))?;
     if session.project().visual_state().is_none() {
@@ -458,11 +476,11 @@ fn execute_inner(name: &str, input: Value) -> Result<Value, (String, Option<Stri
                     follow_up: follow_up.clone(),
                     uses: make_uses(ids),
                 },
-            }, unachieved)
+            }, unachieved, self_update)
             .map_err(close_error)?;
     } else {
         session
-            .close_references_and_commit(report, make_uses(&[]), unachieved)
+            .close_references_and_commit(report, make_uses(&[]), unachieved, self_update)
             .map_err(close_error)?;
     }
     projection(session.project(), owner).map_err(plain)

@@ -96,6 +96,23 @@ impl Revision {
         }
     }
 
+    /// The heads after a close that changed the self pool (formats 12–15): the newest Knowledge,
+    /// Memory and Relation, each kept when this close added none.
+    #[cfg(feature = "self-model")]
+    pub(crate) fn with_self_heads(
+        &self,
+        knowledge: Option<KnowledgeRef>,
+        memory: Option<MemoryRef>,
+        relations: Option<RelationRef>,
+    ) -> Revision {
+        Revision {
+            knowledge_head: knowledge.or(self.knowledge_head),
+            memory_head: memory.or(self.memory_head),
+            relations_head: relations.or(self.relations_head),
+            ..self.clone()
+        }
+    }
+
     /// 저장이 읽어 온 값으로 다시 세운다.
     pub(crate) fn restore(
         existence_state: StateRef,
@@ -189,6 +206,10 @@ pub struct Journey {
     /// 알고, 이 목록은 두 꼴의 공통 모양이다.
     ended_wills: Vec<EndedWill>,
     revisions: BTreeMap<u32, Revision>,
+    /// The self pool — Knowledge, Memory, Relations and each revision's management decisions.
+    /// Present exactly in formats 12–15 (`self-model`); `None` in every earlier format.
+    #[cfg(feature = "self-model")]
+    self_record: Option<crate::self_model::SelfRecord>,
 }
 
 impl Journey {
@@ -198,6 +219,8 @@ impl Journey {
             active_will: None,
             ended_wills: Vec::new(),
             revisions: BTreeMap::from([(0, Revision::empty(state))]),
+            #[cfg(feature = "self-model")]
+            self_record: None,
         }
     }
 
@@ -279,7 +302,20 @@ impl Journey {
             active_will,
             ended_wills,
             revisions,
+            #[cfg(feature = "self-model")]
+            self_record: None,
         }
+    }
+
+    /// The self pool of a format 12–15 Journey; `None` in earlier formats.
+    #[cfg(feature = "self-model")]
+    pub fn self_record(&self) -> Option<&crate::self_model::SelfRecord> {
+        self.self_record.as_ref()
+    }
+
+    #[cfg(feature = "self-model")]
+    pub(crate) fn set_self_record(&mut self, record: Option<crate::self_model::SelfRecord>) {
+        self.self_record = record;
     }
 }
 

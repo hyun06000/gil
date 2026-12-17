@@ -149,6 +149,23 @@ fn started(label: &str) -> PathBuf {
     let (revision, digest) = (prepared["proposal"]["revision"].as_u64().unwrap() as u32, prepared["proposal"]["digest"].as_str().unwrap().to_owned());
     let begun = prep::decide(&root, revision, &digest, true).expect("Monitor 승인 흉내");
     assert_eq!(begun["phase"], "started", "{begun}");
+    // These tests exercise policy changes on an Interview-first Chain (C1, A1).
+    // A world-cycles start now creates a Survey. Keep its actual archived files and
+    // approved tracking policy, but construct the legacy fixture before any Steps.
+    #[cfg(feature = "world-cycles")]
+    {
+        let mut session = open_session(&root);
+        let project = session.project();
+        assert_eq!(project.cycles().current().kind(), CycleKind::Survey);
+        let tracking = project.tracking().unwrap();
+        let address = project.world_manifest(tracking.start().snapshot).unwrap().clone();
+        let legacy = Project::start_tracked(
+            crate::RuleSet::builtin().unwrap(), address, tracking.applied().clone(), tracking.sync_base().clone(),
+        ).unwrap();
+        assert_eq!(legacy.cycles().current().kind(), CycleKind::Interview);
+        *session.project_mut() = legacy;
+        session.commit().expect("save the Interview-first fixture");
+    }
     close_interview(&root, "review");
     root
 }

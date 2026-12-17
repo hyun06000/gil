@@ -102,7 +102,7 @@ fn preparation_archives_nothing_and_the_approved_policy_is_the_initial_snapshot_
     assert_eq!(fs::read(root.join(".gilignore")).unwrap(), RULES_B.as_bytes(), "승인 원문 바이트 그대로");
 
     let text = fs::read_to_string(state(&root)).unwrap();
-    assert!(text.starts_with("format: 10\n"), "{text}");
+    assert!(text.starts_with(TRACKED_HEAD), "{text}");
     assert!(text.contains("kind: start") && text.contains("snapshot_ref: snapshot:A1") && text.contains(&format!("proposal_digest: {}", proposal_of(&p).1)));
     let session = open(&root);
     let chain = session.project().current_chain().unwrap();
@@ -431,7 +431,7 @@ fn load_refuses_mismatched_baseline_events_and_missing_policy_objects() {
         ("kind: start", "kind: invented"),
         ("archive_halt: null", "archive_halt: {at: event:M1}"),
         ("next_cycle_id: 1\n    policy_before_ref", "next_cycle_id: 2\n    policy_before_ref"),
-        ("format: 10", "format: 8"),
+        (TRACKED_HEAD.trim_end(), UNTRACKED_HEAD.trim_end()),
     ] {
         assert!(text.contains(from), "{from}");
         fs::write(&path, text.replacen(from, to, 1)).unwrap();
@@ -498,6 +498,10 @@ fn restore_keeps_a_copy_of_what_it_discards() {
     assert!(open(&root).restore().unwrap().kept.is_none());
 }
 
+/// A self-model build starts 14 (tracked) and 12 (untracked): the same shapes plus the self pool.
+const TRACKED_HEAD: &str = if cfg!(feature = "self-model") { "format: 14\n" } else { "format: 10\n" };
+const UNTRACKED_HEAD: &str = if cfg!(feature = "self-model") { "format: 12\n" } else { "format: 8\n" };
+
 #[test]
 fn an_existing_end_history_project_is_unchanged_by_this_build() {
     let root = scratch("format8");
@@ -506,7 +510,7 @@ fn an_existing_end_history_project_is_unchanged_by_this_build() {
     session.commit().unwrap();
     drop(session);
     let before = fs::read(state(&root)).unwrap();
-    assert!(String::from_utf8_lossy(&before).starts_with("format: 8\n"));
+    assert!(String::from_utf8_lossy(&before).starts_with(UNTRACKED_HEAD));
     let session = open(&root);
     assert!(session.project().tracking().is_none());
     session.commit().unwrap();

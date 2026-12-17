@@ -43,12 +43,12 @@ pub(super) const INSTRUCTIONS: &str = include_str!("workflow_unattended.md");
 const TOOLS: &[(&str, &str)] = &[
     ("gil_start", "Start a GIL project in the given absolute project_root. start_kind tracked_scope prepares a start whose tracked files follow a .gilignore the user approves; locale sets the language of the answers."),
     ("gil_start_prepare", "Propose the exact .gilignore text (rules) for a tracked-scope start. The user's decision arrives recorded."),
-    ("gil_start_status", "Read the state of a start preparation: preparing, awaiting_approval, changes_requested, approved or started. Writes nothing."),
+    ("gil_start_status", "Read the state of a start preparation: preparing, awaiting_approval, changes_requested, approved, blocked, policy_file_held, condition_changed, sync_outcome_unrecorded, attempt_outcome_unrecorded, canceled, started. Writes nothing."),
     ("gil_context", "Read where the project stands and the one next call. Read it whenever you are unsure, and at the start of a session on an existing project."),
     ("gil_status", "Read the open step and whether the files match the recorded world. Writes nothing."),
     ("gil_help", "Open one manual topic, or the one that fits the current place. topic close shows the fields of the Report the open step takes."),
     ("gil_open", "Open the next step with its contract object {objective, next_action, done_when}, or open a Cycle (kind interview or experiment; an experiment takes the requirement link object gil_plan_read.experiment_link shows)."),
-    ("gil_close", "Close the open step or Cycle with its Report object. The fields are those the current place asks for; a refusal shows them. In a Verify, evidence_files names the files that hold what was observed. expected_owner and visuals belong only to a project that keeps image reports."),
+    ("gil_close", "Close the open step or Cycle with its Report object. Use flat keys such as next_direction.action and next_direction.reason. In a Verify, evidence_files names the files that hold what was observed. For text reports omit expected_owner and visuals unless the project requires a visual Verify. Every visual-format Verify requires both even without images, as does a Report citing stored images."),
     ("gil_plan_propose", "In an open Interview Synthesis, propose the scope and the list of problems to solve: a tree of problems. The Interpretation lists the major problems (M1, M2, …); items are the leaves, {id, part_of, question, observation, command, source}, part_of being the path from the major problem down, each leaf decidable by ONE observation that the command makes here. To extend a plan, copy its existing items unchanged and add new ones."),
     ("gil_plan_read", "Read the proposal and its decision, the approved plan, which Experiments served which requirement, close_report (the Report to close an approved Synthesis with) and experiment_link (the contract to open an Experiment with)."),
     ("gil_plan_request_interview", "Record, during an Experiment, that the list of problems needs to change. It changes nothing by itself: finish the Cycle, then open a new Interview."),
@@ -269,7 +269,7 @@ fn without_repeats(said: &str) -> String {
 /// - The texts of [`REPEATED`] are left out of every receipt.
 /// - A plan view names each approved item's text once, in `active_plan.items`, and in full only
 ///   while a Synthesis that copies the items is open (`copying_items`). `pending` lists
-///   ids, `requirements` keeps each item's id, place in the tree and linked Experiments, and
+///   ids. For compact reads keep the observation alongside each requirement’s linked Experiments.
 ///   `executed_cycles` (the same links again) is left out.
 pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bool, root: Option<&str>) {
     let before = result.structured_content.as_ref().map(Value::to_string);
@@ -280,7 +280,10 @@ pub(super) fn concise(name: &str, result: &mut CallToolResult, copying_items: bo
             }
             if let Some(requirements) = fields.get_mut("requirements").and_then(Value::as_array_mut) {
                 for requirement in requirements.iter_mut().filter_map(Value::as_object_mut) {
-                    for text in ["question", "observation", "done_when", "command", "source"] { requirement.remove(text); }
+                    // The plan document can be outside a headless agent's mounted files.
+                    // Keep the deciding observation beside the results unless already sent in full.
+                    if copying_items { requirement.remove("observation"); }
+                    for text in ["question", "done_when", "command", "source"] { requirement.remove(text); }
                     // Each linked Experiment's selection text is the contract the agent wrote when it
                     // opened it; echoed back on every read it was the largest field at a close.
                     if let Some(experiments) = requirement.get_mut("experiments").and_then(Value::as_array_mut) {
@@ -456,6 +459,33 @@ mod tests {
             assert!(INSTRUCTIONS.contains(said), "{said}");
         }
         assert!(!INSTRUCTIONS.contains("make again in the next Verify"), "a restore no longer loses what it took away");
+    }
+
+    #[test]
+    fn compact_reads_keep_the_criterion_beside_the_results() {
+        for full in [false, true] {
+            let item = json!({"id":"R1", "question":"Q", "observation":"observable", "command":"run", "source":"source"});
+            let mut result = CallToolResult::structured(json!({
+                "active_plan":{"items":[item.clone()]}, "requirements":[item]
+            }));
+            concise("gil_plan_read", &mut result, full, None);
+            let data = result.structured_content.unwrap();
+            let (a, b) = (&data["active_plan"]["items"][0], &data["requirements"][0]);
+            assert_eq!(a.get("observation").is_some(), full);
+            assert_eq!(b.get("observation").is_some(), !full);
+            assert_eq!(if full { &a["observation"] } else { &b["observation"] }, "observable");
+            assert!(b.get("command").is_none());
+        }
+    }
+
+    #[test]
+    fn comparison_guidance_separates_the_rule_from_measurement() {
+        for phrase in ["candidate minus baseline", "leave repeatability unknown", "missing cases",
+                       "the tested variant is the one delivered", "no participant evidence"] {
+            assert!(INSTRUCTIONS.contains(phrase), "{phrase}");
+        }
+        let close = TOOLS.iter().find(|(name, _)| *name == "gil_close").unwrap().1;
+        assert!(close.contains("next_direction.action") && close.contains("omit expected_owner"));
     }
 
     /// A third of the characters nine trials received were the same step guidance again, once per

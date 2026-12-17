@@ -249,7 +249,7 @@ mod tests {
             ),
             (
                 VerdictV1::ALL.iter().map(|v| format!("\"{}\"", v.as_wire())).collect(),
-                words(&["success", "failure"]),
+                words(&["success", "failure", "inconclusive"]),
             ),
             (
                 DirectionActionV1::ALL.iter().map(|v| format!("\"{}\"", v.as_wire())).collect(),
@@ -333,12 +333,21 @@ mod tests {
     // ── ③ 거절과 관용 ────────────────────────────────────────────────────
 
     #[test]
+    fn inconclusive_report_round_trips_without_becoming_a_failure() {
+        let original = encode_view_v1(&full()).unwrap();
+        let text = original.replace(r#""failure""#, r#""inconclusive""#);
+        assert_ne!(text, original);
+        let view = decode_view_v1(&text).unwrap();
+        assert_eq!(encode_view_v1(&view).unwrap(), text);
+    }
+
+    #[test]
     fn an_unknown_enum_word_is_refused_not_guessed() {
         let text = encode_view_v1(&full()).expect("옮긴다");
         for (from, to) in [
             ("\"active_path\"", "\"main_line\""),
             ("\"verify\"", "\"validate\""),
-            ("\"failure\"", "\"inconclusive\""),
+            ("\"failure\"", "\"undecided\""),
             ("\"close_step\"", "\"finish_step\""),
         ] {
             let twisted = text.replacen(from, to, 1);

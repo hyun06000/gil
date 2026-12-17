@@ -38,6 +38,7 @@ mod svg;
 mod text;
 mod detail;
 pub(crate) mod view;
+pub(crate) mod self_view;
 mod wire;
 
 pub use html::render_monitor_html;
@@ -95,6 +96,8 @@ impl CapturedAt {
 /// 「같은 사실인가」와 갈리기 때문이다. 사실이 같은지는 아래 칸들을 견준다.
 #[derive(Debug, Clone)]
 pub struct MonitorSnapshot {
+    /// The current Existence's self pool and its strand (formats 12–15); `None` elsewhere.
+    pub self_pool: Option<self_view::SelfPoolV1>,
     pub captured_at: CapturedAt,
     pub current_chain: Option<ChainFacts>,
     pub chains: Vec<ChainFacts>,
@@ -265,6 +268,12 @@ pub struct StepFacts {
     /// 이다 — 옛 기록에 「달성」을 소급해 붙이지 않는다. 판정이 아니라 기록의 표지이며,
     /// 이유는 그 자리의 Report 원문에 있다.
     pub will_end: Option<crate::EndResult>,
+    /// What this Step's close did to the self pool (formats 12–15). `None` elsewhere, and for a close
+    /// that changed nothing.
+    pub self_change: Option<self_view::StepSelfV1>,
+    /// The world version this Step recorded — a closed Verify's Snapshot — shown on self-model
+    /// projects only, where each Step node splits into its self and world halves.
+    pub world_snapshot: Option<SnapshotRef>,
 }
 
 /// 보고서 하나의 시각 자료 요약. registry 의 상태를 **그대로** 옮긴 표지이지 판정이 아니다.
@@ -344,7 +353,18 @@ fn step_facts(project: &Project, cycle: &Cycle, node: &crate::walk::StepNode) ->
             .map(str::to_string),
         visuals: visual_summary(project, ReportOwner::Step(cycle.step_ref(node.id))),
         will_end: project.recorded_end_result(cycle.step_ref(node.id)),
+        self_change: self_change_at(project, cycle.step_ref(node.id)),
+        world_snapshot: if project.records_self() { node.snapshot } else { None },
     }
+}
+
+#[cfg(feature = "self-model")]
+fn self_change_at(project: &Project, at: StepRef) -> Option<self_view::StepSelfV1> {
+    self_view::at_step(project, at)
+}
+#[cfg(not(feature = "self-model"))]
+fn self_change_at(_: &Project, _: StepRef) -> Option<self_view::StepSelfV1> {
+    None
 }
 
 /// registry 에 기록된 선언을 요약한다. 기록이 없으면 **없다** — 구형 Report 를 `not_needed` 로
@@ -602,6 +622,10 @@ fn snapshot(
     let existence = project.current_existence();
 
     Ok(MonitorSnapshot {
+        #[cfg(feature = "self-model")]
+        self_pool: self_view::pool(project),
+        #[cfg(not(feature = "self-model"))]
+        self_pool: None,
         captured_at: CapturedAt(SystemTime::now()),
         current_chain: project.current_chain().map(chain_facts),
         chains: project.chains().iter().map(chain_facts).collect(),

@@ -26,10 +26,13 @@ fn format_6(label: &str) -> (PathBuf, PathBuf) {
     session.commit().unwrap();
     drop(session);
     let mut file: serde_norway::Value = serde_norway::from_slice(&std::fs::read(&state).unwrap()).unwrap();
-    assert_eq!(file["format"], serde_norway::Value::from(END_HISTORY_FORMAT));
+    // A self-model build starts format 12: the same shape plus a self block, which format 6 never had.
+    let started = if cfg!(feature = "self-model") { crate::store::SELF_FORMAT } else { END_HISTORY_FORMAT };
+    assert_eq!(file["format"], serde_norway::Value::from(started));
     file["format"] = serde_norway::Value::from(CHAIN_FORMAT);
     for (_, existence) in file["existences"].as_mapping_mut().unwrap() {
         let journey = existence["journey"].as_mapping_mut().unwrap();
+        journey.remove("self");
         let ended = journey.remove("ended_wills").unwrap();
         assert!(ended.as_sequence().unwrap().is_empty());
         journey.insert("done_wills".into(), ended);

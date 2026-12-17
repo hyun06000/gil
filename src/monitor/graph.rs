@@ -627,6 +627,8 @@ pub(super) mod tests {
             summary: summary.map(str::to_string),
             visuals: None,
             will_end: None,
+            self_change: None,
+            world_snapshot: None,
         }
     }
 
@@ -689,6 +691,7 @@ pub(super) mod tests {
     ) -> MonitorSnapshot {
         let current = lineage.last().expect("계보의 끝이 지금이다").clone();
         MonitorSnapshot {
+            self_pool: None,
             current_chain: None,
             chains: vec![],
             captured_at: super::super::CapturedAt(std::time::SystemTime::UNIX_EPOCH),

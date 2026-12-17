@@ -38,6 +38,14 @@ will-end-history = ["chain-core"]
 # transition are not provided; the approved recovery of a failed Experiment works inside the applied policy when the scope did not change in between; plain restore/revisit refuse on format 10/11. Unix development profile only.
 # Opt-in: no release profile enables it.
 tracking-policy = ["will-end-history"]
+# Self model, first slice (spec/proposals/Self_Knowledge_Memory_Objects_v0.2.md): projects STARTED by this
+# build write format 12 (13 with the visual registry) = the 8/9 shape plus each Journey's self pool, and a
+# tracked-scope start with tracking-policy writes 14 (15) = the 10/11 shape plus the same pool —
+# Knowledge (sourced to a Snapshot, path and line range), Memory (sourced to a Relation or the agent's own
+# reflection) and Relations, kept short-term/long-term/forgotten and managed at every Step close. Formats
+# 4–11 keep their own shape and are never converted. Opt-in: no release profile enables it; the three-CPU
+# benchmark adds it with the dispatch input cpu_self_model.
+self-model = ["will-end-history"]
 # Development-only authoring surface; no default format change or migration.
 visual-authoring = []
 # Product builds keep recording and read surfaces, but refuse destructive Artifact rollback until

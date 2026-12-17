@@ -50,7 +50,7 @@ No global/project/Plugin/Skill hooks or global instruction edits are part of thi
    Do not close a step before its completion condition is met. If no receipt exists yet, read
    `gil_context` once (existing project) or call `gil_start` once (new project).
 2. In an explicitly headless session, follow the recorded next action or wait. On desktop after `gil_start`: call the `show_gil_monitor(scope_id)` the receipt names, then
-   `gil_open(kind: question)` with `objective`, `next_action`, `done_when` in its `contract` string.
+   `gil_open(kind: question)` with `objective`, `next_action`, `done_when` in its `contract` JSON object.
 3. A Question is answered by the user, not by you. Ask and wait. Close it only with the user's actual reply;
    never paste the original request as the answer. Synthesis needs explicit approval;
    in the approved-plan profile, register its proposal with `gil_plan_propose` and wait for the Monitor button.
@@ -109,7 +109,10 @@ current session context. A path list alone does not explain its contents or auth
 cannot explain is an unknown-origin change, including your own forgotten edit; do not assume the
 user made it. Pause closing, summarize the differences and their effects, and ask the user about
 origin and intent. Never silently accept, discard or restore such changes.
-Within Verify, the agreed general workflow requires explicit Monitor acceptance or restoration
+For changes fully explained by the open Verify, match the actual diff to your actions, check
+scope and evidence, and use the normal gil_close path. Follow any refusal or pending approval.
+A missing Companion or hidden Monitor alone does not establish a pending decision.
+For an **unknown-origin change** within Verify, the agreed general workflow requires explicit Monitor acceptance or restoration
 before closing. That general Monitor approval path is not yet connected in the current product:
 report the limitation and keep closing paused; do not invent a button/tool, substitute a chat reply
 for Monitor approval, or reuse failure-recovery approval for this purpose.
@@ -161,6 +164,16 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    is given, or that they know nothing, is an answer too), then an Explore (read and run the world)
    before the Interview that draws the plan, and Chains that follow keep that order. `begin_with`
    needs no value; never pass `interview`. A project that began with an Interview keeps its way.
+   For Survey and Explore, close the Outcome with literal keys `"next_direction.action": "close_cycle"`
+   and `"next_direction.reason": "…"` in `report`. Then close the Cycle separately with
+   `"next_direction.action": "open_child"` and its reason. After Survey, open `explore` even when
+   the user has no background information.
+   In Explore, identify the specific missing input or answer and how another Verify could observe
+   it here. Once coverage is complete, put tests of new explanations in Experiment. When results
+   differ by case, report exceptions alongside aggregates and state what would refute the explanation.
+   For Experiment Analysis with unverified and against_item, use unverified for gaps in the
+   original Define only. If fully observed, use the single word none. Put differences from the
+   approved item in against_item and other scope notes in interpretation. Never erase a real gap.
    **Start preparation (only when `gil_start` answers `phase: preparing`; development tracking-policy
    builds).** No Chain, Cycle or Snapshot exists yet and no project file is archived. Explain, grouped by
    folder, what will be tracked and excluded and the archive/restore impact; keep general and
@@ -359,7 +372,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    | Hypothesis is closed | `gil_open` Verify. **Wait for its success** before changing project files |
    | Verify is open | Do the contracted work, save the observation as project files, `gil_close` with `evidence_files` |
    | Verify is closed | `gil_open` Analysis, `gil_close` with a nonblank `interpretation` of the saved evidence |
-   | Analysis is closed | `gil_open` Outcome, `gil_close` with `verdict`, `lesson`, `next_direction` |
+   | Analysis is closed | `gil_open` Outcome, `gil_close` with `verdict`, `lesson`, `next_direction.action`, `next_direction.reason` |
    | The open Experiment Step's contracted action cannot be carried out (schema offers `unachieved_will`, format 8/9 only) | Write what was done, what blocked it and what stays unverified in the Report (Verify: save it and list it in `evidence_files`), then `gil_close` with `unachieved_will: <active Will>`. Continue with the remaining Steps; Outcome is `failure` · `close_cycle` |
    | Outcome is closed but the Experiment Cycle is still open | `gil_close` with the Cycle Report |
    | Cycle closed `success` | `gil_open` the next Experiment (next independent question; exploration contract: linked to the same or another approved requirement — the success completed no requirement) or Interview. When no work remains and the project has a Chain, the Closing Interview and Chain Report follow; a chat summary alone never completes the project, and that Interview's first message shows the result before asking to close |
@@ -521,7 +534,7 @@ This does not require author tracking, write hooks or a new Snapshot for every n
    has none, an odd one is a visual-format project (which formats exist is the connected
    build's own; a number never implies a feature that build lacks). Every step of an even-format
    project, Verify included, and visual-format non-Verify reports without stored images use
-   `{project_root, report}`. Every visual-format Verify uses
+   `{project_root, report}`. On Self-enabled projects a Step close may also carry `self` as YAML text beside `report`. Every visual-format Verify uses
    `{project_root, report, expected_owner, visuals}`, even without images. Supply both
    `expected_owner: {kind: "step", ref: "<actual open step ref>"}` and `visuals`; with no images,
    use `visuals: {attachments: [], uses: [], declaration: {state: "not_needed", reason: "<what replaces the image>"}}`.
