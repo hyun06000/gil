@@ -11,15 +11,15 @@ const checker = new URL('./check-archive-members.sh', import.meta.url).pathname;
 const source = readFileSync(script, 'utf8');
 const checkerSource = readFileSync(checker, 'utf8');
 const PIN = {
-  version: '0.2.1-preview.34',
-  sha256: '297529a2bc854d0bb36863355084e9e91bfbfa74b5888030c5c52e23381c5c0b',
-  bytes: 4609067,
-  url: 'https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.34/gil-codex-macos-arm64-0.2.1-preview.34.tar.gz',
+  version: '0.2.1-preview.35',
+  sha256: '7bac0237704ec396588ebf48984ac398910d639a0099b8ad74e514231d33e403',
+  bytes: 5093062,
+  url: 'https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.35/gil-codex-macos-arm64-0.2.1-preview.35.tar.gz',
 };
 const darwinArm = process.platform === 'darwin' && process.arch === 'arm64';
 const run = (args, env = {}) => spawnSync('/bin/sh', [script, ...args], {encoding: 'utf8', env: {...process.env, ...env}});
 
-test('preparation pins the published preview.34 bytes and does not install or weaken trust', () => {
+test('preparation pins the published preview.35 bytes and does not install or weaken trust', () => {
   assert.match(source, new RegExp(`expected=${PIN.sha256}`));
   assert.match(source, new RegExp(`expected_bytes=${PIN.bytes}`));
   assert.ok(source.includes(`url=${PIN.url}`));
@@ -133,7 +133,7 @@ test('the exact published archive prepares a complete local marketplace root', {
   assert.equal(createHash('sha256').update(readFileSync(archive)).digest('hex'), PIN.sha256, 'env archive is not the published bytes');
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'gil-gitless-ok-')));
   try {
-    const dest = join(root, 'Application Support', 'GIL', 'preview.34-local');
+    const dest = join(root, 'Application Support', 'GIL', 'preview.35-local');
     mkdirSync(join(root, 'Application Support', 'GIL'), {recursive: true});
     const r = run(['--destination', dest, '--archive', archive]);
     assert.equal(r.status, 0, r.stderr);

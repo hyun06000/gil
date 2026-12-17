@@ -117,8 +117,8 @@ https://raw.githubusercontent.com/hyun06000/gil/main/INSTALL.md 를 읽고 GIL�
 
 | 환경 | 상태 | 직접 설치 |
 |---|---|---|
-| macOS Apple Silicon | [0.2.1-preview.34](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.34) | [Mac 안내](distribution/codex/INSTALL.md) — Codex 플러그인 또는 Claude Desktop |
-| Linux x86-64 (glibc 2.39 이상) | [0.2.1-preview.33](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.33) | [Linux 안내](distribution/linux/INSTALL-preview.md) — Codex |
+| macOS Apple Silicon | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Mac 안내](distribution/codex/INSTALL.md) — Codex 플러그인 또는 Claude Desktop |
+| Linux x86-64 (glibc 2.39 이상) | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Linux 안내](distribution/linux/INSTALL-preview.md) — Codex |
 
 그다음 **새 빈 폴더**를 열고 에이전트에게 말합니다.
 

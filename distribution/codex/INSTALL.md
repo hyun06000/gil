@@ -1,34 +1,34 @@
 # GIL macOS preview 설치
 
 GIL은 Host 훅을 설치하지 않는다. 선택한 GIL 프로젝트에는 공통 프롬프트와 단계별 MCP 응답으로 안내한다.
-preview.34은 승인된 인터뷰 요구 아래 여러 작은 예·아니요 실험을 수행하는 탐색형 체인을 포함한다.
+preview.35는 승인된 인터뷰 요구 아래 여러 작은 예·아니요 실험을 수행하는 탐색형 체인을 포함한다.
 실패한 시도를 닫은 뒤에는 모델이 `gil_revisit`으로 직접 되돌아가며 사람의 승인을 기다리지 않는다(2026-12-11). 바뀌는 파일은 먼저 `.gil/revisit-preserved`에 보존한다.
 preview.34부터(2026-12-13) Step 수준의 실패 Outcome에서는 반성에서 세계를 되돌리지 않고 그대로 둔 채 새 가설로 나아갈 수도 있다(`carry_forward`). Cycle·Chain 되돌리기는 바뀌지 않았다.
-사용자가 요청할 때만 새 프로젝트를 Survey(주어진 데이터·코드에 대해 사용자에게 묻기)와 Explore(세계를 읽고 실행해 보기)로 시작할 수 있다(`gil_start`의 `begin_with: survey`). 요청이 없으면 예전처럼 인터뷰로 시작한다. Monitor는 Survey와 Explore를 다른 경계로 구분해 그린다.
+새 프로젝트는 Survey에서 사용자에게 데이터와 코드의 배경을 묻고 Explore에서 입력을 살펴본 뒤 계획을 세운다. Self가 관측 근거와 기억, 이전 검증에서 남은 문제를 보여 준다. 새 기록은 형식 13을 사용하며 이전 버전으로 열 수 없다. 기존 프로젝트는 자동 변환하지 않는다.
 Monitor의 **승인 화면으로** 버튼은 승인을 기다리는 노드를 그래프에서 먼저 고른 뒤 승인 패널을 연다.
 요구 원문과 연결 실험을 확인하고 원본 보고서·저장 근거를 나눠 읽을 수 있다. 종료 인터뷰에서는 근거와 한계를 제시하고 사용자가 승인한다.
 별도의 잠정 정리 저장소나 요구의 자동 완료 판정은 없다. 인터뷰 기반 추적 제외는 설계 단계다.
-**새 빈 테스트 폴더에서 시작한다. preview.31 이하는 탐색형 기록을 열 수 없으며 설치본만 되돌려도 기록은 변환되지 않는다.** 필드 테스트는 사용자가 진행한다.
+**새 빈 테스트 폴더에서 시작한다.** 필드 테스트는 사용자가 진행한다.
 새 훅을 만들지 않으며 구형 훅 installer도 실행하지 않는다.
 Core 승인·전이·증거 검사는 유지하지만 다른 세션의 도구나 파일 쓰기를 가로막지 않는다.
 
 전체 OS 안내의 시작점은 [저장소 설치 절차서](../../INSTALL.md)와 [상세 통합 안내](../INSTALL-GUIDE.md)다. 이 문서는 macOS 전용 상세 절차다.
 
 대상은 **macOS Apple Silicon(`arm64`)의 로컬 Codex 작업**이다. 현재 배포판은
-`0.2.1-preview.34`이며 2026-12-13 게시한 unsigned prerelease다. Core, MCP server, Skill과
+`0.2.1-preview.35`이며 2026-12-17 게시한 unsigned prerelease다. Core, MCP server, Skill과
 fullscreen Monitor UI가 Plugin 하나에 들어 있으므로 Node·npm·Cargo·Homebrew·별도 Companion을
 설치하지 않는다. Intel Mac, Windows에는 이 파일을 사용하지 않는다. Claude Code(Claude Desktop)는
 같은 archive의 Core를 Desktop 설정에 직접 등록하는 경로를 사용한다. `.claude-plugin` catalog 설치는 가능하지만
 이전 시험에서는 Monitor가 표시되지 않았다. 직접 등록·업데이트 절차는 [상세 통합 안내](../INSTALL-GUIDE.md)를 따른다.
 
 - marketplace: `https://github.com/hyun06000/gil-marketplace.git`
-- 고정 tag: `v0.2.1-preview.34`
-- 고정 commit: `a191bb02f55e9e54757f72b48eeb253177189198`
+- 고정 tag: `v0.2.1-preview.35`
+- 고정 commit: `af4ff73645a6fe0e04d240a64283f1cfb954d002`
 - Plugin: `gil-companion-prototype@gil-preview-macos-arm64`
-- 공개 archive: `gil-codex-macos-arm64-0.2.1-preview.34.tar.gz`
-- archive 크기: `4,609,067` bytes
-- archive SHA-256: `297529a2bc854d0bb36863355084e9e91bfbfa74b5888030c5c52e23381c5c0b`
-- 게시·검증 장부: [PREVIEW-34-PUBLICATION-20261213.md](PREVIEW-34-PUBLICATION-20261213.md)
+- 공개 archive: `gil-codex-macos-arm64-0.2.1-preview.35.tar.gz`
+- archive 크기: `5,093,062` bytes
+- archive SHA-256: `7bac0237704ec396588ebf48984ac398910d639a0099b8ad74e514231d33e403`
+- 게시·검증 장부: [PREVIEW-35-PUBLICATION-20261217.md](PREVIEW-35-PUBLICATION-20261217.md)
 
 Apple Developer ID 서명과 공증은 없다. macOS가 정상적인 사용자 확인 뒤에도 실행을 차단하면 멈춘다.
 Gatekeeper를 끄거나 quarantine·권한·Plugin cache를 변경해 우회하지 않는다.
@@ -48,7 +48,7 @@ macOS preview.26부터 프로젝트 내부 Codex/Claude 안내를 최초 Snapsho
 
 macOS preview.25부터는 실제 MCP가 실행하는 Core의 `--version`, MCP initialize의
 `serverInfo.version`, agent probe의 `core_version`이 배포 버전과 일치해야 한다.
-이번 판의 정확한 CLI 출력은 `gil 0.2.1-preview.34`이며 MCP·probe 버전은 `0.2.1-preview.34`다.
+이번 판의 정확한 CLI 출력은 `gil 0.2.1-preview.35`이며 MCP·probe 버전은 `0.2.1-preview.35`다.
 preview.24와 그 이전 판은 수정 전이므로 `gil 0.1.0`을 출력할 수 있다.
 이는 Cargo 패키지 버전이며 **그 한 줄만으로 설치 실패나 구버전이라고 단정하지 않는다.**
 구형 Windows owner.14 이하는 같은 구형 확인 절차를 따른다. 현재 Windows 단일 실행 파일 채널은
@@ -98,7 +98,7 @@ git --version
 ## Codex에 붙여넣을 통합 요청
 
 ```text
-GIL unsigned preview 0.2.1-preview.34을 훅 없이 설치해 줘. 내가 터미널을 직접 조작하게 하지 마.
+GIL unsigned preview 0.2.1-preview.35를 훅 없이 설치해 줘. 내가 터미널을 직접 조작하게 하지 마.
 플러그인 관리 MCP 도구만 보고 설치 불가라고 결론내리지 말고, 이 로컬 Codex 작업의 셸에서
 앱에 포함된 codex CLI를 사용해. 프로젝트를 초기화·이관하거나 .gil 기록을 바꾸지 마.
 
@@ -108,23 +108,23 @@ xcode-select -p, git --version으로 OS·CPU·CLI·기존 설치·Git 상태를 
 Darwin/arm64가 아니면 중단해. 기존 GIL이 있으면 출처와 버전을 알려줘. 이미 승인한 교체는 다시 묻지 마.
 
 Git이 실제로 동작하면 다음 고정 tag를 사용해:
-codex plugin marketplace add https://github.com/hyun06000/gil-marketplace.git --ref v0.2.1-preview.34 --json
+codex plugin marketplace add https://github.com/hyun06000/gil-marketplace.git --ref v0.2.1-preview.35 --json
 codex plugin add gil-companion-prototype@gil-preview-macos-arm64 --json
 
 Git 또는 Xcode Command Line Tools가 없거나 clone이 그 이유로 실패하면 개발 도구를 설치하지 말고
 Git 없는 경로로 전환해. 다음 파일을 임시 위치에 다운로드해:
-https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.34/gil-codex-macos-arm64-0.2.1-preview.34.tar.gz
+https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.35/gil-codex-macos-arm64-0.2.1-preview.35.tar.gz
 
 압축 해제 전에 크기가 정확히 4815761 bytes이고 SHA-256이
-297529a2bc854d0bb36863355084e9e91bfbfa74b5888030c5c52e23381c5c0b인지 확인해.
+7bac0237704ec396588ebf48984ac398910d639a0099b8ad74e514231d33e403인지 확인해.
 다르면 아무것도 풀거나 등록하지 말고 중단해.
 
 일치하면 tar 목록에서 절대경로, .. 경로 이동, 심볼릭 링크, 하드 링크와 특수 파일이 없는지 확인해.
 문제가 없으면 기존 폴더를 덮어쓰지 말고
-$HOME/Library/Application Support/GIL/preview.34-local 이라는 새 사용자 전용 폴더에 풀어.
-.agents/plugins/marketplace.json, release.json, Plugin version 0.2.1-preview.34과
+$HOME/Library/Application Support/GIL/preview.35-local 이라는 새 사용자 전용 폴더에 풀어.
+.agents/plugins/marketplace.json, release.json, Plugin version 0.2.1-preview.35과
 core/darwin-arm64/gil 실행 권한을 확인한 뒤 다음 명령을 사용해:
-codex plugin marketplace add "$HOME/Library/Application Support/GIL/preview.34-local" --json
+codex plugin marketplace add "$HOME/Library/Application Support/GIL/preview.35-local" --json
 codex plugin add gil-companion-prototype@gil-preview-macos-arm64 --json
 
 네트워크나 Codex 설정 저장 권한이 필요하면 무엇이 필요한지 설명하고 정상 승인 창으로 요청해.
@@ -137,7 +137,7 @@ Git·Git 없는 경로 모두 Plugin 설치 뒤 실제 설치 응답의 installe
 확인하도록 안내해. 실제 Host를 시험하지 못하면 확인 대기라고 보고하고 파일 쓰기의 강제 차단을 주장하지 마.
 
 마지막으로 codex plugin list --json의 설치 버전과 실제 등록된 Core의 --version을 확인해.
-정확한 출력은 gil 0.2.1-preview.34이고, 새 MCP 연결의 serverInfo.version도 0.2.1-preview.34이어야 해.
+정확한 출력은 gil 0.2.1-preview.35이고, 새 MCP 연결의 serverInfo.version도 0.2.1-preview.35이어야 해.
 해시 검증을 생략하지 말고, 기존 연결이 남았다면 재시작 뒤 확인할 항목으로 분리해 알려줘.
 화면이 실제로 보이기 전에는 Monitor가 열렸다고 말하지 마.
 ```
@@ -147,10 +147,10 @@ Git 없는 경로의 archive member·목적지·권한 검사와 유지관리자
 
 ## 이번 시험판의 범위
 
-`exploration-flow` + `visual-authoring` + `product-safety` 구성이다. 새 체인은 승인 요구를 유지하면서
+이 설치물에는 `exploration-flow`, `world-cycles`, `visual-authoring`, `product-safety`, `self-model`이 포함된다. 새 체인은 승인 요구를 유지하면서
 가장 작은 예·아니요 문제를 여러 실험으로 다룬다. 요구 제목과 실험 제목이 같을 필요는 없다.
 원본 보고서·근거 조회, 요구별 답과 한계 제시, 종료 승인까지 새 빈 폴더에서 시험한다.
-저장 형식 범위는 4–7이지만 탐색 표식이 있는 기록은 이전 `approved-plan` 실행 파일이 거절한다.
+새 Self 기록은 형식 13을 사용한다. 구버전은 해당 기록을 읽을 수 없다.
 기존 체인은 자동 전환하지 않는다. 탐색 프로젝트를 계속 열 수 있도록 이번 실행 파일을 보존한다.
 닫힌 실패 실험에서는 모델이 `gil_revisit`으로 되돌아가며 승인을 기다리지 않는다. Monitor는 변경 목록과 보존 위치만 보여 준다.
 일반 restore와 Step revisit는 계속 차단한다. 실제 모델의 안내 준수와 화면은 사용자 검수 대상이다.
@@ -168,7 +168,7 @@ Git 없는 경로의 archive member·목적지·권한 검사와 유지관리자
 
 이전 preview.6의 깨끗한 Mac VM에서 Git/Xcode Command Line Tools 부재 → Git 없는 archive 검증 → 로컬 marketplace 등록 →
 Plugin 설치 → GIL 동작을 사용자가 확인했다. 별도의 fullscreen 전환과 앱 완전 종료 후 복원을 그 VM에서
-확인하지 않았다면 그 항목까지 통과했다고 기록하지 않는다. 이번 preview.34은 별도 실사용 검수 대상이다.
+확인하지 않았다면 그 항목까지 통과했다고 기록하지 않는다. 이번 preview.35는 별도 실사용 검수 대상이다.
 
 ## 기존 설치·업데이트·제거
 
@@ -185,7 +185,7 @@ codex plugin remove gil-companion-prototype@gil-preview-macos-arm64 --json
 codex plugin marketplace remove gil-preview-macos-arm64 --json
 ```
 
-각 명령 뒤 조회하여 완료한 단계는 반복하지 않는다. 새 설치가 끝나면 `plugin list`에서 preview.34을
+각 명령 뒤 조회하여 완료한 단계는 반복하지 않는다. 새 설치가 끝나면 `plugin list`에서 preview.35를
 확인하고 아래 기존 GIL 훅 제거를 확인한 뒤 새 대화를 연다. Plugin 제거는 프로젝트 폴더나 `.gil` 기록 삭제를 포함하지 않는다.
 
 <a id="별도로-설치한-전역-write-guard-갱신"></a>
@@ -215,13 +215,11 @@ Host가 지원하는 파일 편집 도구로 승인된 GIL 항목만 제거한�
 
 ### 이전 버전으로 돌아가기
 
-직전 공개판은 `0.2.1-preview.33`, tag `v0.2.1-preview.33`, marketplace commit
-`3f7bf2f73b628877f77185f0c9fbbc07cd14b868`다. [당시 장부](PREVIEW-33-PUBLICATION-20261211.md)에 원본 해시를 보존한다.
+직전 Mac 공개판은 `0.2.1-preview.34`, tag `v0.2.1-preview.34`, marketplace commit
+`a191bb02f55e9e54757f72b48eeb253177189198`이다. [이전 배포 기록](PREVIEW-34-PUBLICATION-20261213.md)에 해시를 보존한다.
 사용자가 되돌리기를 요청하면 공식 제거·등록 절차로 이 고정 태그를 사용한다. Claude 직접 등록은 앱을 완전히 종료한 뒤 보존한 이전 Core 경로를 선택한다.
 
-preview.33과 preview.34는 저장 형식 범위(4–7)와 탐색 계약이 같다. 다만 preview.34에서 실패 뒤 세계를 유지하고 나아간
-기록(`carry_forward`)과 Survey로 시작한 기록은 preview.33의 문법에 없는 연결을 담으므로 preview.33이 열지 못할 수 있다.
-이 기록을 preview.33으로 다시 여는 쌍 검사는 하지 않았다. 그런 프로젝트에는 preview.34를 유지한다. 기존 프로젝트·기록·이번 실행 파일을 보존하고,
+새 Self 프로젝트에는 preview.35를 유지한다. 기존 프로젝트·기록·이번 실행 파일을 보존하고,
 설치본 교체로 기록을 변환하지 않는다. `gil restore`나 `.gil` 삭제로 버전을 바꾸지 않는다.
 실제 앱의 업데이트·복구 성공은 사용자 확인 대기다.
 
