@@ -73,6 +73,20 @@ pub(crate) fn to_object(text: &str) -> Value {
     }
 }
 
+/// `self` written as a field of the report. The Report would keep it as one more field and the self
+/// update would be lost without a word: agents did this in 10 closes of the benchmark runs
+/// 49300871992 and 49326581963, and the receipt said there was nothing short-term (2026-12-15).
+fn self_in_report() -> String {
+    if cfg!(feature = "self-model") {
+        "gil_close: 'self' is not a Report field. The self update is gil_close's own argument beside report: \
+         send the same call with that text moved out of report, {\"project_root\": \"…\", \"report\": {…}, \"self\": \"new: […]\"}. \
+         A Cycle or Chain Report takes no self: leave it out there. This call was not executed and nothing was closed.".into()
+    } else {
+        "gil_close: 'self' is not a Report field, and this GIL keeps no self: leave it out and send the same report. \
+         This call was not executed and nothing was closed.".into()
+    }
+}
+
 /// Turns the object body of this call into the text the Core reads. `Err` is the wire refusal.
 pub(super) fn accept(tool: &str, input: &mut Value) -> Result<(), String> {
     let Some(field) = field_of(tool) else { return Ok(()) };
@@ -83,6 +97,12 @@ pub(super) fn accept(tool: &str, input: &mut Value) -> Result<(), String> {
     };
     let wrong = |why: &str| format!("{tool}: '{field}' is an object of string fields, for example {shape}. {why} This call was not executed and nothing was {}. Send the same content as an object.",
         if tool == "gil_open" { "opened" } else { "closed" });
+    if let Value::Object(fields) = body && field == "report" && fields.keys().any(|name| name.trim().eq_ignore_ascii_case("self")) {
+        return Err(self_in_report());
+    }
+    if field == "report" && body.get("next_direction").is_some_and(Value::is_object) {
+        return Err(r#"gil_close: use literal dotted keys inside report, e.g. {"next_direction.action":"…","next_direction.reason":"…"}. Keep the other fields and use the values allowed by the current Report. Do not nest next_direction or replace the dots with underscores. This call was not executed and nothing was closed."#.into());
+    }
     let text = match body {
         Value::Object(fields) => to_text(fields).map_err(|why| wrong(&format!("Here {why}.")))?,
         Value::String(_) => return Err(wrong("A single text with `name: value` lines is not accepted.")),
@@ -147,6 +167,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn nested_direction_refusal_shows_literal_keys_without_echoing_values() {
+        let mut input = json!({"report":{"next_direction":{"action":"close_cycle","reason":"private words"}}});
+        let original = input.clone();
+        let message = accept("gil_close", &mut input).unwrap_err();
+        assert!(message.contains("\"next_direction.action\"") && message.contains("\"next_direction.reason\""), "{message}");
+        assert!(message.contains("nothing was closed") && !message.contains("private words"));
+        assert_eq!(input, original);
+        input["report"] = json!({"next_direction.action":"close_cycle","next_direction.reason":"ready"});
+        accept("gil_close", &mut input).unwrap();
+        let report = crate::Report::parse(input["report"].as_str().unwrap()).unwrap();
+        assert_eq!(report.get("next_direction.action"), Some("close_cycle"));
+        assert_eq!(report.get("next_direction.reason"), Some("ready"));
+    }
+
     /// A refused value names its field; visuals inside a report is not a Report field at all
     /// (an agent moved it to the top level next and was refused again, 2026-11-30).
     #[test]
@@ -155,6 +190,24 @@ mod tests {
         assert!(said.contains("'count'"), "{said}");
         let said = to_text(json!({"result":"ok", "visuals":{"uses":[]}}).as_object().unwrap()).unwrap_err();
         assert!(said.contains("'visuals'") && said.contains("leave it out"), "{said}");
+    }
+
+    /// `self` inside the report is refused with where it belongs; it was kept as a Report field and
+    /// the self update was lost (2026-12-15). A contract is not a report and is not checked here.
+    #[test]
+    fn self_inside_a_report_is_refused_and_names_its_own_argument() {
+        for name in ["self", "Self", " self "] {
+            let mut input = json!({"project_root":"/p", "report":{"verdict":"success", name: "new: [{kind: memory}]"}});
+            let said = accept("gil_close", &mut input).unwrap_err();
+            assert!(said.contains("'self' is not a Report field") && said.contains("nothing was closed"), "{said}");
+            assert!(!said.contains("kind: memory"), "the body is not echoed: {said}");
+            if cfg!(feature = "self-model") { assert!(said.contains("\"self\":"), "{said}") } else { assert!(said.contains("keeps no self"), "{said}") }
+            assert!(input["report"].is_object(), "nothing was translated");
+        }
+        let mut ok = json!({"project_root":"/p", "report":{"verdict":"success", "self_check":"ran"}, "self":"manage: {promote: [memory:M1]}"});
+        accept("gil_close", &mut ok).unwrap();
+        let mut contract = json!({"project_root":"/p", "contract":{"objective":"o", "next_action":"n", "done_when":"d", "self":"x"}});
+        accept("gil_open", &mut contract).unwrap();
     }
 
     #[test]

@@ -16,6 +16,10 @@ use std::process::{Child, Command, Stdio};
 mod common;
 
 fn expected_start_format() -> u64 {
+    // `self-model` implies `will-end-history`: its new projects add the self pool (format 12/13).
+    if cfg!(feature = "self-model") {
+        return if cfg!(feature = "visual-authoring") { 13 } else { 12 };
+    }
     // `will-end-history` implies `chain-core`: its new projects carry the single end history.
     match (cfg!(feature = "chain-core"), cfg!(feature = "will-end-history"), cfg!(feature = "visual-authoring")) {
         (false, _, false) => 4,
@@ -1151,7 +1155,11 @@ fn initialize_succeeds_and_says_who_is_answering() {
     assert!(got["result"]["capabilities"]["tools"].is_object(), "{got}");
     // This real initialize exchange runs on macOS and native Windows in both profiles.
     let workflow = include_str!("../src/mcp/workflow.md");
-    assert_eq!(got["result"]["instructions"].as_str(), Some(workflow));
+    // A self-model build follows the workflow with the self section; nothing else is added.
+    let served = if cfg!(feature = "self-model") {
+        format!("{workflow}\n\n{}", include_str!("../src/mcp/workflow_self.md"))
+    } else { workflow.to_owned() };
+    assert_eq!(got["result"]["instructions"].as_str(), Some(served.as_str()));
     let skill = include_str!("../plugins/gil-companion-prototype/skills/gil-companion/SKILL.md");
     let block = skill.split("<!-- BEGIN GENERATED SHARED WORKFLOW -->\n")
         .nth(1).expect("shared workflow start")

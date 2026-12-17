@@ -83,6 +83,8 @@ pub fn tools() -> &'static [Tool] {
         let tools = super::records::catalog(tools);
         #[cfg(feature = "product-safety")]
         let tools = super::recovery::catalog(tools);
+        #[cfg(feature = "self-model")]
+        let tools = self_close(tools);
         #[cfg(feature = "will-end-history")]
         let tools = super::transition::catalog(unachieved_close(tools));
         #[cfg(all(feature = "tracking-policy", unix))]
@@ -135,6 +137,21 @@ fn unachieved_close(mut tools: Vec<Tool>) -> Vec<Tool> {
     tools
 }
 
+/// Adds the self update to `gil_close` — only in a build that keeps a self pool (formats 12–15).
+#[cfg(feature = "self-model")]
+fn self_close(mut tools: Vec<Tool>) -> Vec<Tool> {
+    let close = tools.iter_mut().find(|tool| tool.name == "gil_close").expect("close");
+    let mut raw = serde_json::to_value(&*close).expect("tool");
+    raw["inputSchema"]["properties"][super::actions::SELF_UPDATE] = json!({
+        "type": "string",
+        "description": "Optional on a format 12–15 project: the self update of this Step close, as YAML text. The world is the project's files only; everything else you learn or decide is your self. Keys: relations [{with, description}] registers a source (participant:U1 for the user, a document, a tool); new [{kind: knowledge|memory, form: claim|rule|when (memory only), when (the condition of a when memory), text, source, promote: true (optional)}]; manage {promote, keep, forget, demote, recall, revise, confirm}, naming items with their kind (memory:M1, knowledge:K2), never bare M1, which a plan's major problem also uses. Knowledge is what a file of the tracked world showed, sourced {path: evidence/x.txt, at: L4-L9} (text files need at; images and binaries are cited without at); without snapshot it cites the world at this close (a Verify close: the Snapshot it records), and snapshot: snapshot:A<n> cites an older one. A fact of the task's own files is Knowledge, not a rule. Memory is a claim told by a relation, sourced {relation: relation:R<n> or its with text, said_in: step:Cn/Sm or this}, or a rule/when you formed yourself, sourced {reflected_in: this}: a lesson that holds beyond this task, failed Outcomes included. Keep provisional rules short-term. Immediate promote: true takes no by. Never guess a new id. New items default to short-term: promote what later work will still need, forget what is used up or held only for a moment (time left, a passing state), revise what was wrong; name each item once except that revising a long-term item includes demote for that id in the same close. When a later result (Verify, Analysis or Outcome, including this only for a previously formed item) tested a rule, name it with the decision: promote [{id: memory:M<n>, by: step:Cn/Sm}] if it held and is short-term (M<n> and Cn/Sm are placeholders: write the ids your pool and Steps show), confirm [{id, by}] if it held and is already long-term, demote [{id, by}] or revise [{id, text, by}] if it did not; a Step that merely came later is not a result, following a rule tests it only when the result could have gone against it (a check it called for that could have failed does), and a when rule is tested only when its situation arose and the result showed whether its advice paid off. Long-term items can only be demoted (to short), never forgotten directly; revise [{id, text, source}] records a new short item replacing it. Omit source only if the original source still supports the correction. Forgetting user-sourced memory needs {id, basis: step:Cn/Sm}, the closed Question where the user agreed or withdrew it. recall brings forgotten or replaced items back short. Combine confirmations into one list. Never reconfirm the same observation at multiple Steps. Put a text holding a colon in single quotes. Refused, closing nothing, when any rule is broken; correct the named error and retry with both fields. YAML errors can precede Report validation. Only Step closes take it; a Cycle or Chain Report does not."
+    });
+    let description = raw["description"].as_str().unwrap_or_default().to_owned();
+    raw["description"] = json!(format!("{description} On a format 12–15 project a Step close may add self (YAML text) to record Knowledge/Memory (a lesson worth keeping is a rule memory) and decide short-term items, naming with by the Verify, Analysis or Outcome a promote, confirm, demote or revise rests on; gil_context lists them, and a Define or Hypothesis open receipt lists the long-term ones."));
+    *close = serde_json::from_value(raw).expect("tool");
+    tools
+}
+
 pub fn resource() -> Resource {
     Resource::new(uri(), "gil-monitor").with_title("GIL Monitor").with_mime_type(MIME)
 }
@@ -163,6 +180,10 @@ pub fn valid_input(tool: &Tool, input: &Value) -> bool {
             let canonical = value.as_str().is_some_and(|text| text.parse::<crate::WillRef>().is_ok_and(|will| will.to_string() == text));
             if !canonical { return false; }
         }
+    }
+    // The self update is YAML text. Anything else would be dropped on the way to Core, so it is a wire error.
+    if tool.name == "gil_close" && input.get(super::actions::SELF_UPDATE).is_some_and(|value| !value.is_string()) {
+        return false;
     }
     if super::unattended::NAMES.contains(&tool.name.as_ref()) { return super::unattended::valid(tool.name.as_ref(), input); }
     #[cfg(feature = "product-safety")]
@@ -242,7 +263,8 @@ pub fn rejection(tool: &Tool, input: &Value) -> String {
     // An argument gil_close does not take is named: a Report field sent beside report was refused
     // as "invalid arguments" alone and resent twice (2026-11-30). Only the name is echoed.
     if tool.name == "gil_close" && let Some(object) = input.as_object() {
-        let known = ["project_root", "report", "expected_owner", "visuals", super::actions::UNACHIEVED_WILL];
+        let self_update = if cfg!(feature = "self-model") { super::actions::SELF_UPDATE } else { "" };
+        let known = ["project_root", "report", "expected_owner", "visuals", super::actions::UNACHIEVED_WILL, self_update];
         if let Some(name) = object.keys().find(|name| !known.contains(&name.as_str())).filter(|name| name.len() <= 64 && name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))) {
             return format!("gil_close: unknown argument '{name}'. gil_close takes {{project_root, report}}; a Report field such as '{name}' goes inside report with the others. Nothing was closed. Send the same call with it moved inside report.");
         }

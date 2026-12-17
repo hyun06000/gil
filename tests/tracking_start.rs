@@ -26,7 +26,9 @@ fn project(name: &str) -> std::path::PathBuf {
 
 #[test]
 fn this_build_reads_formats_10_and_11_and_refuses_a_policy_without_its_monitor_approval_untouched() {
-    assert_eq!(gil::newest_known_format(), 11);
+    // A self-model build also reads 12–15: the same shapes plus the self pool.
+    assert_eq!(gil::newest_known_format(), if cfg!(feature = "self-model") { 15 } else { 11 });
+    let (untracked, tracked) = if cfg!(feature = "self-model") { ("format: 12", "format: 14") } else { ("format: 8", "format: 10") };
     // 형식 8 기록에 tracking 을 붙이거나, 형식 10 으로 번호만 올린 합성 기록은 승인 응답·원문 객체가 없어 거절된다.
     let root = project("tracking-forged");
     let state = root.join(".gil/state.yaml");
@@ -37,7 +39,7 @@ fn this_build_reads_formats_10_and_11_and_refuses_a_policy_without_its_monitor_a
     let block = format!(
         "tracking:\n  next_policy_id: 2\n  next_event_id: 2\n  policies:\n  - id: P1\n    engine: 1\n    rules: {{algorithm: sha256, digest: {d}}}\n    proposal_digest: {d}\n  policy_file:\n    sync_base: {{state: absent}}\n  events:\n  - id: M1\n    kind: start\n    chain_ref: chain:C1\n    after_cycle_ref: null\n    review_cycle_ref: null\n    next_cycle_id: 1\n    policy_before_ref: null\n    policy_after_ref: policy:P1\n    world_before_ref: null\n    baseline: {{after_cycle_ref: null, next_cycle_id: 1, snapshot_ref: snapshot:A1, attempts: [{{result: archived}}]}}\n  archive_halt: null\n",
         d = "ab".repeat(32));
-    for text in [format!("{original}{block}"), format!("{}{block}", original.replacen("format: 8", "format: 10", 1))] {
+    for text in [format!("{original}{block}"), format!("{}{block}", original.replacen(untracked, tracked, 1))] {
         std::fs::write(&state, &text).unwrap();
         let before = std::fs::read(&state).unwrap();
         let err = gil::load(common::spec(), &state).expect_err("승인·원문 없는 정책은 읽히지 않는다");
@@ -90,7 +92,8 @@ fn the_monitor_approved_start_commits_once_over_the_real_stdio_process() {
     let decided = c.call("gil_start_decide", json!({"scope_id": scope, "revision": revision, "digest": digest, "token": token, "decision": "approve"}));
     assert_eq!(sc(&decided)["phase"], "started", "{decided}");
     let state = std::fs::read_to_string(root.join(".gil/state.yaml")).unwrap();
-    assert!(state.starts_with("format: 10\n") && !state.contains(&token));
+    let tracked = if cfg!(feature = "self-model") { "format: 14\n" } else { "format: 10\n" };
+    assert!(state.starts_with(tracked) && !state.contains(&token));
     assert_eq!(std::fs::read_to_string(root.join(".gilignore")).unwrap(), "node_modules/\n");
 
     // 응답 유실 뒤: 같은 capability 재전송은 거절, 적용·조회는 같은 결과(중복 발급 없음).

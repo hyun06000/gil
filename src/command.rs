@@ -661,6 +661,9 @@ fn open_step(ctx: &Invocation<'_>,
         receipt.push('\n');
         receipt.push_str(&crate::visual_report::image::limits_guidance());
         receipt.push('\n');
+    } else if kind == NodeKind::Verify && matches!(ctx.input, Input::Body(_)) && cfg!(feature = "visual-authoring") {
+        receipt.push_str(text("guide.opened.verify_plain"));
+        receipt.push('\n');
     }
     if kind == NodeKind::Synthesis && matches!(ctx.input, Input::Body(_)) {
         let project = session.project();
@@ -814,8 +817,41 @@ fn unachieved_argument(extra: &[String]) -> Result<Option<crate::WillRef>, Strin
     }
 }
 
+/// `gil close --self <yaml>`: the self update a Step close carries (formats 12–15).
+#[cfg(feature = "self-model")]
+const SELF_FLAG: &str = "--self";
+
+/// Splits `--self <yaml>` off the close arguments; the rest is the unachieved marker's to judge.
+#[cfg(feature = "self-model")]
+fn self_argument(extra: &[String], mcp: bool) -> Result<(Vec<String>, Option<crate::self_model::SelfUpdate>), String> {
+    let mut rest = Vec::new();
+    let mut update = None;
+    let mut args = extra.iter();
+    while let Some(arg) = args.next() {
+        if arg != SELF_FLAG {
+            rest.push(arg.clone());
+            continue;
+        }
+        let refused = |why: String| if mcp {
+            refusal(text("cmd.self.what"), &why, text("cmd.self.parse_mcp"), "gil_context(project_root)")
+        } else {
+            refusal(text("cmd.self.what"), &why, text("cmd.self.todo"), "gil help close")
+        };
+        let Some(yaml) = args.next() else { return Err(refused(text("cmd.self.usage").to_owned())) };
+        if update.is_some() {
+            return Err(refused(text("cmd.self.usage").to_owned()));
+        }
+        update = Some(crate::self_model::SelfUpdate::parse(yaml).map_err(|err| refused(err.to_string()))?);
+    }
+    Ok((rest, update))
+}
+
 /// `gil close` — **무엇을 닫는지는 GIL 이 판정한다.**
 fn close(ctx: &Invocation<'_>, extra: &[String]) -> Result<String, String> {
+    #[cfg(feature = "self-model")]
+    let (extra, self_update) = self_argument(extra, matches!(ctx.input, Input::Body(_)))?;
+    #[cfg(feature = "self-model")]
+    let extra = extra.as_slice();
     let unachieved = unachieved_argument(extra)?;
     let mut session = open_session(ctx)?;
     // **지목 확인이 자리 판정보다 먼저다.** 응답을 잃고 다시 보낸 미달성 요청은 그사이
@@ -827,8 +863,16 @@ fn close(ctx: &Invocation<'_>, extra: &[String]) -> Result<String, String> {
             with_help(&Refusal::Session(&err), said)
         })?;
     }
+    // A self update rides only on a Step close in this slice: Cycle and Chain closes do not carry one yet.
+    #[cfg(feature = "self-model")]
+    if self_update.is_some() && !matches!(place(&session), Place::CloseThisStep) {
+        return Err(refusal(text("cmd.self.what"), text("cmd.self.not_a_step"), text("cmd.self.not_a_step_todo"), if matches!(ctx.input, Input::Body(_)) { "gil_status(project_root)" } else { "gil status" }));
+    }
     match place(&session) {
-        Place::CloseThisStep => close_step(ctx, &mut session, unachieved),
+        #[cfg(feature = "self-model")]
+        Place::CloseThisStep => close_step(ctx, &mut session, unachieved, self_update.as_ref()),
+        #[cfg(not(feature = "self-model"))]
+        Place::CloseThisStep => close_step(ctx, &mut session, unachieved, None),
         Place::CloseThisCycle => close_cycle(ctx, &mut session),
         Place::CloseThisChain => {
             let hint = chain_hint(session.project());
@@ -878,7 +922,12 @@ fn typed_verify_hint(project: &crate::Project, here: crate::StepRef) -> String {
     tr!("cmd.typed_verify_hint", here = here, format = crate::store::format_of(project))
 }
 
-fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<crate::WillRef>) -> Result<String, String> {
+#[cfg(feature = "self-model")]
+type StepSelf<'a> = Option<&'a crate::self_model::SelfUpdate>;
+#[cfg(not(feature = "self-model"))]
+type StepSelf<'a> = Option<&'a ()>;
+
+fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<crate::WillRef>, self_update: StepSelf<'_>) -> Result<String, String> {
     let cycle = session.project().cycles().current();
     let node = cycle
         .steps()
@@ -897,9 +946,21 @@ fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<cr
     let report = read_report(ctx, &hint)?;
     // **한 번에 확정된다** — Report·Closed·Will Done·Journey 판이 함께 눕거나, 아무것도
     // 눕지 않는다. 거절되면 열린 자리도 걸린 행동도 그대로다.
-    let closing = match unachieved {
-        Some(will) => session.close_step_unachieved(report, will),
-        None => session.close_step(report),
+    #[cfg(feature = "self-model")]
+    let closing = match self_update {
+        Some(update) => session.close_step_with_self(report, unachieved, update),
+        None => match unachieved {
+            Some(will) => session.close_step_unachieved(report, will),
+            None => session.close_step(report),
+        },
+    };
+    #[cfg(not(feature = "self-model"))]
+    let closing = {
+        let _ = self_update;
+        match unachieved {
+            Some(will) => session.close_step_unachieved(report, will),
+            None => session.close_step(report),
+        }
     };
     let closed = closing.map_err(|err| {
         // 세계 쪽 거절은 **이미 완결된 receipt** 다 — 무엇이·왜·다음에 무엇을 까지 스스로
@@ -923,6 +984,14 @@ fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<cr
                 plan_todo(ctx),
                 "gil close",
             ),
+            // Only the self update was refused: the Report is not the thing to rewrite, so no Report
+            // skeleton is shown — it would send the reader to the wrong field.
+            (false, false) if matches!(&err, SessionError::Action(crate::ActionError::SelfModel(_))) => refusal(
+                &tr!("cmd.cannot_close", here = here, kind = kind),
+                &err.to_string(),
+                if matches!(ctx.input, Input::Body(_)) { text("cmd.self.todo_mcp") } else { text("cmd.self.todo") },
+                if matches!(ctx.input, Input::Body(_)) { "gil_close(project_root, report, self)" } else { "gil close" },
+            ),
             (false, false) => refusal(
                 &tr!("cmd.cannot_close", here = here, kind = kind),
                 &err.to_string(),
@@ -934,7 +1003,15 @@ fn close_step(ctx: &Invocation<'_>, session: &mut Session, unachieved: Option<cr
         with_help(&Refusal::Session(&err), said)
     })?;
     write(&session)?;
-    Ok(closed_step(session, &closed))
+    #[allow(unused_mut)]
+    let mut said = closed_step(session, &closed);
+    // The self pool's short-term items are kept until a later decision: the receipt names them.
+    #[cfg(feature = "self-model")]
+    if let Some(receipt) = crate::context::self_receipt(session.project(), failed_outcome(session.project(), &closed)) {
+        said.push('\n');
+        said.push_str(&receipt);
+    }
+    Ok(said)
 }
 
 fn close_cycle(ctx: &Invocation<'_>, session: &mut Session) -> Result<String, String> {
@@ -1651,6 +1728,8 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                 let failures = project.failures_seen(&item.id);
                 let refs = failures.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
                 match opened.kind {
+                    // Analysis can only cite evidence already saved by this Verify.
+                    NodeKind::Verify => out.push_str(text("cmd.opened_verify_check")),
                     NodeKind::Hypothesis => {
                         if let Some(before) = project.explored("before_judged").filter(|said| !none(said)) {
                             out.push_str(&tr!("cmd.opened_hypothesis_before", before = before.trim()));
@@ -1682,6 +1761,7 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
                             out.push_str(&tr!("cmd.opened_analysis_arrival", arrival = arrival.trim()));
                         }
                         if let Some(planned) = &planned { out.push_str(&tr!("cmd.opened_analysis_planned", planned = planned.trim())); }
+                        out.push_str(text("cmd.opened_analysis_scope"));
                         out.push_str(text("cmd.opened_analysis_check"));
                         // What the Explore read of how the work is met where it is judged, beside
                         // the request's own sentence: the check is held against these.
@@ -1702,6 +1782,9 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
         _ => {}
     }
     if opened.kind == NodeKind::Outcome {
+        if cycle.kind().reads_world() {
+            out.push_str(text("cmd.opened_world_outcome_note"));
+        }
         out.push_str(text("cmd.opened_outcome_note"));
     }
     // **닫기 전에 계약을 미리 알려 준다.** 허용값을 오류로 알아내게 두지 않는다
@@ -1723,9 +1806,28 @@ fn opened_step(session: &Session, opened: crate::Opened) -> String {
             }
         }
     }
+    // What the self holds long-term, where it can change the next check (decided 2026-12-15).
+    #[cfg(feature = "self-model")]
+    if let Some(said) = crate::context::self_open(session.project(), opened.kind) {
+        out.push_str(&said);
+    }
     // **`실행` 블록을 두지 않는다.** 여기서 `gil close` 를 강조하면 실제 작업 전에 Node 부터
     // 닫는 오류가 난다(Agent UX Model §4.2) — 다음 수는 CLI 가 아니라 실제 세계에 있다.
     out
+}
+
+/// Whether the Step just closed is an Outcome whose verdict is failure.
+#[cfg(feature = "self-model")]
+fn failed_outcome(project: &crate::Project, closed: &crate::Closed) -> bool {
+    if closed.kind != NodeKind::Outcome {
+        return false;
+    }
+    let Some(cycle) = project.all_cycles().find(|cycle| cycle.id().to_ref() == closed.step.cycle()) else { return false };
+    cycle.steps().nodes().iter()
+        .find(|node| cycle.step_ref(node.id) == closed.step)
+        .and_then(|node| node.report.as_ref())
+        .and_then(|report| report.get("verdict"))
+        .is_some_and(|verdict| verdict.trim().starts_with("failure"))
 }
 
 fn opened_cycle(session: &Session) -> String {
@@ -1867,6 +1969,9 @@ fn next_block(project: &crate::Project) -> String {
     out.push_str(&match openable.as_slice() {
         [] if cycle.can_close() => {
             let report = cycle.close_contract().map(|contract| skeleton_for(&contract, cycle, None, Some(project))).unwrap_or_default();
+            let report = if cycle.kind().reads_world() {
+                format!("{}{}", text("cmd.next_world_wrap_cycle"), report)
+            } else { report };
             tr!("cmd.next_close_cycle", marker = text("receipt.marker.close_cycle"), report = report)
         }
         [] => tr!("cmd.next_blocked", marker = text("receipt.marker.blocked")),
@@ -2005,7 +2110,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 fields.insert("input_kinds".into(), "one line per kind of real input the request's words allow (each answer of a yes/no, each form, each size): <kind> — seen in <evidence file> | not seen".into());
                 fields.insert("by_answer".into(), "none: the delivered work returns no fixed set of answers | one line per answer it can return on the real input (True / False, accept / reject, each class): <answer> — an input made to give it, seen in <evidence file>, with the request's measure on it | not seen".into());
                 fields.insert("measure".into(), "none | per kind, what the request's own measure (time, error, pass or fail) came to on the reference or the existing code; kinds that differ in it are different problems".into());
-                fields.insert("not_seen".into(), "none | <kind> — what the next Verify gets, generates or builds to see it (the delivered work not existing yet is no reason for none)".into());
+                fields.insert("not_seen".into(), "none | <unseen input kind> — how the next Verify obtains or builds it here. A missing deliverable does not excuse skipping available inputs. If only a new explanation or method remains to test on observed inputs, write none and test it in Experiment. Check input_kinds and by_answer first.".into());
                 fields.insert("cannot_be_seen".into(), "none | <kind> — why nothing got, generated or built here can show it".into());
                 fields.insert("told_vs_seen".into(), "none | what the Survey was told that was confirmed, seen otherwise, or not checked".into());
                 fields.insert("unanswered".into(), "none | what the world does not answer and the user must be asked".into());
@@ -2061,7 +2166,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
                 }
                 fields.insert("spread".into(), "none: the condition is not a number against a line | the values of the same check run again on the same inputs, lowest to highest; a range that crosses the line is not met".into());
                 fields.insert("check_differs".into(), "none: this check meets the work as the request's sentence and the Explore's lines say it is met | each difference: what its input was built through, how much it was handed, what it measured, against what those lines say".into());
-                fields.insert("check_checked".into(), "none: <the file the request came with, or the item's command, that is the check> | for a check made here (a test, a harness, an input this work wrote): the known-right answer put through it and what the check said of it, seen in <evidence file> | not checked".into());
+                fields.insert("check_checked".into(), "<custom check: known case, expected result, actual result, evidence path> | none: <original check file path or exact item command, only if that is the check>".into());
             }
         }
         if subject.contains("hypothesis") {
@@ -2103,7 +2208,7 @@ fn exploration_fields(report: &mut serde_json::Value, subject: &str, project: Op
         }
         if subject.contains("analysis") && project.current_cycle().kind() == CycleKind::Experiment {
             for answer in ["problem_solved", "success_condition_met"] { fields.insert(answer.into(), "true | false | unknown".into()); }
-            fields.insert("unverified".into(), "none | what was not seen".into());
+            fields.insert("unverified".into(), "none (exactly, put scope notes in interpretation) | what the original Define required but this Verify did not show; no true answer while a gap remains".into());
             if project.current_plan_item().is_some() {
                 fields.insert("against_item".into(), "same as the item's observation | what of it this did not show, and how what was seen is weaker or different".into());
             }

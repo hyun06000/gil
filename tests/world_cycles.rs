@@ -63,10 +63,35 @@ fn everything(frame: &Value) -> String { frame["result"]["content"].to_string() 
 fn close_cycle(r: &mut Rig, kind: &str, n: u32) -> Value {
     let o = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
     let outcome_ref = step_ref(&o, "outcome");
-    ok(r.model("gil_close", json!({"report":"verdict: success\nlesson: 더 볼 것이 없다\nnext_direction.action: close_cycle\nnext_direction.reason: 다음 Cycle 로 넘긴다\n"})), "close outcome");
+    assert!(said(&o).contains(r#""next_direction.action": "close_cycle""#), "{o}");
+    assert!(!everything(&o).contains("Experiment Outcome"), "{o}");
+    let boundary = ok(r.model("gil_close", json!({"report":"verdict: success\nlesson: 더 볼 것이 없다\nnext_direction.action: close_cycle\nnext_direction.reason: 다음 Cycle 로 넘긴다\n"})), "close outcome");
+    assert!(said(&boundary).contains("open_child"), "{boundary}");
+    assert!(!everything(&boundary).contains("analysis · reflection"), "{boundary}");
     let closed = ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome_ref}\nhandoff_summary: 세계에 대해 알게 된 것을 넘긴다\nnext_direction.action: open_child\nnext_direction.reason: 다음 Cycle 을 연다\n")})), "close cycle");
     assert!(said(&closed).contains(&format!("cycle:C{n} · {kind} · success")), "{closed}");
     closed
+}
+
+#[test]
+fn no_background_and_a_refused_outcome_still_lead_to_explore() {
+    let mut r = rig("survey-no-background", &[("data/in.txt", "input\n")]);
+    ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
+    ok(r.model("gil_close", json!({"report":"question: 자료에 대해 아는 것이 있나요?\nchoices: 자유 응답\nresponse: 추가 정보는 없습니다.\n"})), "answer");
+    ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
+    let noted = "told_given: none\nreal_input: data/in.txt\njudged_by: none\nreference: none\nlook_first: data/in.txt\nkeep_out: none\ndeadline: none\nuser_unknown: 파일 내용\n";
+    ok(r.model("gil_close", json!({"report":noted})), "interpretation");
+    let o = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
+    let owner = step_ref(&o, "outcome");
+    let mut close = |report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+    let bad = close(json!({"verdict":"success","lesson":"직접 확인한다","next_direction":{"action":"close_cycle","reason":"응답을 받았다"}}));
+    let error = bad["error"]["message"].as_str().unwrap();
+    assert!(error.contains("next_direction.action") && error.contains("next_direction.reason"), "{error}");
+    ok(close(json!({"verdict":"success","lesson":"직접 확인한다","next_direction.action":"close_cycle","next_direction.reason":"응답을 받았다"})), "corrected outcome");
+    let closed = ok(close(json!({"verdict":"success","outcome_ref":owner,"handoff_summary":"자료를 직접 살펴본다","next_direction.action":"open_child","next_direction.reason":"추가 정보 없음"})), "survey");
+    assert!(said(&closed).contains("gil_open(kind: explore)"), "{closed}");
+    ok(r.model("gil_open", json!({"kind":"explore"})), "explore");
+    ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
 }
 
 #[test]
@@ -98,6 +123,12 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let closed = close_cycle(&mut r, "survey", 1);
     assert!(everything(&closed).contains("explore"), "the receipt names the Explore as next: {closed}");
 
+    // The list of next actions must agree with the world-first gate below.
+    let receipt = said(&closed);
+    for kind in ["interview", "experiment"] {
+        assert!(!receipt.lines().any(|line| line.split_whitespace().next() == Some(kind)), "{receipt}");
+    }
+
     // ── No Interview and no Experiment before an Explore has closed.
     let early = refused(r.model("gil_open", json!({"kind":"interview"})), "an Interview before any Explore");
     assert!(everything(&early).contains("explore"), "{early}");
@@ -106,6 +137,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let opened = ok(r.model("gil_open", json!({"kind":"explore"})), "open explore");
     assert_eq!(cycle_number(&opened), 2);
     let v = ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "explore verify");
+    assert!(!said(&v).contains("check_checked"), "{v}");
     let verify = step_ref(&v, "verify");
     assert!(everything(&v).contains("evidence"), "{v}");
     // Only evidence changes: a changed project file refuses the close and names the path.
@@ -121,13 +153,16 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     assert!(everything(&reading).contains("input_kinds") && everything(&reading).contains("told_vs_seen"), "{reading}");
     // The Experiment's answers are not asked of an Explore.
     assert!(!everything(&reading).contains("problem_solved"), "{reading}");
+    assert!(everything(&reading).contains("이미 본 입력으로 새 가설") && everything(&reading).contains("cannot_be_seen"), "{reading}");
     let bare = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":{"given":"data/dates.csv"}}})), "a reading without its fields");
     assert!(everything(&bare).contains("input_kinds"), "{bare}");
     assert!(everything(&bare).contains("not_seen") && everything(&bare).contains("measure") && everything(&bare).contains("cannot_be_seen"), "{bare}");
     assert!(everything(&bare).contains("before_judged"), "{bare}");
+    assert!(everything(&bare).contains("unseen input kind") && everything(&bare).contains("in Experiment"), "{bare}");
     let read_with = |not_seen: &str, by_answer: &str, empty: &str| format!("given: data/dates.csv 한 파일\nran: cat 으로 두 행을 읽었다 (evidence/C2-look.md)\nreference: none named\nonly_at_run_time: 채점 때 시험이 변환기를 직접 부른다. 그 밖에 떠 있는 것은 없다\nbefore_judged: 시험은 재기 전에 변환기 객체를 먼저 만든다\nhow_much: not said\ninput_kinds: ISO 형식 — seen in evidence/C2-look.md; 일/월/년 형식 — seen in evidence/C2-look.md; 빈 값 — {empty}\nby_answer: {by_answer}\nmeasure: none\nnot_seen: {not_seen}\ncannot_be_seen: none\ntold_vs_seen: 두 형식이 섞여 있다는 말은 확인됐다\nunanswered: 어느 형식으로 맞출지\n");
     let read = |not_seen: &str| read_with(not_seen, "none: 값을 돌려준다", "seen in evidence/C2-look.md");
-    ok(r.model("gil_close", json!({"report":read("빈 값 — 다음 Verify 에서 빈 값 행을 만들어 읽는다")})), "close explore analysis with a kind left");
+    let next = ok(r.model("gil_close", json!({"report":read("빈 값 — 다음 Verify 에서 빈 값 행을 만들어 읽는다")})), "close explore analysis with a kind left");
+    assert!(said(&next).contains("열 수 있는 것: verify") && !next.to_string().contains("verify, outcome"), "{next}");
     // A kind that was not seen and can be seen here keeps the Outcome shut; another Verify opens.
     let shut = refused(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "an Explore's Outcome with a kind left unseen");
     assert!(everything(&shut).contains("빈 값") && everything(&shut).contains("verify"), "{shut}");
@@ -138,7 +173,8 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "second explore analysis");
     assert!(everything(&bare).contains("by_answer"), "{bare}");
     // A line that still says "not seen" keeps the Outcome shut even when not_seen says none.
-    ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — not seen", "seen in evidence/C2-empty.md")})), "close explore analysis with an answer left");
+    let next = ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — not seen", "seen in evidence/C2-empty.md")})), "close explore analysis with an answer left");
+    assert!(said(&next).contains("열 수 있는 것: verify") && !next.to_string().contains("verify, outcome"), "{next}");
     let shut = refused(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "an Explore's Outcome with an answer left unseen");
     assert!(everything(&shut).contains("변환 안 됨"), "{shut}");
     let v = ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "third explore verify");
@@ -146,7 +182,8 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     r.write("evidence/C2-answers.md", "변환 안 되는 값도 만들어 읽었다\n");
     ok(r.c.call("gil_close", verify_args(&r.root, &verify, "execution: 변환 안 되는 값을 만들어 읽었다\nresult: 형식 없음으로 남는다\ncommand: printf\nobserved: 1건\nevidence_files: evidence/C2-answers.md\n")), "close third explore verify");
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "third explore analysis");
-    ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — seen in evidence/C2-answers.md", "seen in evidence/C2-empty.md")})), "close explore analysis with nothing left");
+    let next = ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — seen in evidence/C2-answers.md", "seen in evidence/C2-empty.md")})), "close explore analysis with nothing left");
+    assert!(said(&next).contains("  outcome ") && next.to_string().contains("verify, outcome"), "{next}");
     let closed = close_cycle(&mut r, "explore", 2);
     assert!(everything(&closed).contains("interview"), "the receipt names the Interview as next: {closed}");
     // The closing receipt says the three things the plan must keep: answers judged apart, the
@@ -246,6 +283,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     // A Verify that changes a file its Hypothesis did not name says so: the Core lists the file.
     {
         let v = ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
+        assert!(said(&v).contains("check_checked") && said(&v).contains("기댓값") && said(&v).contains("spread"), "{v}");
         assert!(everything(&v).contains("changed_unplanned"), "{v}");
         let verify_ref = step_ref(&v, "verify");
         r.write("evidence/C4.md", "벗어나는 값 1건\n");
@@ -260,6 +298,8 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     // The plan's own line is set beside the check, with the three things a check says of itself.
     assert!(everything(&opened).contains("needs_running") && everything(&opened).contains("started_or_replaced"), "{opened}");
     assert!(everything(&opened).contains("spread") && everything(&opened).contains("check_checked") && everything(&opened).contains("넘나들면"), "{opened}");
+    assert!(said(&opened).contains("모두 true를 쓸 수 없습니다") && said(&opened).contains("none 한 단어"), "{opened}");
+    assert!(said(&opened).contains("known case") && said(&opened).contains("| none: <original check") && !said(&opened).contains("| not checked"), "{opened}");
     let bare = refused(r.model("gil_close", json!({"report":analysis_report(true)})), "an Analysis that says nothing of its check");
     assert!(everything(&bare).contains("started_or_replaced"), "{bare}");
     // none says the check is the request's own: it names a file the request came with.

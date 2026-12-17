@@ -199,6 +199,7 @@ fn opened(result: &CallToolResult) -> String {
         "question" => "guide.opened.question",
         "interpretation" => "guide.opened.interpretation",
         "synthesis" => return String::new(), // The open receipt carries the project-specific guidance.
+        "outcome" if said.contains(text("cmd.opened_world_outcome_note").trim()) => return text("guide.report_brief").to_owned(),
         "outcome" if opened_in_interview(said) => "guide.opened.interview_outcome",
         "outcome" => "guide.opened.outcome",
         "define" => "guide.opened.define",
@@ -252,10 +253,13 @@ fn closed(result: &CallToolResult) -> String {
         // (only when the approved Synthesis carries chain_verdict): the Chain Report follows, not an Experiment.
         ("outcome", Some(Next::CloseCycle)) if closed_in_interview(said) && said.contains("next_direction.action: close_chain") => tr!("guide.closed.closing_outcome_cycle"),
         ("outcome", Some(Next::CloseCycle)) if closed_in_interview(said) => tr!("guide.closed.interview_outcome_cycle"),
+        ("outcome", Some(Next::CloseCycle)) if said.contains(text("cmd.next_world_wrap_cycle").trim()) => tr!("guide.closed.close_cycle"),
         ("outcome", Some(Next::CloseCycle)) if visual => format!("{} {}", tr!("guide.closed.outcome_cycle"), text("guide.visuals.outcome_cycle")),
         ("outcome", Some(Next::CloseCycle)) => tr!("guide.closed.outcome_cycle"),
         ("outcome", Some(Next::Revisit)) => tr!("guide.closed.outcome_revisit"),
         ("outcome", Some(Next::Open(k))) if k == "hypothesis" => tr!("guide.closed.outcome_carry_forward"),
+        ("survey", Some(Next::OpenCycle)) => tr!("ctx.next.survey_closed"),
+        ("explore", Some(Next::OpenCycle)) => tr!("ctx.next.explore_closed"),
         ("interview", Some(Next::OpenCycle)) if exploration => tr!("guide.closed.interview_open_cycle_exploration"),
         ("interview", Some(Next::OpenCycle)) => tr!("guide.closed.interview_open_cycle"),
         ("interview", Some(Next::ChainReport)) | ("experiment", Some(Next::ChainReport)) => tr!("guide.closed.chain_report"),
@@ -309,7 +313,7 @@ fn next_from_receipt(said: &str) -> Option<Next> {
                 .take_while(|l| !l.is_empty() && !l.starts_with(text("receipt.run_heading")))
                 .filter_map(|l| l.split_whitespace().next())
                 .collect();
-            if kinds.iter().any(|k| *k == "interview" || *k == "experiment") { return Some(Next::OpenCycle); }
+            if kinds.iter().any(|k| matches!(*k, "interview" | "experiment" | "survey" | "explore")) { return Some(Next::OpenCycle); }
             return Some(Next::OpenMany(kinds.join(", ")));
         }
     }
@@ -415,6 +419,20 @@ mod tests {
         let mut plain = refusal_of("Report 에 verdict 가 없다\n");
         after("gil_close", &mut plain);
         assert!(!text(&plain).contains("dirty 거절이면"), "{}", text(&plain));
+    }
+
+    #[test]
+    fn explore_verify_and_experiment_outcome_name_the_required_keys() {
+        let mut verify = receipt(&format!("열었다: step:C2/S1 · verify\n{}", crate::locale::text("cmd.opened_explore_observe_note")));
+        after("gil_open", &mut verify);
+        for field in ["execution", "result", "command", "observed", "evidence_files"] {
+            assert!(text(&verify).contains(field), "{field}");
+        }
+        let mut outcome = receipt("열었다: step:C4/S5 · outcome\n");
+        after("gil_open", &mut outcome);
+        for field in ["next_direction.action", "next_direction.reason"] {
+            assert!(text(&outcome).contains(field), "{field}");
+        }
     }
 
     /// 2026-11-16 roadmap item 2: an approval-state refusal must not be answered with
@@ -585,6 +603,21 @@ mod tests {
                 }
             });
         }
+    }
+
+    #[test]
+    fn world_outcomes_follow_their_own_report_and_survey_points_to_explore() {
+        let t = crate::locale::text;
+        let mut opened = receipt(&format!("열었다: step:C1/S3 · outcome\n{}", t("cmd.opened_world_outcome_note")));
+        after("gil_open", &mut opened);
+        assert!(!text(&opened).contains(t("guide.opened.outcome")));
+        let mut boundary = receipt(&format!("닫았다: step:C1/S3 · outcome\n{}\n{}", t("receipt.marker.close_cycle"), t("cmd.next_world_wrap_cycle")));
+        after("gil_close", &mut boundary);
+        assert!(text(&boundary).contains(t("guide.closed.close_cycle")));
+        assert!(!text(&boundary).contains(t("guide.closed.outcome_cycle")));
+        let mut closed = receipt("닫았다: cycle:C1 · survey · success\n\n다음\n  열 수 있는 것\n  survey  묻는다\n  explore  읽는다\n");
+        after("gil_close", &mut closed);
+        assert!(text(&closed).contains("gil_open(kind: explore)"), "{}", text(&closed));
     }
 
     /// An Experiment's Outcome whose contract named the closing Interview was told "an Interview

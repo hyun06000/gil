@@ -123,7 +123,8 @@ impl Project {
             .expect("빈 registry 의 첫 발급은 A1 이다");
 
         let use_chain = cfg!(feature = "chain-core") && !rules.is_benchmark();
-        Project {
+        #[cfg_attr(not(feature = "self-model"), allow(unused_mut))]
+        let mut project = Project {
             visual_state: None,
             world: {
                 let rules = if use_chain { rules.for_chain() } else { rules };
@@ -144,7 +145,14 @@ impl Project {
             end_history: use_chain && cfg!(feature = "will-end-history"),
             #[cfg(feature = "tracking-policy")]
             tracking: None,
+        };
+        // Format 12–15: a project started by a self-model build keeps a self pool in its Journey from J0.
+        #[cfg(feature = "self-model")]
+        if project.end_history {
+            let x1 = project.existence_mut(existence).expect("X1 was just made");
+            x1.journey_mut().set_self_record(Some(crate::self_model::SelfRecord::default()));
         }
+        project
     }
 
     /// **승인 정책으로 시작한 프로젝트** — 형식 10(공유 계약 §5.1, 구현 순서 4번).
@@ -180,6 +188,14 @@ impl Project {
     /// 형식이 말하므로 기록마다 적혀 있지 않다.
     pub fn records_end_results(&self) -> bool {
         self.end_history
+    }
+
+    /// Whether this project keeps a self pool (formats 12–15).
+    pub fn records_self(&self) -> bool {
+        #[cfg(feature = "self-model")]
+        return self.current_existence().journey().self_record().is_some();
+        #[cfg(not(feature = "self-model"))]
+        false
     }
 
     /// The **candidate** of the explicit 6 → 8 / 7 → 9 transition (Storage Transition Contract
@@ -479,7 +495,9 @@ impl Project {
     /// Chain began with a Survey.
     pub fn offered_cycle_kinds(&self) -> Vec<CycleKind> {
         let world = self.world_first();
-        CycleKind::ALL.into_iter().filter(|kind| world || !kind.reads_world()).collect()
+        CycleKind::ALL.into_iter().filter(|&kind| {
+            if kind.reads_world() { world } else { self.world_read_first(kind).is_ok() }
+        }).collect()
     }
 
     /// World-first order (`world-cycles`): a Chain that began with a Survey opens no Interview and
@@ -1200,36 +1218,7 @@ impl Project {
             });
         }
 
-        // 미달성 종료가 기록된 실험 안에서는 다시 시도하지 않는다(계약 E8).
-        if let Some(refused) = self.retry_refused(kind) {
-            return Err(refused);
-        }
-
-        // An Explore does not judge itself done while its last reading names a kind of real input
-        // it has not seen and has a way to see: the next step is another Verify. Whether a kind
-        // can be seen here at all is the model's judgment, written in cannot_be_seen. With an
-        // empty folder an Explore listed the files, ran nothing and closed in twenty seconds, and
-        // the kind the work was judged on was first measured fifty minutes later (2026-12-07).
-        if kind == NodeKind::Outcome && self.current_cycle().kind() == CycleKind::Explore {
-            let last = self.current_cycle().steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref());
-            let left = last.and_then(|report| report.get("not_seen")).map(str::trim).unwrap_or("");
-            let none = left.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
-            if !left.is_empty() && !none {
-                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = left)));
-            }
-            // A line that says "not seen" in input_kinds or by_answer is a kind left, whatever
-            // not_seen says, unless cannot_be_seen gives a reason. One reading listed its unseen
-            // kinds and still closed; another folded the pairs that answer yes and the pairs that
-            // answer no into one line, and the work was judged on the answer it had not run
-            // (2026-12-07).
-            let said = |field: &str| last.and_then(|report| report.get(field)).map(str::trim).unwrap_or("");
-            let is_none = |value: &str| value.is_empty() || value.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
-            let unseen: Vec<String> = ["input_kinds", "by_answer"].iter().flat_map(|field| said(field).split(['\n', ';']))
-                .map(str::trim).filter(|line| line.to_ascii_lowercase().contains("not seen")).map(str::to_owned).collect();
-            if !unseen.is_empty() && is_none(said("cannot_be_seen")) {
-                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = unseen.join("\n"))));
-            }
-        }
+        self.check_step_history(kind)?;
 
         // ③④ 문법 판정이 먼저다 — 거절되면 이름도 Will 도 나지 않는다.
         let cycle = next.cycles_mut().current_mut();
@@ -1325,16 +1314,18 @@ impl Project {
         world: Option<ManifestAddress>,
         visuals: crate::visual_report::registry::ReportVisuals,
         unachieved: Option<WillRef>,
+        self_close: SelfClose<'_>,
     ) -> Result<Closed, ActionError> {
-        self.close_step_with(report, world, Some(visuals), None, unachieved)
+        self.close_step_with_inner(report, world, Some(visuals), None, unachieved, self_close)
     }
 
     pub(crate) fn close_verify_with_registry(
         &mut self, report: Report, world: ManifestAddress,
         registry: crate::visual_report::registry::VisualRegistry,
         unachieved: Option<WillRef>,
+        self_close: SelfClose<'_>,
     ) -> Result<Closed, ActionError> {
-        self.close_step_with(report, Some(world), None, Some(registry), unachieved)
+        self.close_step_with_inner(report, Some(world), None, Some(registry), unachieved, self_close)
     }
 
     /// **미달성 표시가 지금 이 프로젝트에서 받아들여질 수 있는가** — 닫기 전에 묻는다.
@@ -1393,17 +1384,67 @@ impl Project {
         })
     }
 
-    /// 지금 실제로 열 수 있는 Step 의 종류들 — **Cycle 의 문법에 종료 이력의 규칙을 더해서.**
-    ///
-    /// [`Cycle::openable_here`] 는 약속의 이력을 모른다. 안내가 그것만 읽으면 미달성 실험에서
-    /// 「hypothesis 를 열 수 있다」고 말하고, 그 말을 믿은 호출은 거절된다. 안내와 실행이 같은
-    /// 판정을 쓰도록 실행하는 그 함수([`Project::retry_refused`])에게 묻는다.
+    // 안내와 실제 열기가 같은 종료 이력과 탐험 보고를 검사한다.
+    fn check_step_history(&self, kind: NodeKind) -> Result<(), ActionError> {
+        // 미달성 종료가 기록된 실험 안에서는 다시 시도하지 않는다(계약 E8).
+        if let Some(refused) = self.retry_refused(kind) {
+            return Err(refused);
+        }
+
+        // An Explore does not judge itself done while its last reading names a kind of real input
+        // it has not seen and has a way to see: the next step is another Verify. Whether a kind
+        // can be seen here at all is the model's judgment, written in cannot_be_seen. With an
+        // empty folder an Explore listed the files, ran nothing and closed in twenty seconds, and
+        // the kind the work was judged on was first measured fifty minutes later (2026-12-07).
+        if kind == NodeKind::Outcome && self.current_cycle().kind() == CycleKind::Explore {
+            let last = self.current_cycle().steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref());
+            let left = last.and_then(|report| report.get("not_seen")).map(str::trim).unwrap_or("");
+            let none = left.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            if !left.is_empty() && !none {
+                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = left)));
+            }
+            // A line that says "not seen" in input_kinds or by_answer is a kind left, whatever
+            // not_seen says, unless cannot_be_seen gives a reason. One reading listed its unseen
+            // kinds and still closed; another folded the pairs that answer yes and the pairs that
+            // answer no into one line, and the work was judged on the answer it had not run
+            // (2026-12-07).
+            let said = |field: &str| last.and_then(|report| report.get(field)).map(str::trim).unwrap_or("");
+            let is_none = |value: &str| value.is_empty() || value.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            let unseen: Vec<String> = ["input_kinds", "by_answer"].iter().flat_map(|field| said(field).split(['\n', ';']))
+                .map(str::trim).filter(|line| line.to_ascii_lowercase().contains("not seen")).map(str::to_owned).collect();
+            if !unseen.is_empty() && is_none(said("cannot_be_seen")) {
+                return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = unseen.join("\n"))));
+            }
+        }
+
+        Ok(())
+    }
+
+    /// 현재 Cycle 문법과 프로젝트 이력이 모두 허용하는 Step 종류.
     pub fn openable_here(&self) -> Vec<NodeKind> {
         self.current_cycle()
             .openable_here()
             .into_iter()
-            .filter(|kind| self.retry_refused(*kind).is_none())
+            .filter(|kind| self.check_step_history(*kind).is_ok())
             .collect()
+    }
+
+    /// Closes the open Step carrying a self update (formats 12–15). `check_world` answers whether a
+    /// Knowledge source's path is in its Snapshot and whether its line range fits the file; the
+    /// session reads the object store for it, a domain caller may accept every path.
+    ///
+    /// Everything else is the ordinary close: Report, Will end, Journey revision and the self pool's
+    /// change are one transaction. A refusal changes nothing.
+    #[cfg(feature = "self-model")]
+    pub fn close_step_with_self(
+        &mut self,
+        report: Report,
+        world: Option<ManifestAddress>,
+        unachieved: Option<WillRef>,
+        update: &crate::self_model::SelfUpdate,
+        check_world: &crate::self_model::WorldCheck<'_>,
+    ) -> Result<Closed, ActionError> {
+        self.close_step_with_inner(report, world, None, None, unachieved, Some((update, check_world)))
     }
 
     fn close_step_with(
@@ -1414,6 +1455,20 @@ impl Project {
         prepared: Option<crate::visual_report::registry::VisualRegistry>,
         unachieved: Option<WillRef>,
     ) -> Result<Closed, ActionError> {
+        self.close_step_with_inner(report, world, visuals, prepared, unachieved, None)
+    }
+
+    fn close_step_with_inner(
+        &mut self,
+        report: Report,
+        world: Option<ManifestAddress>,
+        visuals: Option<crate::visual_report::registry::ReportVisuals>,
+        prepared: Option<crate::visual_report::registry::VisualRegistry>,
+        unachieved: Option<WillRef>,
+        self_update: SelfClose<'_>,
+    ) -> Result<Closed, ActionError> {
+        #[cfg(not(feature = "self-model"))]
+        let _ = self_update;
         // 지목 확인이 가장 먼저다 — 이미 끝난 약속의 재전송은 「닫을 자리가 없다」가 아니라
         // 그 종료 사실로 답한다.
         if let Some(asked) = unachieved {
@@ -1533,7 +1588,24 @@ impl Project {
             .expect("방금 걸려 있는 것을 봤다");
 
         // ⑨ 이전 머리들을 그대로 물려받고 Will 머리만 옮긴다.
-        let pushed = existence.journey_mut().push_revision(base.with_will_head(will));
+        #[cfg_attr(not(feature = "self-model"), allow(unused_mut))]
+        let mut revision = base.with_will_head(will);
+        // Formats 12–15: the self pool changes in the same transaction, and the heads follow it.
+        #[cfg(feature = "self-model")]
+        {
+            let empty = crate::self_model::SelfUpdate::default();
+            let accept_all: &crate::self_model::WorldCheck<'_> = &|_, _, _, _| Ok(());
+            let (update, check) = self_update.unwrap_or((&empty, accept_all));
+            if next.records_self() {
+                let (k, m, r) = next.apply_self(owner, target, number, update, check)?;
+                revision = revision.with_self_heads(k, m, r);
+            } else if self_update.is_some() {
+                return Err(ActionError::SelfModel(
+                    crate::self_model::SelfError::NotThisFormat { format: crate::store::format_of(self) }.to_string()));
+            }
+        }
+        let existence = next.existence_mut(owner).expect("방금 읽은 존재다");
+        let pushed = existence.journey_mut().push_revision(revision);
         debug_assert_eq!(pushed, number, "판 번호를 먼저 정한 값과 실제가 갈렸다");
         // ⑩ 그리고 그 판으로 옮겨 선다.
         existence.stand_at(journey);
@@ -1638,10 +1710,100 @@ impl Project {
     }
 }
 
+/// The self update a close carries, where the build has one.
+#[cfg(feature = "self-model")]
+pub(crate) type SelfClose<'a> = Option<(&'a crate::self_model::SelfUpdate, &'a crate::self_model::WorldCheck<'a>)>;
+#[cfg(not(feature = "self-model"))]
+pub(crate) type SelfClose<'a> = Option<&'a ()>;
+
+/// The Project graph answering the self pool's questions about Snapshots and Steps.
+#[cfg(feature = "self-model")]
+struct GraphLookup<'a> {
+    project: &'a Project,
+    check_world: &'a crate::self_model::WorldCheck<'a>,
+}
+
+#[cfg(feature = "self-model")]
+impl GraphLookup<'_> {
+    fn closed(&self, step: StepRef) -> Option<NodeKind> {
+        let cycle = self.project.all_cycles().find(|cycle| cycle.id().to_ref() == step.cycle())?;
+        let node = cycle.steps().nodes().iter().find(|node| cycle.step_ref(node.id) == step)?;
+        (node.status == crate::NodeStatus::Closed && !matches!(node.kind, NodeKind::CycleEntry | NodeKind::CycleExit))
+            .then_some(node.kind)
+    }
+}
+
+#[cfg(feature = "self-model")]
+impl crate::self_model::Lookup for GraphLookup<'_> {
+    fn snapshot_exists(&self, snapshot: crate::SnapshotRef) -> bool {
+        self.project.world_manifest(snapshot).is_some()
+    }
+    /// Runs after the Step is closed on the clone: a Verify's own Snapshot is already the world here.
+    fn world_now(&self) -> crate::SnapshotRef {
+        self.project.world_snapshot()
+    }
+    fn step_closed(&self, step: StepRef) -> bool {
+        self.closed(step).is_some()
+    }
+    fn is_question(&self, step: StepRef) -> bool {
+        self.closed(step) == Some(NodeKind::Question)
+    }
+    fn is_result(&self, step: StepRef) -> bool {
+        matches!(self.closed(step), Some(NodeKind::Verify | NodeKind::Analysis | NodeKind::Outcome))
+    }
+    fn check_world(&self, snapshot: crate::SnapshotRef, path: &str, at: Option<crate::self_model::Lines>)
+        -> Result<(), crate::self_model::SelfError> {
+        let address = self.project.world_manifest(snapshot).ok_or(crate::self_model::SelfError::UnknownSnapshot(snapshot))?;
+        (self.check_world)(snapshot, address, path, at)
+    }
+}
+
+#[cfg(feature = "self-model")]
+impl Project {
+    /// Highest Knowledge, Memory and Relation numbers issued in this project, every Existence included.
+    fn self_issued(&self) -> crate::self_model::Issued {
+        let mut issued = crate::self_model::Issued::default();
+        for existence in self.existences.values() {
+            if let Some(record) = existence.journey().self_record() {
+                let (k, m, r) = record.highest();
+                issued.knowledge = issued.knowledge.max(k);
+                issued.memory = issued.memory.max(m);
+                issued.relation = issued.relation.max(r);
+            }
+        }
+        issued
+    }
+
+    /// Applies the close's self update to the owner's pool, on this (already cloned) project.
+    /// Runs after the Step is closed, so `this` and the closed Step read as closed.
+    fn apply_self(
+        &mut self,
+        owner: ExistenceRef,
+        here: StepRef,
+        revision: u32,
+        update: &crate::self_model::SelfUpdate,
+        check_world: &crate::self_model::WorldCheck<'_>,
+    ) -> Result<(Option<crate::KnowledgeRef>, Option<crate::MemoryRef>, Option<crate::RelationRef>), ActionError> {
+        let mut issued = self.self_issued();
+        let mut record = self.existence(owner).and_then(|x| x.journey().self_record()).cloned()
+            .expect("a format 12–15 Journey keeps a self pool");
+        {
+            let lookup = GraphLookup { project: self, check_world };
+            record.apply(update, here, revision, &mut issued, &lookup)
+                .map_err(|err| ActionError::SelfModel(err.to_string()))?;
+        }
+        let heads = record.heads();
+        self.existence_mut(owner).expect("the owner exists").journey_mut().set_self_record(Some(record));
+        Ok(heads)
+    }
+}
+
 /// 통합 transaction 이 거절한 이유.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActionError {
     Plan(String),
+    /// The self update was refused (formats 12–15): the pool's rules, a source, or a format without a pool.
+    SelfModel(String),
     /// 추적 정책 기록(형식 10/11)이 이 전이를 거절했다 — 보관 중단 표식, 보관 대기 중의 종료 Synthesis 승인.
     Tracking(String),
     Chain(crate::ChainError),
@@ -1753,7 +1915,7 @@ impl From<CycleError> for ActionError {
 impl std::fmt::Display for ActionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ActionError::Plan(reason) | ActionError::Tracking(reason) => write!(f, "{reason}"),
+            ActionError::Plan(reason) | ActionError::Tracking(reason) | ActionError::SelfModel(reason) => write!(f, "{reason}"),
             ActionError::Chain(reason) => write!(f, "{reason}"),
             ActionError::Visual(reason) => f.write_str(&crate::tr!("action.visual_failed", reason = reason)),
             ActionError::Registry(source) => write!(f, "{source}"),

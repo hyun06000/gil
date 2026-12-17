@@ -284,6 +284,50 @@ fn a_tracked_scope_start_is_approved_by_the_runner_and_recorded_as_unattended() 
     assert!(context.contains("cycle:C1") && !hangul(&context), "{context}");
 }
 
+/// A tracked-scope start in a self-model build is format 14: the tracked shape plus the self pool. The
+/// agent's own `gil_close.self` records what the user said as short-term Memory, which stays short until a
+/// close decides it, and the context shows it — the path the benchmark runner's model walks.
+#[cfg(all(feature = "self-model", feature = "tracking-policy", not(feature = "world-cycles")))]
+#[test]
+fn a_tracked_scope_start_keeps_a_self_pool_that_closes_decide() {
+    let mut r = rig("unattended-self", &[("app.py", "print('hi')\n")], json!({"start_kind":"tracked_scope", "locale":"en"}));
+    ok(r.model("gil_start_prepare", json!({"rules":".env\n"})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+    assert!(record_bytes(&r.record).starts_with(format!("format: {}\n", gil::SELF_TRACKING_FORMAT).as_bytes()));
+
+    ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
+    let told = "relations: [{ with: \"participant:U1\", description: the user }]\nnew: [{ kind: memory, form: claim, text: the report is per item, source: { relation: \"participant:U1\", said_in: this } }]";
+    let closed = ok(r.model("gil_close", json!({"report":QUESTION, "self": told})), "question with a told claim");
+    assert!(everything(&closed).contains("M1"), "the receipt names the new short-term item: {closed}");
+    let record = String::from_utf8(record_bytes(&r.record)).unwrap();
+    assert!(record.contains("memory:M1") || record.contains("id: M1"), "{record}");
+
+    ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
+    let before = record_bytes(&r.record);
+    // A broken self update is refused alone: the refusal says the report is fine and shows no
+    // Report skeleton to rewrite.
+    let broken = refused(r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":INTERPRETATION,"self":"manage: { promote: [memory:M9] }"}})), "a self naming no such item");
+    assert!(everything(&broken).contains("memory:M9"), "{broken}");
+    assert!(everything(&broken).contains("Only the self update was refused") && !everything(&broken).contains("Rewrite the report object"), "{broken}");
+    assert_eq!(record_bytes(&r.record), before, "a refused close records nothing");
+    // A close that names no item keeps memory:M1 short.
+    ok(r.model("gil_close", json!({"report":INTERPRETATION})), "a close without self");
+    let context = r.context();
+    assert!(context.contains("M1") && context.contains("the report is per item"), "{context}");
+
+    // A plan proposal takes no self and is not refused for the short-term memory:M1 (the benchmark
+    // run of 2026-12-14 deadlocked there). The Synthesis close may decide it.
+    ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &["step:C1/S1".to_owned(), "step:C1/S2".to_owned()], &[])})), "a proposal with M1 short");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "plan", &waits[0]["digest"], "approve"), "runner approves the plan");
+    let read = r.read();
+    ok(r.model("gil_close", json!({"report":read["close_report"], "self":"manage: { promote: [memory:M1] }"})), "the Synthesis close carries self");
+    let context = r.context();
+    assert!(context.contains("memory:M1 claim"), "{context}");
+}
+
 /// A build with the world Cycles begins every new project with a Survey, a tracked-scope start too:
 /// a caller still naming `begin_with: survey` is accepted, an Interview start is refused and changes
 /// nothing, and the scope the runner approves (a dependency folder with a link in it excluded)
@@ -1147,4 +1191,56 @@ fn a_closing_interview_with_an_old_whole_check_goes_on_to_run_it_again() {
     let early = everything(&refused(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "success")])})), "a success close while something is named to run"));
     assert!(early.contains("untried"), "{early}");
     ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1", "W1"], &basis, &[])})), "what it named as a new item");
+}
+
+/// Same feature combination as the tracked, world-first lab. Exercise Self across a real
+/// process boundary, including an atomic refusal while Verify evidence is still pending.
+#[cfg(all(feature = "self-model", feature = "tracking-policy", feature = "world-cycles", unix))]
+#[test]
+fn world_first_self_carries_a_provisional_rule_and_verified_knowledge() {
+    let mut r = rig("self-world-first", &[("data.txt", "x\ny\n")],
+        json!({"start_kind":"tracked_scope", "locale":"en"}));
+    ok(r.model("gil_start_prepare", json!({"rules":".env\n"})), "prepare");
+    let waits = pending(&mut r);
+    ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "fixture start");
+    ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "question");
+    let report = json!({"question":"What is known?", "choices":"free text", "response":"No additional context."});
+    let bad = refused(r.model("gil_close", json!({"report":report,"self":"manage: {confirm: [], confirm: []}"})), "duplicate key");
+    let problem = structured(&bad)["problem"].as_str().unwrap();
+    assert!(problem.contains("gil_context") && !problem.contains("gil help close"), "{problem}");
+    ok(r.model("gil_close", json!({"report":report})), "same question");
+    ok(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "interpretation");
+    ok(r.model("gil_close", json!({"report":{
+        "told_given":"none","real_input":"data.txt","judged_by":"none","reference":"none",
+        "look_first":"data.txt","keep_out":"none","deadline":"none","user_unknown":"file contents"
+    }})), "interpretation");
+    let opened = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
+    let owner = said(&opened).split_whitespace().find(|part| part.starts_with("step:")).unwrap().to_owned();
+    ok(r.model("gil_close", json!({"report":{
+        "verdict":"success","lesson":"Check the input before assuming a row count.",
+        "next_direction.action":"close_cycle","next_direction.reason":"Survey complete"
+    },"self":"new: [{kind: memory, form: rule, text: 'Check the input row count.', source: {reflected_in: this}}]"})), "short rule");
+    ok(r.model("gil_close", json!({"report":{
+        "verdict":"success","outcome_ref":owner,"handoff_summary":"Inspect data.txt",
+        "next_direction.action":"open_child","next_direction.reason":"Check input"
+    }})), "survey");
+    ok(r.model("gil_open", json!({"kind":"explore"})), "explore");
+    let opened = ok(r.model("gil_open", json!({"kind":"verify","contract":CONTRACT})), "verify");
+    assert!(said(&opened).contains("Knowledge"), "{opened}");
+    r.write("evidence/count.txt", "data.txt contains two rows\n");
+    let mut args = json!({"report":{
+        "execution":"counted input lines","result":"two rows","command":"wc -l data.txt",
+        "observed":"2 rows","evidence_files":"evidence/count.txt"
+    },"self":"new: [{kind: knowledge, text: 'two rows', source: {path: evidence/count.txt, at: L99}}]"});
+    refused(r.model("gil_close", args.clone()), "bad citation");
+    assert!(!r.context().contains("knowledge:K1"));
+    args["self"] = json!("new: [{kind: knowledge, text: 'two rows', source: {path: evidence/count.txt, at: L1}}]");
+    ok(r.model("gil_close", args), "same Verify");
+    let (exit, noise) = std::mem::replace(&mut r.c, Client::serve_with_env(&r.settings, UNATTENDED)).eof();
+    assert!(exit.success() && noise.is_empty());
+    let context = r.context();
+    assert!(context.contains("knowledge:K1") && context.contains("evidence/count.txt L1")
+        && context.contains("memory:M1 rule"), "{context}");
+    let analysis = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    assert!(said(&analysis).contains("Compare the observation"), "{analysis}");
 }

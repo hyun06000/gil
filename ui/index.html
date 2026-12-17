@@ -69,6 +69,22 @@
       </details>
     </section>
   </section>
+  <!-- 자아 축 — 자아 풀을 기록하는 Project(형식 12–15)에만 선다. 보기 선택은 이 창의 표현 상태다. -->
+  <section class="self-axis" hidden>
+    <div class="axis-row">
+      <label for="axis" data-i18n="self.axis_label">보기</label>
+      <select id="axis" aria-label="그래프가 보여 줄 버전" data-i18n-aria="self.axis_aria">
+        <option value="both" data-i18n="self.axis_both">자아 + 세계</option>
+        <option value="self" data-i18n="self.axis_self">자아</option>
+        <option value="world" data-i18n="self.axis_world">세계</option>
+      </select>
+      <span class="axis-key" aria-hidden="true"><i class="key-self"></i><span data-i18n="self.axis_self">자아</span><i class="key-world"></i><span data-i18n="self.axis_world">세계</span></span>
+    </div>
+    <details class="self-pool">
+      <summary></summary>
+      <div class="self-body"></div>
+    </details>
+  </section>
   <section class="map" aria-label="Step DAG" hidden>
     <!-- 스크롤은 viewport 가, 확대는 zoom 상자의 transform 하나가 맡는다. stage 좌표는 plan 그대로다. -->
     <div class="viewport">

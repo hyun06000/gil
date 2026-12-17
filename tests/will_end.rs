@@ -133,7 +133,8 @@ fn a_new_project_is_format_8_and_its_journey_has_only_the_end_history() {
     assert!(project.records_end_results());
     let (_, mut file) = stored("end-new-format", &project);
 
-    assert_eq!(file["format"], Value::from(gil::END_HISTORY_FORMAT));
+    // A self-model build starts format 12: the same end history plus the self pool.
+    assert_eq!(file["format"], Value::from(common::started_format()));
     assert_eq!(x1(&mut file)["ended_wills"], Value::Sequence(Vec::new()));
     assert!(x1(&mut file).get("done_wills").is_none(), "두 목록이 함께 있는 꼴은 없다");
     assert!(file.get("chains").is_some() && file.get("cycles").is_none(), "종료 이력은 Chain 형식에만 있다");
@@ -445,7 +446,8 @@ fn mixed_missing_or_unknown_end_fields_are_refused() {
     let err = forged(&project, "end-forged-lowered", |file| {
         file["format"] = Value::from(gil::CHAIN_FORMAT);
     });
-    assert!(matches!(err, StoreError::EndHistory(_)), "{err}");
+    // A self-model build writes a self block, which format 6 never had: the same file is refused one rule earlier.
+    assert!(matches!(err, StoreError::EndHistory(_)) || cfg!(feature = "self-model") && matches!(err, StoreError::SelfPool(_)), "{err}");
     // 시각 등록부 없는 9 — 형식과 구조가 어긋난다.
     let err = forged(&project, "end-forged-odd", |file| {
         file["format"] = Value::from(gil::END_HISTORY_VISUAL_FORMAT);
