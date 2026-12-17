@@ -35,11 +35,11 @@ while [ "$cursor" != / ]; do
   [ -n "$cursor" ] || cursor=/
 done
 
-# Published 0.2.1-preview.34 (unsigned prerelease, 2026-12-13). Changing these pins requires a new reviewed release.
-version=0.2.1-preview.34
-expected=297529a2bc854d0bb36863355084e9e91bfbfa74b5888030c5c52e23381c5c0b
-expected_bytes=4609067
-url=https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.34/gil-codex-macos-arm64-0.2.1-preview.34.tar.gz
+# Published 0.2.1-preview.35 (unsigned prerelease, 2026-12-17). Changing these pins requires a new reviewed release.
+version=0.2.1-preview.35
+expected=7bac0237704ec396588ebf48984ac398910d639a0099b8ad74e514231d33e403
+expected_bytes=5093062
+url=https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.35/gil-codex-macos-arm64-0.2.1-preview.35.tar.gz
 stage=$(/usr/bin/mktemp -d /private/tmp/gil-preview-download.XXXXXX)
 if [ -z "$archive" ]; then
   # Download to a partial file first; only a complete, hash-verified file is ever extracted.

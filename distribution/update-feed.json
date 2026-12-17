@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "updated": "2026-12-13",
+  "updated": "2026-12-17",
   "note": "Metadata only. The installed GIL Core reads this file at most once a day to show update guidance in the Monitor; it never downloads or installs from it. Update this file in the same pull request that records a publication ledger.",
   "platforms": {
     "darwin-arm64": {
-      "version": "0.2.1-preview.34",
-      "release_url": "https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.34",
+      "version": "0.2.1-preview.35",
+      "release_url": "https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35",
       "install_doc": "https://github.com/hyun06000/gil/blob/main/INSTALL.md",
-      "notes": "Step 수준의 실패 뒤에는 반성에서 세계를 되돌리지 않고 유지한 채 새 가설로 나아갈 수도 있습니다. 사용자가 요청하면 새 프로젝트를 Survey와 Explore로 시작할 수 있고 Monitor가 둘을 구분해 그립니다. 승인 화면으로 버튼은 승인을 기다리는 노드를 먼저 보여 줍니다. 이런 기록은 preview.34이 열지 못할 수 있습니다. 실제 앱 필드 테스트는 사용자 확인 대기입니다."
+      "notes": "새 프로젝트에서 Survey와 Explore를 거쳐 Self가 지식의 근거와 남은 목표를 보여 줍니다. 새 기록은 형식 13이며 이전 판에서는 열 수 없습니다. 기존 기록은 자동 변환하지 않습니다."
     }
   }
 }

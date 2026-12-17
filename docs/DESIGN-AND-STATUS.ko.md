@@ -77,10 +77,10 @@ irm https://raw.githubusercontent.com/hyun06000/gil/main/install.ps1 | iex
 **Smart App Control이 켜진 PC**는 미서명 exe를 막으므로 같은 `gil.exe`의 Microsoft Store 패키지를 준비 중이다([STORE.md](../distribution/windows/STORE.md)).
 
 [상세 통합 안내](../distribution/INSTALL-GUIDE.md)에서 OS와 CPU에 맞는 검수본을 확인한 뒤 설치한다. macOS Apple
-Silicon은 Codex Plugin `0.2.1-preview.34`, Windows x64는 단일 실행 파일 `0.3.2`다.
-Mac preview.34는 승인 요구 아래 작은 탐색 실험과 원본 보고서·근거 조회를 포함하고, 실패한 시도를 닫은 뒤 모델이 승인 없이 `gil_revisit`으로 되돌아간다. Step 수준의 실패 뒤에는 세계를 유지하고 새 가설로 나아갈 수도 있으며, 사용자가 요청하면 새 프로젝트를 Survey·Explore로 시작한다. 새 빈 테스트 폴더를 사용하며 구형 실행 파일은 탐색형 기록을 열 수 없다.
+Silicon과 Linux x86-64는 `0.2.1-preview.35`, Windows x64는 단일 실행 파일 `0.3.2`다.
+새 프로젝트는 Survey에서 사용자에게 데이터와 코드의 배경을 묻고 Explore에서 입력을 살펴본 뒤 계획을 세운다. Self가 관측 근거와 기억, 이전 검증에서 남은 문제를 보여 준다. 새 기록은 형식 13을 사용하며 이전 버전으로 열 수 없다. 기존 프로젝트는 자동 변환하지 않는다.
 macOS preview.29와 Windows owner.15는 계획 근거의 입력 조건·줄별 일괄 오류와 PNG 제한값 안내를 보완한다.
-참조 자동 이동 없이 기존 승인·기록·Snapshot을 보존한다. [Mac 현재 게시 장부](../distribution/codex/PREVIEW-34-PUBLICATION-20261213.md)와
+참조 자동 이동 없이 기존 승인·기록·Snapshot을 보존한다. [Mac 현재 게시 장부](../distribution/codex/PREVIEW-35-PUBLICATION-20261217.md)와
 [Windows 게시 장부](../distribution/windows/PUBLICATION-OWNER-15-20261110.md)를 따른다.
 **사용자에게 Node·Cargo·Homebrew 설치를 요구하지 않는다.** Mac Plugin은 별도 Companion 없이
 [gil-marketplace](https://github.com/hyun06000/gil-marketplace)에서 설치하며, 범용 Plugins Directory
@@ -495,7 +495,7 @@ layer를 목표로 한다.
 
 ## Project status
 
-**현재 사용자 채널은 unsigned 둘이다.** macOS Apple Silicon은 Plugin/archive `0.2.1-preview.34`,
+**서명되지 않은 시험판**은 macOS Apple Silicon용 Plugin/archive와 Linux x86-64용 사용자 설치 묶음 모두 `0.2.1-preview.35`,
 Windows x64는 단일 실행 파일 `0.3.2`([v0.3.2](https://github.com/hyun06000/gil/releases/tag/v0.3.2))이며, 두 채널 모두 Codex와 Claude Desktop(Claude Code 탭)을
 같은 Core·Monitor·작업 규칙으로 지원한다. 네 조합의 확인 상태(실기기 확인 / 사용자 확인 / 자동 테스트만 통과 /
 사용자 확인 대기)는 [상세 설치 안내](../distribution/INSTALL-GUIDE.md)의 표를 따른다. 서명된 일반 공개판·Intel Mac·Windows ARM64는 없다.
