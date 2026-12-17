@@ -602,6 +602,7 @@ new:
   - {kind: knowledge, text: 'count 3', source: {path: run.txt, at: L2}}
 "#)).unwrap();
     let before = gil::context(session.project());
+    assert!(before.contains("재검증 후보") && before.contains("knowledge:K3 @ snapshot:"), "{before}");
     assert!(before.contains("knowledge:K1, knowledge:K2의 입력"), "{before}");
     open(session.project_mut(), NodeKind::Analysis);
     session.commit().unwrap();
@@ -615,6 +616,7 @@ new:
     assert_eq!(record.item(id("K1")).unwrap().text, "count 2");
     assert_eq!(record.pool()[&id("K4")], Tier::Short);
     let after = gil::context(session.project());
-    assert!(after.contains("knowledge:K4") && after.contains("run.txt L2"));
+    assert!(after.contains("knowledge:K4 @ snapshot:") && after.contains("run.txt L2"));
+    assert!(!after.contains("knowledge:K3 @"), "{after}");
     assert!(!after.contains("수치 표현이 다르다") && !after.contains("knowledge:K1"));
 }

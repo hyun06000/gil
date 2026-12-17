@@ -842,6 +842,7 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     let pool = record.pool();
     let world = project.world_snapshot();
     let mut knowledge = Vec::new();
+    let mut numeric = Vec::new();
     // Narrow candidate detector. Matching sentence frames and file coordinates can
     // surface a changed count, but cannot establish equivalence of the two inputs.
     let mut observations = std::collections::BTreeMap::new();
@@ -861,6 +862,9 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
         let Some(item) = record.item(id) else { continue };
         if let Source::World { snapshot, path, at } = &item.source {
             if item.text.bytes().any(|b| b.is_ascii_digit()) {
+                // One observation is enough to warrant a check. A second matching
+                // observation, promotion or a new Snapshot cannot certify it.
+                numeric.push(format!("{id} @ {}", item.source));
                 let frame = item.text.trim().split(|c: char| c.is_ascii_digit() || matches!(c, '+' | '-' | '.'))
                     .filter(|part| !part.is_empty()).collect::<Vec<_>>();
                 let key = (path, at.as_ref().map(|r| (r.first, r.last)), frame);
@@ -880,6 +884,10 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     if !knowledge.is_empty() && !matches!(kind, Some(NodeKind::Question | NodeKind::Interpretation)) {
         out.push_str(&tr!("ctx.review_sources", ids = knowledge.join(", ")));
     }
+    if !numeric.is_empty() && matches!(kind, None | Some(NodeKind::Define | NodeKind::Hypothesis
+        | NodeKind::Verify | NodeKind::Synthesis)) {
+        out.push_str(&tr!("ctx.review_numeric", ids = numeric.join(", ")));
+    }
     if !compare.is_empty() {
         out.push_str(&tr!("ctx.review_compare", ids = compare.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")));
     }
@@ -889,6 +897,20 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     let Some(plan) = project.approved_plan().filter(|p| p.exploration()) else { return };
     let Some(chain) = project.current_chain() else { return };
     let Some(active) = plan.active(chain) else { return };
+    if let Some(first) = plan.initial_plan(chain) {
+        let scope = &first.draft.scope;
+        out.push_str(&tr!("ctx.review_original", revision = first.revision,
+            goal = indent_more(&scope.goal), criteria = indent_more(&scope.success_criteria)));
+        for item in &first.draft.items {
+            let request = if item.source.trim().is_empty() { &item.question } else { &item.source };
+            out.push_str(&tr!("ctx.review_request", id = item.id, request = indent_more(request)));
+        }
+        if first.draft.scope != active.draft.scope {
+            out.push_str(&tr!("ctx.review_current", revision = active.revision,
+                goal = indent_more(&active.draft.scope.goal),
+                criteria = indent_more(&active.draft.scope.success_criteria)));
+        }
+    }
     out.push_str(text("ctx.review_goals"));
     let cycles = chain.cycles().nodes().iter()
         .map(|c| (c.id().to_ref().to_string(), c)).collect::<std::collections::BTreeMap<_, _>>();
@@ -904,15 +926,15 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
                 let label = format!("r{} {} [{solved}/{met}]", link.revision, link.cycle_ref);
                 let missing = report.get("unverified").unwrap_or("?");
                 let scope = report.get("against_item").unwrap_or("?");
-                if solved != "true" || met != "true" || !missing.trim().eq_ignore_ascii_case("none")
-                    || !scope.trim().eq_ignore_ascii_case("same") {
+                if solved != "true" || met != "true" || crate::approved_plan::said_none(missing).is_none()
+                    || !crate::approved_plan::says_same(scope) {
                     gap = Some(format!("{label} unverified={} · against_item={}",
                         review_excerpt(missing), review_excerpt(scope)));
                 }
                 latest = Some(label);
             }
         }
-        out.push_str(&tr!("ctx.review_item", id = item.id, target = review_excerpt(&item.done_when),
+        out.push_str(&tr!("ctx.review_item", id = item.id, target = format!("{} → {}", indent_more(&item.question), indent_more(&item.done_when)),
             latest = latest.as_deref().unwrap_or("—"), gap = gap.as_deref().unwrap_or("—")));
     }
 }
@@ -959,7 +981,8 @@ pub(crate) fn self_open(project: &Project, kind: crate::NodeKind) -> Option<Stri
         _ => None,
     }.unwrap_or_default();
     if matches!(kind, crate::NodeKind::Define | crate::NodeKind::Hypothesis | crate::NodeKind::Analysis
-        | crate::NodeKind::Outcome | crate::NodeKind::Interpretation | crate::NodeKind::Question) {
+        | crate::NodeKind::Outcome | crate::NodeKind::Interpretation | crate::NodeKind::Question
+        | crate::NodeKind::Verify | crate::NodeKind::Synthesis) {
         write_review(&mut receipt, project, Some(kind));
     }
     (!receipt.is_empty()).then_some(receipt)

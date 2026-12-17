@@ -376,6 +376,12 @@ impl PlanState {
             .rev()
             .find(|p| self.activated(chain, p))
     }
+    /// The baseline is the first *activated* plan. A rejected draft, or a receipt
+    /// without its completed Interview, cannot establish the original goal.
+    #[cfg(feature = "self-model")]
+    pub(crate) fn initial_plan(&self, chain: &Chain) -> Option<&Proposal> {
+        self.proposals.iter().find(|p| self.activated(chain, p))
+    }
     fn activated(&self, chain: &Chain, p: &Proposal) -> bool {
         let Ok(target) = p.synthesis_ref.parse::<StepRef>() else {
             return false;
