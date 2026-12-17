@@ -424,6 +424,9 @@ Plugin 실행 파일의 서명/공증 성공으로 대체하지 않는다.
 한 줄(`install.ps1`), 에이전트는 루트 `INSTALL.md`로 설치하며, `gil install`이 Claude Desktop(`claude_desktop_config.json`,
 MSIX 패키지 캐시와 `%APPDATA%` 두 곳)과 Codex(`config.toml`, 서식 보존 직접 편집)에 자기 항목을 쓴다. `gil doctor`가
 고정 형식으로 결과를 보고한다. §6.2b의 "PowerShell 스크립트·`config.toml` 손편집 금지"는 이 채널에 적용하지 않는다.
+`doctor --verbose`는 같은 진단 결과를 사용해 `NOT_INSTALLED`인 Host에만 Host 이름이 붙은
+영어·한국어 설정 폴더 안내를 stderr로 표시한다. 다른 상태에는 이 안내를 표시하지 않으며,
+stdout 출력과 종료 코드는 일반 `doctor`와 동일하다. Host OK는 설정 등록 검사이며 MCP 연결·Monitor 표시를 뜻하지 않는다.
 금지의 본뜻 — 보안 기능 해제, 실행 정책 변경, 관리자 권한, cache 손편집 금지 — 는 그대로다. 서명·Store는
 미서명 exe가 실기기에서 실제로 차단되거나(특히 Smart App Control) 차단·오탐 신고가 들어올 때만 재검토한다.
 

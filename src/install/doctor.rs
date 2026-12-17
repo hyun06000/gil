@@ -101,14 +101,18 @@ fn report_with_probe(env: &Env, probe: impl FnOnce(&Path) -> Result<(), String>)
     }
 }
 
-/// Optional human-readable diagnostics; stdout remains the original three-line contract.
-pub fn details(env: &Env) -> String {
+/// Optional human-readable diagnostics from the same report as stdout, without probing again.
+pub fn details(env: &Env, report: &Report) -> String {
     let mut lines = vec![
         "Scope: Host OK checks configuration files only; it does not verify MCP connection or Monitor display.".to_owned(),
-        "NOT_INSTALLED: no settings folder found; open the Host once, quit it, then run `gil install`.".to_owned(),
         "범위: Host OK는 설정 파일 등록만 확인합니다. MCP 연결과 Monitor 표시는 Host에서 별도로 확인하세요.".to_owned(),
-        "NOT_INSTALLED: 설정 폴더를 찾지 못했습니다. Host를 한 번 실행하고 완전히 종료한 뒤 `gil install`을 실행하세요.".to_owned(),
     ];
+    for (host, status) in [("claude-desktop", &report.claude), ("codex", &report.codex)] {
+        if matches!(status, Status::NotInstalled) {
+            lines.push(format!("{host} (NOT_INSTALLED): no settings folder found; open this Host once, quit it, then run `gil install`."));
+            lines.push(format!("{host} (NOT_INSTALLED): 설정 폴더를 찾지 못했습니다. 해당 Host를 한 번 실행하고 완전히 종료한 뒤 `gil install`을 실행하세요."));
+        }
+    }
     if env.packaged { lines.push("Store binary: checks alias execution and the current Core probe (5 second limit).".into()); }
     match paths::install_log(env) {
         Ok(log) => lines.push(format!("Helper log: {} ({}; historical results, not current connection status)", log.display(), if log.is_file() { "present" } else { "not created" })),

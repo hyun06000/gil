@@ -197,7 +197,7 @@ fn doctor(env: &Env, verbose: bool) -> Outcome {
     let code = if report.healthy() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     if verbose {
         // Preserve the three machine-readable stdout lines, including for verbose callers.
-        eprint!("{}", doctor::details(env));
+        eprint!("{}", doctor::details(env, &report));
     }
     Ok((report.render(), code))
 }
@@ -527,7 +527,7 @@ mod tests {
         let text = std::fs::read_to_string(&log).unwrap();
         assert!(text.contains("first\n") && text.contains("second\n"));
         assert!(!root.join("Local/Microsoft/WindowsApps").exists());
-        let details = doctor::details(&env);
+        let details = doctor::details(&env, &doctor::report(&env));
         assert!(details.contains(&log.display().to_string()));
         assert!(details.contains("present; historical results"));
         assert!(details.contains("does not verify MCP connection or Monitor display"));
@@ -633,7 +633,7 @@ mod tests {
         let (text, code) = finish_claude_registration(&env, &paths::fixed_exe(&env).unwrap(), InstallOptions::default(), Some(false));
         assert_eq!(text, "claude-desktop: NOT_INSTALLED\n");
         assert_eq!(code, ExitCode::SUCCESS);
-        assert!(doctor::details(&env).contains("not created"));
+        assert!(doctor::details(&env, &doctor::report(&env)).contains("not created"));
         std::fs::remove_dir_all(root).unwrap();
     }
 
