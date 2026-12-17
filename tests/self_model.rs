@@ -590,3 +590,31 @@ fn the_monitor_view_carries_the_pool_the_strand_and_each_steps_halves() {
     assert_eq!(gil::decode_view_v1(&wire).unwrap(), view);
     assert!(wire.contains("\"self_pool\"") && wire.contains("\"world_snapshot_ref\""));
 }
+
+#[test]
+fn conflicting_counts_are_reviewed_and_a_replacement_survives_restart() {
+    let (root, mut session) = setup("self-count-review");
+    std::fs::write(root.join("run.txt"), "count 2 rounded, count 1 exact\nexact recount 1\n").unwrap();
+    session.close_step_with_self(verify_report("run.txt"), None, &update(r#"
+new:
+  - {kind: knowledge, text: 'count 2', source: {path: run.txt, at: L1}, promote: true}
+  - {kind: knowledge, text: 'count 1', source: {path: run.txt, at: L1}}
+  - {kind: knowledge, text: 'count 3', source: {path: run.txt, at: L2}}
+"#)).unwrap();
+    let before = gil::context(session.project());
+    assert!(before.contains("knowledge:K1, knowledge:K2의 입력"), "{before}");
+    open(session.project_mut(), NodeKind::Analysis);
+    session.commit().unwrap();
+    session.close_step_with_self(common::full_report(&common::spec(), CycleKind::Experiment, NodeKind::Analysis),
+        None, &update("manage: {demote: [K1], revise: [{id: K1, text: 'count 1', source: {path: run.txt, at: L2}}], forget: [K3]}")).unwrap();
+    session.commit().unwrap();
+    drop(session);
+    let session = ProjectSession::open(common::spec(), root.join(gil::STATE_PATH)).unwrap();
+    let record = session.project().current_existence().journey().self_record().unwrap();
+    assert_eq!(record.item(id("K4")).unwrap().replaces, Some(id("K1")));
+    assert_eq!(record.item(id("K1")).unwrap().text, "count 2");
+    assert_eq!(record.pool()[&id("K4")], Tier::Short);
+    let after = gil::context(session.project());
+    assert!(after.contains("knowledge:K4") && after.contains("run.txt L2"));
+    assert!(!after.contains("수치 표현이 다르다") && !after.contains("knowledge:K1"));
+}

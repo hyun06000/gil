@@ -41,10 +41,11 @@ state as unavailable, and nothing is fetched. A newer build is installed by runn
 ## Using it
 
 Open an empty folder in your Agent and say "Start a GIL project in this folder." The Agent asks
-what you want first, and the GIL Monitor appears next to the chat in Hosts that support MCP Apps.
+about the provided data and code in Survey, explores them before planning, and the GIL Monitor appears next to the chat in Hosts that support MCP Apps.
 Whether a given Host displays it is a property of that Host; the tool answers do not claim that a
 screen is visible.
 
+New projects record knowledge and memory with Self. Use a new folder. Older releases cannot read new Self records.
 Existing projects keep the storage they were started with; installing or updating GIL never
 converts a project.
 

@@ -833,6 +833,98 @@ fn self_line(record: &crate::self_model::SelfRecord, id: crate::self_model::Item
     format!("  {}{kind} ({source}{confirmed}) {when}{}\n", item.id, indent_more(&item.text))
 }
 
+// Rebuild from the active Chain on every read. Keep the latest recorded gap even if a
+// later local check succeeds. Only a person can settle the requirement at Closing.
+#[cfg(feature = "self-model")]
+fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
+    use crate::self_model::Source;
+    let Some(record) = project.current_existence().journey().self_record() else { return };
+    let pool = record.pool();
+    let world = project.world_snapshot();
+    let mut knowledge = Vec::new();
+    // Narrow candidate detector. Matching sentence frames and file coordinates can
+    // surface a changed count, but cannot establish equivalence of the two inputs.
+    let mut observations = std::collections::BTreeMap::new();
+    let mut compare = std::collections::BTreeSet::new();
+    let mut confirmations = std::collections::BTreeMap::new();
+    for (_, change) in record.changes() {
+        for id in change.demote.iter().chain(&change.promote) {
+            confirmations.remove(id);
+        }
+        for by in &change.by {
+            if !change.demote.contains(&by.id) { confirmations.insert(by.id, by.step); }
+        }
+    }
+    let mut results = Vec::new();
+    for (&id, tier) in &pool {
+        if !tier.is_held() { continue }
+        let Some(item) = record.item(id) else { continue };
+        if let Source::World { snapshot, path, at } = &item.source {
+            if item.text.bytes().any(|b| b.is_ascii_digit()) {
+                let frame = item.text.trim().split(|c: char| c.is_ascii_digit() || matches!(c, '+' | '-' | '.'))
+                    .filter(|part| !part.is_empty()).collect::<Vec<_>>();
+                let key = (path, at.as_ref().map(|r| (r.first, r.last)), frame);
+                if let Some((prior, value)) = observations.insert(key, (id, item.text.trim()))
+                    && value != item.text.trim() {
+                    compare.extend([prior, id]);
+                }
+            }
+            let tag = if *snapshot == world { "" } else { "*" };
+            knowledge.push(format!("{id}{tag}"));
+        }
+        if matches!(item.source, Source::Reflection { .. }) && *tier == crate::self_model::Tier::Long
+            && let Some(step) = confirmations.get(&id) {
+            results.push(format!("{id} ← {step}"));
+        }
+    }
+    if !knowledge.is_empty() && !matches!(kind, Some(NodeKind::Question | NodeKind::Interpretation)) {
+        out.push_str(&tr!("ctx.review_sources", ids = knowledge.join(", ")));
+    }
+    if !compare.is_empty() {
+        out.push_str(&tr!("ctx.review_compare", ids = compare.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")));
+    }
+    if !results.is_empty() {
+        out.push_str(&tr!("ctx.review_results", ids = results.join(", ")));
+    }
+    let Some(plan) = project.approved_plan().filter(|p| p.exploration()) else { return };
+    let Some(chain) = project.current_chain() else { return };
+    let Some(active) = plan.active(chain) else { return };
+    out.push_str(text("ctx.review_goals"));
+    let cycles = chain.cycles().nodes().iter()
+        .map(|c| (c.id().to_ref().to_string(), c)).collect::<std::collections::BTreeMap<_, _>>();
+    for item in &active.draft.items {
+        let mut latest = None;
+        let mut gap = None;
+        for link in plan.linked(&item.id) {
+            let Some(cycle) = cycles.get(&link.cycle_ref) else { continue };
+            for node in cycle.steps().nodes().iter().filter(|n| n.kind == NodeKind::Analysis) {
+                let Some(report) = node.report.as_ref() else { continue };
+                let solved = report.get("problem_solved").unwrap_or("?");
+                let met = report.get("success_condition_met").unwrap_or("?");
+                let label = format!("r{} {} [{solved}/{met}]", link.revision, link.cycle_ref);
+                let missing = report.get("unverified").unwrap_or("?");
+                let scope = report.get("against_item").unwrap_or("?");
+                if solved != "true" || met != "true" || !missing.trim().eq_ignore_ascii_case("none")
+                    || !scope.trim().eq_ignore_ascii_case("same") {
+                    gap = Some(format!("{label} unverified={} · against_item={}",
+                        review_excerpt(missing), review_excerpt(scope)));
+                }
+                latest = Some(label);
+            }
+        }
+        out.push_str(&tr!("ctx.review_item", id = item.id, target = review_excerpt(&item.done_when),
+            latest = latest.as_deref().unwrap_or("—"), gap = gap.as_deref().unwrap_or("—")));
+    }
+}
+
+#[cfg(feature = "self-model")]
+fn review_excerpt(value: &str) -> String {
+    let mut chars = value.chars();
+    let mut excerpt: String = chars.by_ref().take(240).collect();
+    if chars.next().is_some() { excerpt.push('…'); }
+    indent_more(&excerpt)
+}
+
 /// The self part of an open receipt (decided 2026-12-15). A Define or Hypothesis decides what to check
 /// or change, so it shows every long-term item as recorded — which bear on it is the model's call, no
 /// score picks them. An Outcome asks which rules its result bore out or went against.
@@ -841,7 +933,7 @@ pub(crate) fn self_open(project: &Project, kind: crate::NodeKind) -> Option<Stri
     use crate::self_model::{MemoryForm, Tier};
     let record = project.current_existence().journey().self_record()?;
     let pool = record.pool();
-    match kind {
+    let mut receipt = match kind {
         crate::NodeKind::Define | crate::NodeKind::Hypothesis => {
             let long: Vec<_> = pool.iter().filter(|(_, tier)| **tier == Tier::Long).map(|(id, _)| *id).collect();
             let short = pool.iter().filter(|(_, tier)| **tier == Tier::Short)
@@ -865,7 +957,12 @@ pub(crate) fn self_open(project: &Project, kind: crate::NodeKind) -> Option<Stri
             rules.then(|| text("receipt.self_outcome_ask").to_owned())
         }
         _ => None,
+    }.unwrap_or_default();
+    if matches!(kind, crate::NodeKind::Define | crate::NodeKind::Hypothesis | crate::NodeKind::Analysis
+        | crate::NodeKind::Outcome | crate::NodeKind::Interpretation | crate::NodeKind::Question) {
+        write_review(&mut receipt, project, Some(kind));
     }
+    (!receipt.is_empty()).then_some(receipt)
 }
 
 /// The self part of a Step close receipt: short-term items held until a decision, or,
@@ -921,6 +1018,7 @@ fn write_self(out: &mut String, project: &Project) {
         out.push_str(&tr!("ctx.self_released", count = released));
     }
     let answer = short.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+    write_review(out, project, None);
     out.push_str(&tr!("ctx.self_how", short = if answer.is_empty() { "-".to_owned() } else { answer }));
 }
 

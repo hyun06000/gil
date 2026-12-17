@@ -7,7 +7,7 @@ export const PLATFORMS = {'darwin-arm64': {os: 'macos', arch: 'aarch64'}, 'linux
 export function compatibility(profile = 'default') {
   assert.ok(PROFILES.includes(profile), 'unknown runtime profile');
   // The product build READS up to 11; its starts WRITE 10 (tracked scope) or 9 (image reports). See startKinds().
-  const storageMax = profile === 'product' ? 11 : ['approved-plan','exploration-flow'].includes(profile) ? 7 : profile === 'default' ? 4 : 5;
+  const storageMax = profile === 'product' ? 11 : profile === 'exploration-flow' ? 13 : profile === 'approved-plan' ? 7 : profile === 'default' ? 4 : 5;
   return {protocol:{min:1,max:1}, action_surface:{min:profile==='default'?1:2,max:profile==='default'?1:2},
     storage_format:{min:4,max:storageMax},
     monitor_view_schema:{min:1,max:1}, node_detail_schema:{min:1,max:1}};
@@ -22,9 +22,8 @@ export function cargoFeatures(profile) {
   compatibility(profile);
   return {default: 'product-safety', 'visual-authoring': 'visual-authoring,product-safety',
     'approved-plan': 'approved-plan,visual-authoring,product-safety',
-    // The Mac preview also holds the world-first add-on (Survey and Explore before the plan); a
-    // project takes it only when the user chooses it at start, so ordinary starts are unchanged.
-    'exploration-flow': 'exploration-flow,world-cycles,visual-authoring,product-safety',
+    // Both preview archives begin with Survey and keep Self in new projects.
+    'exploration-flow': 'exploration-flow,world-cycles,visual-authoring,product-safety,self-model',
     product: 'tracking-policy,exploration-flow,visual-authoring,product-safety'}[profile];
 }
 // The exact `cargo` arguments of a packaged Core build. One list is both what is run and what the
@@ -46,7 +45,7 @@ export function checkCore(core, profile = 'default', platform = 'darwin-arm64') 
 export function developmentFeatures(profile) {
   compatibility(profile);
   return profile === 'product' ? ['tracking-policy', 'approved-plan', 'visual-authoring', 'exploration-flow']
-    : profile === 'exploration-flow' ? ['approved-plan', 'visual-authoring', 'exploration-flow', 'world-cycles'] : profile === 'default' ? [] : profile === 'approved-plan'
+    : profile === 'exploration-flow' ? ['approved-plan', 'visual-authoring', 'exploration-flow', 'world-cycles', 'self-model'] : profile === 'default' ? [] : profile === 'approved-plan'
     ? ['approved-plan', 'visual-authoring'] : ['visual-authoring'];
 }
 export function profileFromFeatures(features = []) {

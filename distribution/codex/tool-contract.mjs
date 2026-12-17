@@ -150,9 +150,32 @@ export function checkExplorationTools(tools, platform = process.platform) {
   }
 }
 
-// The Mac preview (`exploration-flow` profile) also carries the world-first add-on (`world-cycles`):
-// every new project begins with a Survey, and gil_start keeps an optional begin_with that only
-// names survey. Check that input exactly, set it aside, then check the unchanged exploration surface.
+// Both previews expose a Self update and two explicit format transition tools.
+export function checkSelfPreviewTools(tools, platform = process.platform) {
+  const extra = ['gil_format_transition_check', 'gil_format_transition_apply'];
+  for (const name of extra) {
+    const matches = tools.filter(t => t.name === name);
+    assert.equal(matches.length, 1, name);
+    const [tool] = matches;
+    assert.deepEqual(tool._meta.ui.visibility, ['model']);
+    assert.equal(tool.annotations.readOnlyHint, name === extra[0]);
+    assert.equal(tool.inputSchema.additionalProperties, false);
+    const fields = name === extra[0] ? ['project_root'] :
+      ['current_format','project_root','proposal_sha256','state_sha256','target_format','user_approved'];
+    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), fields);
+    assert.deepEqual([...tool.inputSchema.required].sort(), fields);
+  }
+  const rest = structuredClone(tools.filter(t => !extra.includes(t.name)));
+  const close = rest.find(t => t.name === 'gil_close').inputSchema;
+  assert.equal(close.properties.self.type, 'string');
+  assert.match(close.properties.self.description, /confirm/);
+  assert.ok(!close.required.includes('self'));
+  assert.equal(close.properties.unachieved_will.pattern, '^will:W[1-9][0-9]*$');
+  delete close.properties.self;
+  delete close.properties.unachieved_will;
+  checkWorldFirstExplorationTools(rest, platform);
+}
+
 export function checkWorldFirstExplorationTools(tools, platform = process.platform) {
   const starts = tools.filter(t => t.name === 'gil_start');
   assert.equal(starts.length, 1, 'missing/duplicate gil_start');

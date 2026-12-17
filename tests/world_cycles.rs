@@ -348,6 +348,20 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     ok(r.model("gil_close", json!({"report":good.replace("against_item: same", "against_item: 빈 값 행은 이 Define 이 묻지 않았다")})), "close analysis");
     finish(&mut r, c5, false, None);
     assert_eq!(r.experiments("R1"), vec![("cycle:C4".to_owned(), "failure".to_owned()), ("cycle:C5".to_owned(), "success".to_owned())]);
+    #[cfg(feature = "self-model")]
+    {
+        let before = r.context();
+        assert!(before.contains("cycle:C5 [true/true]"), "{before}");
+        assert!(before.contains("과거 검증 공백") && before.contains("against_item=빈 값 행은 이 Define 이 묻지 않았다"), "{before}");
+        // Rig::restart normally changes the approval policy to interactive.
+        let old = std::mem::replace(&mut r.c, Client::serve_with_env(&r.settings, UNATTENDED));
+        let (status, noise) = old.eof();
+        assert!(status.success() && noise.is_empty(), "{noise:?}");
+        // Reconnection adds a separate closing reminder. Compare the review itself.
+        let review = |s: &str| s.lines().filter(|line| line.contains("과거 검증 공백"))
+            .map(str::to_owned).collect::<Vec<_>>();
+        assert_eq!(review(&r.context()), review(&before));
+    }
     // A later proposal may leave out scope and items: the approved ones are kept, so the call is
     // read as a proposal and refused only for where it stands (no Synthesis is open here).
     let kept = refused(r.model("gil_plan_propose", json!({"draft":{"synthesis":{"statement":"닫는다","basis_refs":"step:C3/S1","exploration_checklist":"R1"}}})), "a proposal outside a Synthesis");
