@@ -1035,7 +1035,12 @@ fn close_cycle(ctx: &Invocation<'_>, session: &mut Session) -> Result<String, St
         with_help(&Refusal::Session(&err), said)
     })?;
     write(&session)?;
-    Ok(closed_cycle(session, &closed))
+    let receipt = closed_cycle(session, &closed);
+    #[cfg(feature = "self-model")]
+    if kind == CycleKind::Experiment && let Some(review) = crate::context::closing_review(session.project()) {
+        return Ok(format!("{receipt}\n{review}"));
+    }
+    Ok(receipt)
 }
 
 /// `gil restore` — **명령 실행 자체가 복원 의사다.**

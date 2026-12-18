@@ -620,3 +620,20 @@ new:
     assert!(!after.contains("knowledge:K3 @"), "{after}");
     assert!(!after.contains("수치 표현이 다르다") && !after.contains("knowledge:K1"));
 }
+
+#[test]
+fn matching_measurements_across_files_are_candidates_not_revisions() {
+    let (root, mut session) = setup("cross-file-review");
+    std::fs::write(root.join("a.txt"), "batch7 peak=3 Hz").unwrap();
+    std::fs::write(root.join("b.txt"), "batch7 peak=30 Hz, batch8 peak=4 Hz").unwrap();
+    session.close_step_with_self(verify_report("a.txt"), None, &update(r#"
+new:
+  - {kind: knowledge, text: 'batch7 peak=3 Hz', source: {path: a.txt, at: L1}}
+  - {kind: knowledge, text: 'batch7 peak=30 Hz', source: {path: b.txt, at: L1}}
+  - {kind: knowledge, text: 'batch8 peak=4 Hz', source: {path: b.txt, at: L1}}
+"#)).unwrap();
+    let context = gil::context(session.project());
+    let line = context.lines().find(|s| s.contains("출처 간 대조")).expect("compare separate observations");
+    assert!(line.contains("knowledge:K1") && line.contains("knowledge:K2") && !line.contains("knowledge:K3"));
+    assert_eq!(context, gil::context(session.project()));
+}

@@ -833,6 +833,36 @@ fn self_line(record: &crate::self_model::SelfRecord, id: crate::self_model::Item
     format!("  {}{kind} ({source}{confirmed}) {when}{}\n", item.id, indent_more(&item.text))
 }
 
+/// Compare scalar claims without losing numbers in subject identifiers. Keep units,
+/// population and qualifiers. Ambiguous comparisons are prompts, never verdicts.
+#[cfg(feature = "self-model")]
+fn scalar_frame(claim: &str) -> Option<(String, &str)> {
+    static NUMBER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+        regex::Regex::new(r"(?:^|[\s=:<>])([-+]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)").unwrap());
+    let mut numbers = NUMBER.captures_iter(claim);
+    let value = numbers.next()?.get(1)?;
+    if numbers.next().is_some() { return None; }
+    let prefix = claim[..value.start()].trim_end_matches([' ', ':', '=']);
+    if !prefix.chars().any(char::is_alphabetic) { return None; }
+    let suffix = claim[value.end()..].trim().trim_end_matches('.');
+    Some((format!("{prefix} = # {suffix}"), value.as_str()))
+}
+
+#[cfg(feature = "self-model")]
+pub(crate) fn closing_review(project: &Project) -> Option<String> {
+    project.current_existence().journey().self_record()?;
+    let chain = project.current_chain().filter(|c| !c.is_closed() && !c.awaiting_report())?;
+    let state = project.approved_plan().filter(|s| s.exploration())?;
+    state.active(chain)?;
+    // Use the exact success predicate used when accepting a closing proposal.
+    let missing = project.unsolved_items().into_iter().map(|(item, _)| item.id).collect::<Vec<_>>();
+    Some(if missing.is_empty() {
+        text("ctx.review_covered").to_owned()
+    } else {
+        tr!("ctx.review_needed", ids = missing.join(", "))
+    })
+}
+
 // Rebuild from the active Chain on every read. Keep the latest recorded gap even if a
 // later local check succeeds. Only a person can settle the requirement at Closing.
 #[cfg(feature = "self-model")]
@@ -843,6 +873,8 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     let world = project.world_snapshot();
     let mut knowledge = Vec::new();
     let mut numeric = Vec::new();
+    let mut scalars = std::collections::BTreeMap::new();
+    let mut cross = std::collections::BTreeSet::new();
     // Narrow candidate detector. Matching sentence frames and file coordinates can
     // surface a changed count, but cannot establish equivalence of the two inputs.
     let mut observations = std::collections::BTreeMap::new();
@@ -865,6 +897,13 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
                 // One observation is enough to warrant a check. A second matching
                 // observation, promotion or a new Snapshot cannot certify it.
                 numeric.push(format!("{id} @ {}", item.source));
+                for claim in item.text.split([';', '\n']) {
+                    if let Some((frame, value)) = scalar_frame(claim.trim())
+                        && let Some((other, previous, source)) = scalars.insert(frame, (id, value, &item.source))
+                        && other != id && source != &item.source && previous != value {
+                        cross.extend([other, id]);
+                    }
+                }
                 let frame = item.text.trim().split(|c: char| c.is_ascii_digit() || matches!(c, '+' | '-' | '.'))
                     .filter(|part| !part.is_empty()).collect::<Vec<_>>();
                 let key = (path, at.as_ref().map(|r| (r.first, r.last)), frame);
@@ -887,6 +926,9 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     if !numeric.is_empty() && matches!(kind, None | Some(NodeKind::Define | NodeKind::Hypothesis
         | NodeKind::Verify | NodeKind::Synthesis)) {
         out.push_str(&tr!("ctx.review_numeric", ids = numeric.join(", ")));
+    }
+    if !cross.is_empty() {
+        out.push_str(&tr!("ctx.review_cross", ids = cross.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")));
     }
     if !compare.is_empty() {
         out.push_str(&tr!("ctx.review_compare", ids = compare.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")));
@@ -911,6 +953,7 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
                 criteria = indent_more(&active.draft.scope.success_criteria)));
         }
     }
+    if let Some(review) = closing_review(project) { out.push_str(&review); }
     out.push_str(text("ctx.review_goals"));
     let cycles = chain.cycles().nodes().iter()
         .map(|c| (c.id().to_ref().to_string(), c)).collect::<std::collections::BTreeMap<_, _>>();

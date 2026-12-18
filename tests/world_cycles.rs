@@ -351,6 +351,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     #[cfg(feature = "self-model")]
     {
         let before = r.context();
+        assert!(before.contains("성공 종료 전 직접 검증 필요") && before.contains("R1"), "{before}");
         assert!(before.contains("최초 승인 r1") && before.contains("항목마다 파일 증거가 남는다"), "{before}");
         assert!(before.contains("원래 요구 R1") && before.contains("항목 R1을 합성 자료로 확인한다"), "{before}");
         assert!(before.contains("cycle:C5 [true/true]"), "{before}");
