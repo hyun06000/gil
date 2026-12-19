@@ -1525,6 +1525,7 @@
   "cmd.self.parse_mcp": "Report validation may still be pending. In gil_close send self as one YAML string beside report. Merge duplicate keys into a single list, e.g. manage: {confirm: [{id: memory:M1, by: this}, {id: memory:M2, by: this}]}. Use actual ids. Nothing closed.",
   "ctx.review_sources": "Review held observations {ids}. * marks another Snapshot, which may have identical inputs. Before relying on a pivotal result, check its cited lines and repeat on the original input with an independent method. On conflict preserve both sources and revise only after resolving it.\n",
   "ctx.review_results": "Latest rule evidence {ids}. Do not confirm that result again. A new decision needs independent evidence.\n",
+  "ctx.review_dependencies": "Steps citing changed or conflicting observations {refs}. Check which decisions depended on them and retest from the original inputs.\n",
   "ctx.review_cross": "Cross-source review {ids}. Check the original versions, units, input conversion, boundary cases and dependent conclusions before resolving different values.\n",
   "ctx.review_needed": "Direct checks still needed before success · {ids}. Run feasible checks first. Use the existing process for failure or scope changes.\n",
   "ctx.review_covered": "Each item has a matching success record. Correctness remains a separate question. Review previous assessments and ask only for a new judgment at the required closing Interview.\n",

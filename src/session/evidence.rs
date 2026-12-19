@@ -120,7 +120,7 @@ impl ProjectSession {
     }
 
     /// These references are structural facts, not invented learning or retrospective reports.
-    pub(super) fn link_learning(&self, mut report: Report) -> Result<Report, SessionError> {
+    pub(super) fn link_learning(&self, mut report: Report, _ending_unachieved: bool) -> Result<Report, SessionError> {
         let cycle = self.project.current_cycle();
         let Some(here) = cycle.step_now_open() else { return Ok(report); };
         let node = cycle.steps().node(here).expect("open step");
@@ -451,7 +451,10 @@ impl ProjectSession {
                     let any = |answer: &str| ANSWERS.iter().any(|field| plain(analysis.get(field)) == Some(answer));
                     match report.get("verdict") {
                         Some("success") if any("false") || any("unknown") => return Err(refused(crate::locale::text("evidence.success_needs_yes"))),
-                        Some("failure") if !any("false") && any("unknown") => return Err(refused(crate::locale::text("evidence.failure_needs_false"))),
+                        // E8 also covers a Will ended by this very close. The attempt failed,
+                        // while the unobserved scientific result remains unknown.
+                        Some("failure") if !any("false") && any("unknown") && !_ending_unachieved
+                            && self.project.unachieved_in(cycle.id().to_ref()).is_none() => return Err(refused(crate::locale::text("evidence.failure_needs_false"))),
                         Some(crate::rules::INCONCLUSIVE) if any("false") || !any("unknown") => return Err(refused(crate::locale::text("evidence.inconclusive_needs_unknown"))),
                         _ => {}
                     }

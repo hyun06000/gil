@@ -936,6 +936,31 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     if !results.is_empty() {
         out.push_str(&tr!("ctx.review_results", ids = results.join(", ")));
     }
+    // Reconstruct citation candidates, never infer a causal link from a mention.
+    // Do not bring back the text of a released item.
+    if let Some(chain) = project.current_chain() {
+        static REF: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+            regex::Regex::new(r"\bknowledge:K[0-9]+\b").unwrap());
+        let mut affected = std::collections::BTreeSet::new();
+        for cycle in chain.cycles().nodes() {
+            for node in cycle.steps().nodes() {
+                let Some(report) = &node.report else { continue };
+                for field in ["hypothesis", "rationale", "interpretation", "lesson", "statement"] {
+                    let Some(value) = report.get(field) else { continue };
+                    for reference in REF.find_iter(value) {
+                        let Some(id) = crate::self_model::ItemId::parse(reference.as_str()) else { continue };
+                        let Some(tier) = pool.get(&id) else { continue };
+                        if !tier.is_held() || cross.contains(&id) || compare.contains(&id) {
+                            affected.insert(format!("{id} → {}", cycle.step_ref(node.id)));
+                        }
+                    }
+                }
+            }
+        }
+        if !affected.is_empty() {
+            out.push_str(&tr!("ctx.review_dependencies", refs = affected.into_iter().collect::<Vec<_>>().join(", ")));
+        }
+    }
     let Some(plan) = project.approved_plan().filter(|p| p.exploration()) else { return };
     let Some(chain) = project.current_chain() else { return };
     let Some(active) = plan.active(chain) else { return };

@@ -637,3 +637,22 @@ new:
     assert!(line.contains("knowledge:K1") && line.contains("knowledge:K2") && !line.contains("knowledge:K3"));
     assert_eq!(context, gil::context(session.project()));
 }
+
+#[test]
+fn changed_knowledge_points_to_the_citing_step_after_reload() {
+    let (root, mut session) = setup("dependency-review");
+    std::fs::write(root.join("run.txt"), "estimate 3\nrecount 2\n").unwrap();
+    session.close_step_with_self(verify_report("run.txt"), None, &update(
+        "new: [{kind: knowledge, text: estimate, source: {path: run.txt, at: L1}}]")).unwrap();
+    open(session.project_mut(), NodeKind::Analysis);
+    session.commit().unwrap();
+    let report = common::full_report(&common::spec(), CycleKind::Experiment, NodeKind::Analysis)
+        .with("interpretation", "Based on knowledge:K1, not knowledge:K10");
+    session.close_step_with_self(report, None, &update(
+        "manage: {revise: [{id: K1, text: recount, source: {path: run.txt, at: L2}}]}")).unwrap();
+    session.commit().unwrap();
+    drop(session);
+    let session = ProjectSession::open(common::spec(), root.join(gil::STATE_PATH)).unwrap();
+    let context = gil::context(session.project());
+    assert!(context.contains("knowledge:K1 → step:C") && !context.contains("knowledge:K10 →"), "{context}");
+}

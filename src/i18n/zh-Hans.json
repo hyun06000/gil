@@ -1525,6 +1525,7 @@
   "cmd.self.parse_mcp": "Report 可能尚未检查。在 gil_close 中将 self 作为一个 YAML 字符串与 report 并列发送。相同的键合并为一个列表，例如 manage: {confirm: [{id: memory:M1, by: this}, {id: memory:M2, by: this}]}。使用实际 ID。尚未关闭。",
   "ctx.review_sources": "保留的观测 {ids}。* 表示其他 Snapshot，输入可能相同。使用关键值前核对引用行，用原始输入和独立方法复核。如有冲突，保留双方证据，查明原因后修正。\n",
   "ctx.review_results": "各规则最近的依据 {ids}。勿重复确认同一结果。新判断需独立证据。\n",
+  "ctx.review_dependencies": "引用已更改或冲突知识的步骤 {refs}。检查受影响的判断并用原始输入重新验证。\n",
   "ctx.review_cross": "跨来源核对 {ids}。复查原始版本、单位、输入转换、边界情况和相关结论。\n",
   "ctx.review_needed": "成功结束前仍需直接验证 · {ids}。先执行可行的检查。按原流程处理失败或范围变更。\n",
   "ctx.review_covered": "所有项目均有同范围成功记录。正确性仍需另行确认。必需的结束访谈应参考已有评价，只询问新判断。\n",
