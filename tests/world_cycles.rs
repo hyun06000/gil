@@ -146,6 +146,11 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let report = "execution: data/dates.csv 를 읽고 형식을 셌다\nresult: 두 형식이 섞여 있다\ncommand: cat data/dates.csv\nobserved: 2026-01-02 와 02/01/2026\nevidence_files: evidence/C2-look.md\n";
     let touched = refused(r.c.call("gil_close", verify_args(&r.root, &verify, report)), "an Explore that changed the world");
     assert!(everything(&touched).contains("data/dates.csv"), "{touched}");
+    let mut disguised = verify_args(&r.root, &verify, report);
+    disguised["report"] = json!({"execution":"read input","result":"two dates","observed":"two dates",
+        "command":"cat data/dates.csv","evidence_files":["evidence/C2-look.md","data/dates.csv"]});
+    let protected = refused(r.c.call("gil_close", disguised), "declaring an input as evidence cannot authorize overwrite");
+    assert!(everything(&protected).contains("data/dates.csv") && everything(&protected).contains("Explore"), "{protected}");
     assert_eq!(fs::read_to_string(r.root.join("data/dates.csv")).unwrap(), "id,date\n1,2026-01-02\n", "nothing is put back");
     r.write("data/dates.csv", "id,date\n1,2026-01-02\n2,02/01/2026\n");
     ok(r.c.call("gil_close", verify_args(&r.root, &verify, report)), "close explore verify");
@@ -228,6 +233,9 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
         ok(r.model("gil_close", json!({"report":report})), kind);
     }
     let opened = ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    assert!(!everything(&opened).contains("Monitor 버튼") && !everything(&opened).contains("gil_await_user"), "{opened}");
+    let hint = everything(&ok(r.model("gil_context", json!({})), "first Synthesis context"));
+    assert!(hint.contains("첫 계획") && hint.contains("chain_verdict"), "{hint}");
     let synthesis = step_ref(&opened, "synthesis");
     ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[])})), "propose after the world was read");
     let review = ok(r.model("gil_unattended_review", json!({})), "runner review");

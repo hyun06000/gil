@@ -76,6 +76,18 @@ impl ProjectSession {
         // declared evidence and nothing else. Nothing is put back; the model moves or removes
         // what it wrote and closes again.
         if self.project.current_cycle().kind() == CycleKind::Explore {
+            // Declaring an input as evidence does not authorize overwriting it.
+            // Reuse evidence created during this Explore, never a file it started with.
+            let entry = self.project.current_cycle().entry_snapshot();
+            let manifest = self.project.world_manifest(entry)
+                .ok_or(SessionError::UnknownWorld { world: entry })?;
+            let original = objects.read_manifest(manifest)
+                .map_err(|e| SessionError::Manifest { world: entry, said: e.to_string() })?;
+            for path in original.paths() {
+                if before.get(path) != found.get(path) && declared_paths.contains(&path.to_string()) {
+                    return Err(refused(crate::tr!("evidence.explore_input", path = path)));
+                }
+            }
             let mut changed: Vec<String> = found.paths().filter(|path| before.get(path) != found.get(path))
                 .chain(before.paths().filter(|path| found.get(path).is_none()))
                 .map(ToString::to_string)

@@ -204,6 +204,19 @@ const MONITOR_WAITS: [&str; 2] = ["guide.plan.waiting", "ctx.plan.waiting"];
 fn without_monitor_waits(said: &str) -> String {
     let mut out = said.to_owned();
     for locale in crate::locale::Locale::ALL {
+        // Static guidance embedded in an opened Synthesis and a refused plan close
+        // also names desktop buttons and a tool absent from the unattended catalog.
+        for (desktop, runner) in [
+            ("guide.opened.synthesis", "guide.runner.synthesis"),
+            ("guide.refused.plan_close", "guide.runner.plan_close"),
+            ("spec:사람이 이 제안을 승인했다 — 다음 자리는 판정(outcome)뿐이다", "guide.runner.approved"),
+            ("spec:사람이 승인하지 않았다 — 왜 아닌지 다시 묻는다(question)", "guide.runner.changes"),
+        ] {
+            let original = crate::locale::text_in(locale, desktop).trim();
+            if !original.is_empty() && out.contains(original) {
+                out = out.replace(original, crate::locale::text_in(locale, runner));
+            }
+        }
         for key in MONITOR_WAITS {
             let template = crate::locale::text_in(locale, key).trim();
             if template.is_empty() { continue; }
@@ -450,6 +463,18 @@ pub(super) fn catalog(tools: &[Tool]) -> Vec<Tool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unattended_synthesis_uses_the_recorded_decision() {
+        for locale in crate::locale::Locale::ALL {
+            for key in ["guide.opened.synthesis", "guide.refused.plan_close"] {
+                let original = crate::locale::text_in(locale, key);
+                let receipt = without_monitor_waits(original);
+                assert!(receipt.contains("gil_plan_read") && !receipt.contains("gil_await_user")
+                    && !receipt.contains("Monitor"), "{receipt}");
+            }
+        }
+    }
 
     /// The guidance says what the product does now: a restore keeps what it took away, an out-of-date
     /// whole check is named in untried, and a Define is not a copy of its item (2026-11-30).

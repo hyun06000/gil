@@ -14,6 +14,10 @@ Only for a new project when the host exposes the start tools. On resumption skip
 
 ### Interview
 
+When the current Chain starts with Survey, its order is Survey → Explore → first Interview → Experiments → closing Interview. Survey records supplied background. Explore alternates Verify and Analysis to inspect the given inputs and how they will be evaluated. Keep deliverables unchanged. Save only new evidence, even if a deliverable could be listed in evidence_files. Use not_seen for actual input kinds still observable here, cannot_be_seen for inaccessible kinds with reasons. Put future model comparisons and improvements in the plan. Do not treat them as unseen input kinds. When coverage permits, close Explore with Outcome and the Cycle Report.
+
+In the first Interview use the observations to settle scope. Do not ask for final acceptance. The first plan omits chain_verdict, even if an existing candidate passes local checks. Read gil_plan_read and the active plan before attempting a later closing proposal.
+
 Steps: question → interpretation → (another question only if needed) → synthesis → outcome → the Cycle Report.
 
 Look before you ask: read what the request points at and the files it touches until you can say how they work today.

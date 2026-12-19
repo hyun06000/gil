@@ -363,7 +363,9 @@ fn plan_next_call(project: &Project, kind: NodeKind) -> Option<String> {
                 // 탐색 계약의 제안은 실행 순서가 아니라 승인받을 요구다. 입력 모양은 같다.
                 let brief = if plan.exploration() { text("guide.propose_requirements") } else { text("guide.propose_brief") };
                 // After executed Experiments this proposal may be the one that closes the Chain.
-                let closing = if project.cycles().has_closed_experiment() { format!(" {}", text("guide.closing_proposal")) } else { String::new() };
+                let closing = if plan.exploration() && project.current_chain().is_some_and(|c| plan.active(c).is_none()) {
+                    format!(" {}", text("ctx.plan.first_proposal"))
+                } else if project.cycles().has_closed_experiment() { format!(" {}", text("guide.closing_proposal")) } else { String::new() };
                 return Some(format!("{} {brief}{closing} {}", text("ctx.plan.synthesis_propose"), text("cycle.basis_refs_rules")));
             };
             // The exact proposal the receipt belongs to says whether it closes the Chain. An
@@ -919,6 +921,12 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
             && let Some(step) = confirmations.get(&id) {
             results.push(format!("{id} ← {step}"));
         }
+    }
+    if !pool.iter().any(|(id, tier)| id.is_knowledge() && tier.is_held())
+        && matches!(kind, Some(NodeKind::Analysis | NodeKind::Outcome))
+        && project.current_cycle().steps().nodes().iter().any(|node| node.kind == NodeKind::Verify
+            && node.report.as_ref().and_then(|r| r.get("result")).is_some_and(|s| s.chars().any(|c| c.is_ascii_digit()))) {
+        out.push_str(text("ctx.review_capture"));
     }
     if !knowledge.is_empty() && !matches!(kind, Some(NodeKind::Question | NodeKind::Interpretation)) {
         out.push_str(&tr!("ctx.review_sources", ids = knowledge.join(", ")));
