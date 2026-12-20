@@ -881,6 +881,49 @@ fn decision_citations_preserve_the_id_in_sentence_case() {
     assert_eq!(ids, ["knowledge:K2", "knowledge:K6"]);
 }
 
+// Follow explicit citations across cycles and local decision parents. A mention
+// or a graph edge suggests a review, never a verdict about the dependent claim.
+#[cfg(feature = "self-model")]
+#[derive(Default)]
+struct ReviewGraph {
+    children: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+}
+
+#[cfg(feature = "self-model")]
+impl ReviewGraph {
+    fn sources(&mut self, step: &str, parent: Option<String>, value: &str) {
+        static STEP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+            regex::Regex::new(r"\bstep:C[0-9]+/S[0-9]+\b").unwrap());
+        for source in parent.into_iter().chain(STEP.find_iter(value).map(|m| m.as_str().to_owned())) {
+            self.children.entry(source).or_default().insert(step.to_owned());
+        }
+    }
+
+    fn downstream(&self, roots: &std::collections::BTreeSet<String>) -> std::collections::BTreeSet<String> {
+        let mut seen = roots.clone();
+        let mut todo: Vec<_> = roots.iter().collect();
+        while let Some(step) = todo.pop() {
+            for child in self.children.get(step).into_iter().flatten() {
+                if seen.insert(child.clone()) { todo.push(child); }
+            }
+        }
+        seen.retain(|s| !roots.contains(s));
+        seen
+    }
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn review_reaches_upper_decisions_once_across_a_cycle() {
+    let mut graph = ReviewGraph::default();
+    graph.sources("step:C1/S2", Some("step:C1/S1".into()), "");
+    graph.sources("step:C2/S1", None, "based on step:C1/S2 and step:C1/S2");
+    graph.sources("step:C1/S2", None, "step:C2/S1");
+    graph.sources("step:C3/S1", None, "xstep:C1/S1 step:C1/S1x");
+    let result = graph.downstream(&["step:C1/S1".to_owned()].into());
+    assert_eq!(result, ["step:C1/S2".to_owned(), "step:C2/S1".to_owned()].into());
+}
+
 // Rebuild from the active Chain on every read. Keep the latest recorded gap even if a
 // later local check succeeds. Only a person can settle the requirement at Closing.
 #[cfg(feature = "self-model")]
@@ -963,20 +1006,39 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     // Reconstruct citation candidates, never infer a causal link from a mention.
     // Do not bring back the text of a released item.
     if let Some(chain) = project.current_chain() {
-        let mut affected = std::collections::BTreeSet::new();
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut graph = ReviewGraph::default();
+        let mut steps = BTreeSet::new();
+        let mut roots = BTreeMap::<_, BTreeSet<String>>::new();
+        let mut affected = BTreeSet::new();
         for cycle in chain.cycles().nodes() {
             for node in cycle.steps().nodes() {
                 let Some(report) = &node.report else { continue };
-                for field in ["hypothesis", "rationale", "guardrail", "other_ways", "switch_when",
-                    "hypothesis_fit", "interpretation", "guardrail_triggered", "lesson", "statement"] {
+                let step = cycle.step_ref(node.id).to_string();
+                steps.insert(step.clone());
+                if !matches!(node.kind, NodeKind::Interpretation | NodeKind::Analysis |
+                    NodeKind::Hypothesis | NodeKind::Outcome | NodeKind::Synthesis) { continue; }
+                graph.sources(&step, node.parent.map(|n| cycle.step_ref(n).to_string()), "");
+                for field in report.field_names() {
                     let Some(value) = report.get(field) else { continue };
+                    graph.sources(&step, None, value);
                     for id in knowledge_mentions(value) {
-                        let Some(tier) = pool.get(&id) else { continue };
-                        if !tier.is_held() || cross.contains(&id) || compare.contains(&id) {
-                            affected.insert(format!("{id} → {}", cycle.step_ref(node.id)));
-                        }
+                        roots.entry(id).or_default().insert(step.clone());
                     }
                 }
+            }
+        }
+        for item in record.items() {
+            let id = item.id;
+            if !matches!(id, crate::self_model::ItemId::Knowledge(_)) { continue; }
+            let Some(tier) = pool.get(&id) else { continue };
+            if tier.is_held() && !cross.contains(&id) && !compare.contains(&id) { continue; }
+            let mut direct = roots.remove(&id).unwrap_or_default();
+            for step in &direct { affected.insert(format!("{id} → {step}")); }
+            let formed = item.formed_at.to_string();
+            if steps.contains(&formed) { direct.insert(formed.clone()); }
+            for step in graph.downstream(&direct) {
+                affected.insert(format!("{formed} ⇢ {step}"));
             }
         }
         if !affected.is_empty() {
