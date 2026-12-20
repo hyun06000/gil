@@ -1542,6 +1542,8 @@
   "ctx.review_original": "首次核准 r{revision} · 目標 {goal} · 成功條件 {criteria}。與目前計畫核對，結束時說明替代指標的限制。不要自動恢復舊要求。\n",
   "ctx.review_request": "原始要求 {id} · {request}\n",
   "ctx.review_current": "目前核准 r{revision} · 目標 {goal} · 成功條件 {criteria}\n",
+  "ctx.review_concern": "  以往注意事項 {step} · {note}\n",
+  "ctx.review_rival": "  檢查是否已滿足切換條件。若存在多種解釋，用預測不同的觀測來比較。共享前提的檢驗結果一致也無法驗證該前提。記錄仍存的歧義。\n",
   "ctx.review_item": "  {id} · {target} · 最近 {latest} · 歷史驗證缺口 {gap}\n",
   "receipt.self_pending": "短期項目: {ids}。透過 gil_context 查看來源，只引用影響判斷的 ID 並說明原因。\n",
   "receipt.self_verify": "將可重用的觀測值、單位和條件寫入追蹤中的證據檔案。關閉時記錄為 Knowledge，引用實際路徑和行號 (at: L1-L3)。僅儲存檔案不會登記知識。\n",

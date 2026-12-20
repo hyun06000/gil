@@ -1542,6 +1542,8 @@
   "ctx.review_original": "First approved r{revision} · goal {goal} · success criteria {criteria}. Compare with the active plan. Carry proxy limits to closing. Do not reinstate superseded requirements.\n",
   "ctx.review_request": "Original request {id} · {request}\n",
   "ctx.review_current": "Current approval r{revision} · goal {goal} · success criteria {criteria}\n",
+  "ctx.review_concern": "  Earlier guardrail report {step} · {note}\n",
+  "ctx.review_rival": "  Did the switch condition occur? If explanations compete, test a prediction on which they differ. Agreement under a shared assumption leaves that assumption untested. Record any remaining ambiguity.\n",
   "ctx.review_item": "  {id} · {target} · latest {latest} · historical gap {gap}\n",
   "receipt.self_pending": "Provisional items: {ids}. Read gil_context for sources. Cite only relevant ids and explain what they change.\n",
   "receipt.self_verify": "Save reusable measurements with units and conditions in tracked evidence. At close cite them as Knowledge (source path and text lines at: L1-L3). Evidence alone creates no Knowledge.\n",

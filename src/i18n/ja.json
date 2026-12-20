@@ -1542,6 +1542,8 @@
   "ctx.review_original": "初回承認 r{revision} · 目標 {goal} · 成功条件 {criteria}。現行計画と照合し、代替指標の限界を終了時にも示す。改訂前の要件は復活させない。\n",
   "ctx.review_request": "元の要求 {id} · {request}\n",
   "ctx.review_current": "現行承認 r{revision} · 目標 {goal} · 成功条件 {criteria}\n",
+  "ctx.review_concern": "  過去の注意事項 {step} · {note}\n",
+  "ctx.review_rival": "  切り替え条件が生じたか確認してください。説明が競合する場合は予測が分かれる観測で比較してください。共通の前提に基づく検査の一致では、その前提は検証できません。残る曖昧さを記録してください。\n",
   "ctx.review_item": "  {id} · {target} · 直近 {latest} · 過去の検証漏れ {gap}\n",
   "receipt.self_pending": "短期項目: {ids}。gil_context で出典を確認し、判断に影響した ID と理由だけを記す。\n",
   "receipt.self_verify": "再利用する測定値は単位と条件を添えて追跡中の証拠ファイルに保存する。閉じる時に Knowledge として実際のパスと行 (at: L1-L3) を引用する。ファイルだけでは登録されない。\n",

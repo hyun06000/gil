@@ -1542,6 +1542,8 @@
   "ctx.review_original": "首次批准 r{revision} · 目标 {goal} · 成功条件 {criteria}。与当前计划核对，结束时说明替代指标的局限。不要自动恢复旧要求。\n",
   "ctx.review_request": "原始要求 {id} · {request}\n",
   "ctx.review_current": "当前批准 r{revision} · 目标 {goal} · 成功条件 {criteria}\n",
+  "ctx.review_concern": "  以往注意事项 {step} · {note}\n",
+  "ctx.review_rival": "  检查是否已满足切换条件。若存在多种解释，用预测不同的观测来比较。共享前提的检验结果一致也无法验证该前提。记录仍存的歧义。\n",
   "ctx.review_item": "  {id} · {target} · 最近 {latest} · 历史验证缺口 {gap}\n",
   "receipt.self_pending": "短期项目: {ids}。通过 gil_context 查看来源，只引用影响判断的 ID 并说明原因。\n",
   "receipt.self_verify": "把可复用的观测值、单位和条件写入受跟踪的证据文件。关闭时记录为 Knowledge，引用实际路径和行号 (at: L1-L3)。仅保存文件不会登记知识。\n",

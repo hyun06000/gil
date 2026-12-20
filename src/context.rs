@@ -865,6 +865,22 @@ pub(crate) fn closing_review(project: &Project) -> Option<String> {
     })
 }
 
+// Prose may capitalize the kind at the start of a sentence. The wire format stays strict.
+#[cfg(feature = "self-model")]
+fn knowledge_mentions(value: &str) -> impl Iterator<Item = crate::self_model::ItemId> + '_ {
+    static REF: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+        regex::Regex::new(r"\b(?i:knowledge):(K[0-9]+)\b").unwrap());
+    REF.captures_iter(value).filter_map(|hit| crate::self_model::ItemId::parse(&hit[1]))
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn decision_citations_preserve_the_id_in_sentence_case() {
+    let ids: Vec<_> = knowledge_mentions("Knowledge:K2 and knowledge:K6. K1 xknowledge:K3 knowledge:K4x memory:M2")
+        .map(|id| id.to_string()).collect();
+    assert_eq!(ids, ["knowledge:K2", "knowledge:K6"]);
+}
+
 // Rebuild from the active Chain on every read. Keep the latest recorded gap even if a
 // later local check succeeds. Only a person can settle the requirement at Closing.
 #[cfg(feature = "self-model")]
@@ -947,16 +963,14 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     // Reconstruct citation candidates, never infer a causal link from a mention.
     // Do not bring back the text of a released item.
     if let Some(chain) = project.current_chain() {
-        static REF: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
-            regex::Regex::new(r"\bknowledge:K[0-9]+\b").unwrap());
         let mut affected = std::collections::BTreeSet::new();
         for cycle in chain.cycles().nodes() {
             for node in cycle.steps().nodes() {
                 let Some(report) = &node.report else { continue };
-                for field in ["hypothesis", "rationale", "interpretation", "lesson", "statement"] {
+                for field in ["hypothesis", "rationale", "guardrail", "other_ways", "switch_when",
+                    "hypothesis_fit", "interpretation", "guardrail_triggered", "lesson", "statement"] {
                     let Some(value) = report.get(field) else { continue };
-                    for reference in REF.find_iter(value) {
-                        let Some(id) = crate::self_model::ItemId::parse(reference.as_str()) else { continue };
+                    for id in knowledge_mentions(value) {
                         let Some(tier) = pool.get(&id) else { continue };
                         if !tier.is_held() || cross.contains(&id) || compare.contains(&id) {
                             affected.insert(format!("{id} → {}", cycle.step_ref(node.id)));
@@ -993,10 +1007,24 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     for item in &active.draft.items {
         let mut latest = None;
         let mut gap = None;
+        let mut concern = None;
+        let mut alternative = None;
+        let focused = project.current_plan_item().is_some_and(|current| current.id == item.id);
         for link in plan.linked(&item.id) {
             let Some(cycle) = cycles.get(&link.cycle_ref) else { continue };
-            for node in cycle.steps().nodes().iter().filter(|n| n.kind == NodeKind::Analysis) {
+            for node in cycle.steps().nodes() {
                 let Some(report) = node.report.as_ref() else { continue };
+                if node.kind == NodeKind::Hypothesis && alternative.is_none()
+                    && let (Some(other), Some(trigger)) = (report.get("other_ways"), report.get("switch_when")) {
+                    alternative = Some((cycle.step_ref(node.id), review_excerpt(other), review_excerpt(trigger)));
+                }
+                if node.kind != NodeKind::Analysis { continue; }
+                // A successful local check can still describe an unresolved interpretation.
+                // Surface the author's words as history, without changing the closing predicate.
+                if let Some(note) = report.get("guardrail_triggered")
+                    && !matches!(note.trim().to_ascii_lowercase().as_str(), "" | "no" | "false" | "none" | "없음") {
+                    concern = Some((cycle.step_ref(node.id), review_excerpt(note)));
+                }
                 let solved = report.get("problem_solved").unwrap_or("?");
                 let met = report.get("success_condition_met").unwrap_or("?");
                 let label = format!("r{} {} [{solved}/{met}]", link.revision, link.cycle_ref);
@@ -1012,6 +1040,16 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
         }
         out.push_str(&tr!("ctx.review_item", id = item.id, target = format!("{} → {}", indent_more(&item.question), indent_more(&item.done_when)),
             latest = latest.as_deref().unwrap_or("—"), gap = gap.as_deref().unwrap_or("—")));
+        let deciding = focused && matches!(kind, Some(NodeKind::Hypothesis | NodeKind::Analysis));
+        if let Some((step, note)) = &concern
+            && (deciding || matches!(kind, None | Some(NodeKind::Outcome | NodeKind::Interpretation | NodeKind::Synthesis))) {
+            out.push_str(&tr!("ctx.review_concern", step = step, note = note));
+        }
+        if (deciding || (kind.is_none() && (gap.is_some() || concern.is_some())))
+            && let Some((step, other, trigger)) = alternative {
+            out.push_str(&format!("  {step} · other_ways={other} · switch_when={trigger}\n"));
+            out.push_str(text("ctx.review_rival"));
+        }
     }
 }
 

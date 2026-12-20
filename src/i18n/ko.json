@@ -1542,6 +1542,8 @@
   "ctx.review_original": "최초 승인 r{revision} · 목표 {goal} · 성공 기준 {criteria}. 현재 계획과 대조하고 대리 지표로 확인할 수 없는 부분은 종료 시에도 명시한다. 개정 전 요구를 자동 복원하지 않는다.\n",
   "ctx.review_request": "원래 요구 {id} · {request}\n",
   "ctx.review_current": "현재 승인 r{revision} · 목표 {goal} · 성공 기준 {criteria}\n",
+  "ctx.review_concern": "  과거 주의사항 기록 {step} · {note}\n",
+  "ctx.review_rival": "  전환 조건이 발생했는지 확인하세요. 설명이 여럿이면 예측이 갈리는 관측으로 대조하세요. 같은 전제를 공유한 검사끼리 일치해도 그 전제는 검증되지 않습니다. 남은 모호성을 기록하세요.\n",
   "ctx.review_item": "  {id} · {target} · 최근 {latest} · 과거 검증 공백 {gap}\n",
   "receipt.self_pending": "단기 항목: {ids}. gil_context에서 출처를 확인하고 판단에 영향을 준 ID와 이유만 적는다.\n",
   "receipt.self_verify": "다시 쓸 관측값은 단위·조건과 함께 추적하는 증거 파일에 남긴다. 닫을 때 Knowledge로 기록하고 실제 source 경로와 줄(at: L1-L3)을 인용한다. 파일만으로는 지식이 등록되지 않는다.\n",

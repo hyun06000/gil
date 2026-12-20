@@ -303,6 +303,8 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     }
     let opened = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
     assert!(everything(&opened).contains("항목이 든 입력으로 돌린 확인은 없다") && everything(&opened).contains("on_arrival"), "{opened}");
+    #[cfg(feature = "self-model")]
+    assert!(everything(&opened).contains("하나라도 나오면 해석기로 옮긴다"), "{opened}");
     // The plan's own line is set beside the check, with the three things a check says of itself.
     assert!(everything(&opened).contains("needs_running") && everything(&opened).contains("started_or_replaced"), "{opened}");
     assert!(everything(&opened).contains("spread") && everything(&opened).contains("check_checked") && everything(&opened).contains("넘나들면"), "{opened}");
@@ -348,7 +350,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     verify(&mut r, c5);
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
     // What was named unverified does not become none over the same Verify.
-    let good = format!("{}started_or_replaced: none\n{own}", analysis_report(false));
+    let good = format!("{}started_or_replaced: none\n{own}", analysis_report(false).replace("guardrail_triggered: no", "guardrail_triggered: 두 설명이 같은 값을 예측한다"));
     let named = refused(r.model("gil_close", json!({"report":format!("{good}unverified: 빈 값 행은 보지 못했다\n")})), "true over something unverified");
     assert!(everything(&named).contains("unverified"), "{named}");
     let dropped = refused(r.model("gil_close", json!({"report":good})), "none over the same Verify after naming something unverified");
@@ -364,6 +366,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
         assert!(before.contains("원래 요구 R1") && before.contains("항목 R1을 합성 자료로 확인한다"), "{before}");
         assert!(before.contains("cycle:C5 [true/true]"), "{before}");
         assert!(before.contains("과거 검증 공백") && before.contains("against_item=빈 값 행은 이 Define 이 묻지 않았다"), "{before}");
+        assert!(before.contains("두 설명이 같은 값을 예측한다") && before.contains("하나라도 나오면 해석기로 옮긴다"), "{before}");
         // Rig::restart normally changes the approval policy to interactive.
         let old = std::mem::replace(&mut r.c, Client::serve_with_env(&r.settings, UNATTENDED));
         let (status, noise) = old.eof();
@@ -372,6 +375,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
         let review = |s: &str| s.lines().filter(|line| line.contains("과거 검증 공백"))
             .map(str::to_owned).collect::<Vec<_>>();
         assert_eq!(review(&r.context()), review(&before));
+        assert!(r.context().contains("두 설명이 같은 값을 예측한다"));
     }
     // A later proposal may leave out scope and items: the approved ones are kept, so the call is
     // read as a proposal and refused only for where it stands (no Synthesis is open here).
