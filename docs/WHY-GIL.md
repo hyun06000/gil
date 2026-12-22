@@ -52,9 +52,11 @@ In GIL, **Revisit** restores files to an earlier state. The failed attempt and t
 
 ## A promise I'm still working on
 
-My friend hasn't tried GIL yet. They work exclusively on Windows, and I'm still preparing the Windows release.
+At the time, my friend hadn't tried GIL. They worked exclusively on Windows, and I was still preparing the Windows release.
 
-In the meantime, I'd like to learn from your experience. If you have a problem you want to solve, even if you're unsure where to start, describe it in your own words. If an approach fails, try picking up the work the next day in a fresh session.
+GIL is now available for Windows 11 x64 in the [Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68).
+
+I'd like to learn from your experience. If you have a problem you want to solve, even if you're unsure where to start, describe it in your own words. If an approach fails, try picking up the work the next day in a fresh session.
 
 **Did you have to explain all over again why you gave up on yesterday's approach?**
 

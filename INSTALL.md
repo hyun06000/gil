@@ -7,10 +7,79 @@
 |---|---|
 | macOS Apple Silicon (M 계열) | **[Mac 시험판 설치 안내](distribution/codex/INSTALL.md)** — `0.2.1-preview.35`, Codex 플러그인 또는 Claude Desktop 직접 등록 |
 | Linux x86-64 (glibc 2.39 이상) | 아래 **Linux** 절 — `0.2.1-preview.35`, Codex 자동 등록 |
-| Windows | 별도 MSIX 앱으로 배포할 예정이다. 이 문서로 설치하지 않는다 |
-| Intel Mac, Linux ARM | 지원하지 않는다 |
+| Windows 11 x64 (빌드 22000 이상) | 아래 **Windows** 절 — [Microsoft Store의 gil-companion](https://apps.microsoft.com/detail/9PFWKW0PPZ68), Claude Desktop·Codex 직접 등록 |
+| Windows 10, Windows ARM64, Intel Mac, Linux ARM | 이 안내의 지원 범위 밖이다. 설치하지 않고 이유를 알린다 |
 
-Windows 사용자가 설치를 요청하면 Windows 판은 별도 앱으로 나올 예정이라 지금은 이 문서로 설치할 수 없다고 알리고 멈춘다.
+## Windows
+
+현재 사용자의 **Windows PowerShell**에서 진행한다. WSL 안의 Linux 설치로 대체하지 않는다.
+관리자 권한, 보안 설정 변경, 인증서 추가, `install.ps1`, GitHub의 이전 exe나 테스트 MSIX는 사용하지 않는다.
+
+### 1. 환경과 기존 설치 확인
+
+```powershell
+Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber, OSArchitecture
+Get-CimInstance Win32_Processor | Select-Object Architecture
+Get-AppxPackage -Name 'GIL.Dev' | Select-Object Name, Version
+Get-Command gil -All -ErrorAction SilentlyContinue | Select-Object CommandType, Source
+Get-AppxPackage -Name 'DavidSang-hyunPark.gil-companion' | Select-Object PackageFamilyName, Version, Architecture, SignatureKind, Status, IsDevelopmentMode
+```
+
+Windows 11 x64(CPU Architecture `9`)에서만 진행한다. `GIL.Dev`, `%LOCALAPPDATA%\Microsoft\WindowsApps\gil.exe` 이외의 `gil` 또는
+출처가 불명확한 기존 설치가 있으면 충돌을 알리고 중단한다. 기존 설치나 프로젝트는 삭제하지 않는다.
+이미 정상적인 Store 패키지가 있으면 설치를 건너뛰고 3단계로 간다.
+
+### 2. Store 패키지가 없을 때만 설치
+
+WinGet이 있으면 [Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68) 제품 ID로 설치한다.
+
+```powershell
+winget install --id 9PFWKW0PPZ68 --source msstore --disable-interactivity
+```
+
+WinGet이 없거나 동의·로그인 등으로 진행되지 않으면 사용자에게 위 Store 링크를 열어
+**gil-companion** 설치를 완료하도록 안내한다. 약관에 대신 동의하지 않는다.
+설치가 끝나면 1단계의 패키지 조회를 다시 실행한다. Store가 차단되어 있으면 사유를 알리고 멈춘다.
+
+### 3. 서명과 실행 별칭 확인 후 등록
+
+패키지 패밀리가 `DavidSang-hyunPark.gil-companion_vtaekm6pzhe1y`이고
+`X64 / Store / Ok / False`인지 확인한다. 누락·불일치 시 실행하지 않는다.
+아래 명령은 **한 줄씩** 실행한다. 별칭의 버전이 패키지와 일치하고 첫 `doctor`에서
+`binary: OK`와 `[store]`가 보여야 등록할 수 있다. 예를 들어 `0.3.6.0`은 `gil 0.3.6`이다.
+
+```powershell
+& "$env:LOCALAPPDATA\Microsoft\WindowsApps\gil.exe" --version
+& "$env:LOCALAPPDATA\Microsoft\WindowsApps\gil.exe" doctor
+```
+
+첫 검사에서 앱이 `MISSING`이면 미등록 상태로 종료 코드가 0이 아닐 수 있다. 이때는 아래 등록을 진행한다.
+`install`은 감지한 Claude Desktop과 Codex **모두**에 등록한다. 이미 필요한 등록이 모두 `OK`면 생략한다.
+한 앱만 변경하도록 요청받았고 다른 앱까지 변경될 수 있으면 그대로 진행하지 않는다.
+기존 등록 충돌이나 `STALE`·`ERROR`가 있으면 변경 전에 중단하고 원인을 알린다. 임의로 `--replace`를 쓰거나 설정 파일을 편집하지 않는다.
+
+```powershell
+& "$env:LOCALAPPDATA\Microsoft\WindowsApps\gil.exe" install
+```
+
+- Claude가 `PENDING`이면 사용자가 작업을 저장하고 트레이에서 Claude Desktop을 완전히 종료해야 한다.
+  도우미가 등록할 때까지 기다린다. 10분이 지나 시간 초과됐다면 Claude를 닫은 채 `install`을 다시 실행한다.
+- `NOT_INSTALLED`는 해당 앱의 설정 폴더가 없다는 뜻이다. 사용할 앱이면 한 번 실행하고 완전히 종료한 뒤 다시 등록한다.
+  쓰지 않는 앱은 건너뛴다.
+
+### 4. 등록 결과와 실제 연결 구분
+
+```powershell
+& "$env:LOCALAPPDATA\Microsoft\WindowsApps\gil.exe" doctor
+```
+
+`binary: OK … [store]`와 사용할 앱별 `OK`를 확인한다. `MISSING`이나 대기·오류 상태는 등록 완료로 보고하지 않는다.
+앱을 다시 시작하고 새 대화에서 `gil_help`를 `{}`로 호출해야 실제 MCP 연결을 확인할 수 있다.
+설치 확인을 위해 프로젝트를 만들지 않는다. Monitor 표시는 사용자가 화면에서 따로 확인한다.
+설정 내용이나 개인 경로를 노출하지 않고 버전·등록 결과·남은 단계를 알린 뒤 여기서 끝낸다.
+
+## Mac·Linux 시험판 공통 사항
+
 Mac 설치 안내에는 고정 다운로드 주소,
 파일 무결성 확인 값(SHA-256), 기존 설치 교체·이전 버전 복구·실패 대응을 함께 둔다.
 새 시험판에서는 실패한 시도를 닫은 뒤 모델이 `gil_revisit`으로 직접 되돌아가며 사람의 승인을 기다리지 않는다.
