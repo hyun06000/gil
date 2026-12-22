@@ -51,13 +51,12 @@ macOS preview.25부터는 실제 MCP가 실행하는 Core의 `--version`, MCP in
 이번 판의 정확한 CLI 출력은 `gil 0.2.1-preview.35`이며 MCP·probe 버전은 `0.2.1-preview.35`다.
 preview.24와 그 이전 판은 수정 전이므로 `gil 0.1.0`을 출력할 수 있다.
 이는 Cargo 패키지 버전이며 **그 한 줄만으로 설치 실패나 구버전이라고 단정하지 않는다.**
-구형 Windows owner.14 이하는 같은 구형 확인 절차를 따른다. 현재 Windows 단일 실행 파일 채널은
-별도의 [루트 설치 안내](../../INSTALL.md)를 따른다.
+Windows 11 x64는 [Microsoft Store 설치 안내](../windows/INSTALL.md)를 따른다.
 
 설치 Agent는 PATH의 임의 `gil` 대신 공식 설치 응답·manifest 또는 직접 MCP 등록에서 확인한
 실행 파일을 검사한다. macOS는 공개 archive의 크기·SHA-256, `release.json`의 배포 버전과
 실제 Core 파일 해시, Codex·Claude manifest 버전을 대조한다. Core 해시가 receipt와 다르면
-정상 설치로 보고하지 않는다. Windows 현행 채널은 루트 설치 안내의 체크섬·`doctor` 절차를 따른다.
+정상 설치로 보고하지 않는다.
 
 preview.25 이후에 `--version`만 구버전이면 실제 실행 경로를 다시 확인한다. 디스크의 버전은
 맞지만 MCP 서버 정보만 다르면 기존 연결이 살아 있는지 확인하고 앱 재시작·새 세션으로 연결한다.

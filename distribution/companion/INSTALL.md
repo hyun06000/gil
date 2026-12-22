@@ -1,8 +1,7 @@
 # GIL Companion + Core 설치 안내 — 제작 중
 
-> 이 파일은 플랫폼 공통 설계 초안이다. 현재 친구·테스터용 실행 절차와 정확한 배포 자산은
-> 저장소 루트의 [INSTALL](../../INSTALL.md)을 따른다. Windows x64용 Companion preview는 이미
-> 별도 인수했지만, 서명된 일반 공개판은 아직 아니다.
+> 이 파일은 Companion 설계 초안이다. 현재 설치는 [루트 안내](../../INSTALL.md)를 따른다.
+> Windows 11 x64용 [Store 앱](../windows/INSTALL.md)은 별도 Companion 창을 사용하지 않는다.
 
 실제 Windows의 자동 시작·트레이·종료만 검수하는 별도 portable 묶음 준비는
 [INSTALL-review.md](INSTALL-review.md)를 봅니다. 정식 installer나 기존 Plugin 교체 경로가 아니며,

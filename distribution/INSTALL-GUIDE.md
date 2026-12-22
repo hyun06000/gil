@@ -2,7 +2,8 @@
 
 > 2026-11-12부터 저장소 루트의 [INSTALL.md](../INSTALL.md)가 짧은 설치 절차서다. 이 문서는 macOS 채널의 상세 절차,
 > Host별 확인 사항, 기존 훅 정리, 버전 확인 규칙을 담은 **상세 안내**이며 루트 절차서에서 링크한다.
-> Windows 판은 별도 MSIX 앱으로 배포할 예정이며, 이 문서로 설치하지 않는다. 이전 Windows 판의 릴리스는 내려졌고, 아래의 Windows 언급은 지난 기록이다.
+> Windows 11 x64는 [Microsoft Store 설치 안내](windows/INSTALL.md), Linux x86-64는 [Linux 설치 안내](linux/INSTALL-preview.md)를 따른다.
+> 아래 Windows owner 버전은 구형 Companion을 가리킨다.
 
 이번 Mac preview.35는 승인 요구 아래 여러 작은 탐색 실험과 원본 보고서·근거 조회를 제공한다.
 실패한 시도를 닫은 뒤에는 모델이 `gil_revisit`으로 직접 되돌아가며 사람의 승인을 기다리지 않는다.
@@ -18,15 +19,15 @@ macOS preview.29와 Windows owner.15는 계획 근거 입력 안내·오류 일�
 실제 Host의 안내 활용과 필드테스트는 사용자 확인 대기다.
 
 전역·프로젝트 로컬·Plugin·Skill 훅은 등록하지 않는다. 구형 Core의 훅 installer를 실행하지 않는다.
-Windows 판은 별도 MSIX 앱으로 배포할 예정이며, 이 문서로 설치하지 않는다. 기존 프로젝트 기록은 자동 변환하지 않는다.
+기존 프로젝트 기록은 자동 변환하지 않는다.
 
-이 문서가 친구·외부 시험 사용자를 위한 설치 정본이다. 사용자는 터미널 사용법을 알 필요가 없다.
+플랫폼별 설치를 시작할 때는 [에이전트 안내](../INSTALL.md)를 쓴다.
 GIL은 **Codex**와 **Claude Desktop의 Claude Code 탭**을 같은 지원 대상으로 둔다. 두 Host는 같은 Core,
 같은 Monitor UI, 같은 작업 규칙(`src/mcp/workflow.md`)을 쓰며, 다른 것은 설치·연결 방법뿐이다.
 여기서 “Claude”는 **Claude Desktop 안의 Claude Code 탭**을 뜻한다. 터미널 Claude Code, 일반 Chat 탭,
 Cowork의 결과를 이 환경의 결과로 대신 적지 않는다.
 
-설치 도움을 받는 경우 **로컬 폴더를 연 Codex 대화 또는 Claude Code 탭**에 아래 요청문을 붙여넣고,
+설치 도움을 받는 경우 **로컬 폴더를 연 Codex 대화 또는 Claude Code 탭**에 [한 줄 설치 요청](../README.ko.md#설치)을 붙여넣는다.
 Agent가 앱에 포함된 CLI와 OS 기본 도구를 사용한다. 일반 ChatGPT/Work 대화처럼 로컬 명령을 실행할 수
 없는 환경에서는 설치하지 않는다.
 
@@ -34,7 +35,7 @@ Agent가 앱에 포함된 CLI와 OS 기본 도구를 사용한다. 일반 ChatGP
 ## 언어
 
 아래 다국어 기능은 macOS preview.30부터 포함된다. 이전 macOS preview.29와 구형 Windows owner.15에는 없다.
-Windows 현행 단일 실행 파일 채널도 다국어 Monitor를 제공하며, 이번 게시로 Windows 파일을 바꾸지는 않는다.
+Windows Store 설치본도 다국어 Monitor를 제공한다.
 
 GIL은 영어(기준·fallback)·한국어·중국어 간체(zh-Hans)·중국어 번체(zh-Hant)·일본어를 지원한다.
 Monitor 화면은 Host가 알려 준 언어(`hostContext.locale`)를 따르고, Host가 언어를 알려 주지 않으면 영어다.
@@ -60,33 +61,33 @@ macOS preview.29와 Windows owner.15는 프로젝트 내부 Codex/Claude 안내�
 
 macOS preview.25부터는 실제 MCP가 실행하는 Core의 `--version`, MCP initialize의
 `serverInfo.version`, agent probe의 `core_version`이 배포 버전과 일치해야 한다.
-이번 판의 정확한 CLI 출력은 `gil 0.2.1-preview.35`이며 MCP·probe 버전은 `0.2.1-preview.35`다.
+Mac·Linux 시험판의 CLI 출력은 `gil 0.2.1-preview.35`이며 MCP·probe 버전은 `0.2.1-preview.35`다.
 preview.24와 그 이전 판은 수정 전이므로 `gil 0.1.0`을 출력할 수 있다.
 이는 Cargo 패키지 버전이며 **그 한 줄만으로 설치 실패나 구버전이라고 단정하지 않는다.**
-Windows owner.15의 CLI는 `gil 0.1.1-owner.15`, MCP·probe는 `0.1.1-owner.15`를 반환한다.
-Windows owner.14 이하는 같은 구형 확인 절차를 따른다.
+Windows Store 패키지 `0.3.6.0`의 CLI 출력은 `gil 0.3.6`이다.
 
 설치 Agent는 PATH의 임의 `gil` 대신 공식 설치 응답·manifest 또는 직접 MCP 등록에서 확인한
 실행 파일을 검사한다. macOS는 공개 archive의 크기·SHA-256, `release.json`의 배포 버전과
 실제 Core 파일 해시, Codex·Claude manifest 버전을 대조한다. Core 해시가 receipt와 다르면
-정상 설치로 보고하지 않는다. Windows 현행 채널은 루트 안내의 체크섬·`doctor`를 사용한다.
+정상 설치로 보고하지 않는다. Windows는 Store 패키지 ID·서명·상태와 실행 별칭의 버전, `doctor`의 `[store]` 표시를 확인한다.
 구형 Companion 채널만 선택된 `current.json`과 실제 Core 해시를 대조한다.
 
 preview.25 이후에 `--version`만 구버전이면 실제 실행 경로를 다시 확인한다. 디스크의 버전은
 맞지만 MCP 서버 정보만 다르면 기존 연결이 살아 있는지 확인하고 앱 재시작·새 세션으로 연결한다.
-버전 문구는 무결성·제작자 인증을 대신하지 않으므로 해시 검증을 생략하지 않는다.
+버전 문구만으로 무결성·제작자를 확인할 수 없으므로 채널별 검증을 생략하지 않는다.
 이 확인을 위해 프로젝트를 초기화하거나 기록·설정·보안 정책을 임의로 바꾸지 않는다.
 
-## 네 조합의 지원 상태 (2026-11-16)
+## 운영체제와 앱별 지원 상태
 
 | OS | Codex | Claude Desktop (Claude Code 탭) |
 |---|---|---|
-| Windows | 별도 MSIX 앱으로 배포 예정 | 별도 MSIX 앱으로 배포 예정 |
+| Windows 11 x64 | [Store 0.3.6.0](windows/STORE.md) 실기기 확인 — MCP 연결, 기존 프로젝트, 채팅 안 표시와 자동 전체 화면 전환 | 같은 Store 설치본 실기기 확인 — MCP 연결, 기존 프로젝트, 채팅 안 표시와 전체 화면 전환 |
+| Linux x86-64 (glibc 2.39 이상) | [시험판 설치](linux/INSTALL-preview.md) | 지원 범위 밖 |
 | macOS Apple Silicon | **이전 판 실기기 확인 / 이번 판 사용자 확인 대기** — Plugin `0.2.1-preview.35` 또는 Git 없는 archive | **이전 판 사용자 확인(11/01) / 이번 판 확인 대기** — 같은 archive의 Core를 Desktop 설정에 직접 등록. Plugin 경로는 화면 미표시 |
 
 상태의 뜻:
 
-- **실기기 확인** — 사용자가 실제 화면(Monitor, fullscreen, 파일 작업)을 보고 확인했다.
+- **실기기 확인** — 해당 설치본에서 표에 적은 항목을 사용자가 직접 확인했다.
 - **사용자 확인** — 특정 날짜·버전·경로에서 사용자가 화면을 확인했다. 아래 절에 범위를 적는다.
 - **자동 테스트만 통과** — 단위·계약·패키징 시험은 통과했지만 실제 앱 화면은 아직 아무도 보지 않았다.
 - **사용자 확인 대기** — 설치본과 절차는 있고, 사용자의 실제 확인만 남았다.
@@ -94,40 +95,37 @@ preview.25 이후에 `--version`만 구버전이면 실제 실행 경로를 다�
 두 Host 모두에서 Interview 종료, Experiment, Verify 파일 증거, Analysis, Outcome 학습, Monitor 승인
 규칙은 같은 Core 계약이 강제한다. Host별 workflow 사본은 없다.
 
-## 현재 제공하는 시험판
+## 현재 배포 버전
 
 | 환경 | 버전 | 상태 |
 |---|---|---|
-| Windows | — | 별도 MSIX 앱으로 배포 예정. 이 안내로 설치하지 않음 |
+| Windows 11 x64 | `0.3.6.0` | [Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68) · `gil install`로 두 앱에 직접 등록 |
 | macOS Apple Silicon | `0.2.1-preview.35` | Self·Survey·Explore·승인 요구별 실험·기록된 근거 조회 |
 | Linux x86-64, glibc 2.39 이상 | `0.2.1-preview.35` | [사용자 단위 설치](linux/INSTALL-preview.md) |
 
-이번 판은 승인 저장과 최신 상태 조회를 구분한다. 승인 뒤 읽기가 잠시 실패하면 확인된 승인 판을 유지하고
+Mac·Linux 시험판은 승인 저장과 최신 상태 조회를 구분한다. 승인 뒤 읽기가 잠시 실패하면 확인된 승인 판을 유지하고
 회색 **최신 상태 다시 확인 중** 안내를 보인다. 연속 실패 때는 조회 실패로 알리며 **다시 읽기**를 제공한다.
 저장 응답을 확인하지 못한 경우에는 **저장 결과 불확실**로 표시하고 승인을 자동 재전송하지 않는다.
 이전 판의 승인을 새 제안에 적용하지 않는다. 조회는 2/4/8/15초 간격으로 재시도한다.
 
 Mac과 Linux preview.35는 `exploration-flow`, `world-cycles`, `self-model`, `visual-authoring`, `product-safety`를 포함한다.
-Survey → Explore → 인터뷰와 요구 승인 → 작은 예·아니요 실험 → 원본 근거 확인 → 종료 인터뷰 승인을 시험한다. 구형 Windows owner.15의 `approved-plan` 구성과 구분한다.
+Survey → Explore → 인터뷰와 요구 승인 → 작은 예·아니요 실험 → 원본 근거 확인 → 종료 인터뷰 승인을 시험한다. Windows Store 0.3.6은 인터뷰로 시작한다.
 새 프로젝트는 형식 13을 쓴다. 기존 체인은 자동 전환하지 않는다.
 탐색 프로젝트용 이번 실행 파일을 보존한다. 설치본을 되돌리는 것은 기록 변환이 아니다.
 닫힌 실패 실험에서는 모델이 `gil_revisit`으로 보존 후 되돌아가며 승인을 기다리지 않는다. 일반 restore와 Step revisit는 계속 차단한다.
 Step 수준의 실패 Outcome에서는 반성에서 세계를 유지하고 새 가설로 나아갈 수도 있다(`carry_forward`). Cycle·Chain 되돌리기는 그대로다.
 모든 새 프로젝트가 Survey와 Explore를 거친다. 사용자가 제공할 정보가 없어도 입력을 직접 살펴본다.
-macOS 검증 범위와 배포물은 [preview.35 장부](codex/PREVIEW-35-PUBLICATION-20261217.md), Windows owner.15는 [게시 장부](windows/PUBLICATION-OWNER-15-20261110.md)를 따른다.
+검증 범위는 [Mac preview.35 게시 장부](codex/PREVIEW-35-PUBLICATION-20261217.md)와 [Windows Store 기록](windows/STORE.md)을 따른다.
 
-> Windows **Claude Desktop 연결** 버튼은 `0.1.1-owner.10`부터, 공통 Monitor의 **업데이트 안내·확대·미니맵**은 owner.10/preview.11부터 포함된다.
-> 이전 owner.8/owner.9에는 Claude Desktop 연결 버튼이 없다. 업데이트 뒤 새 연결에서 확인한다.
-
-둘 다 정식 서명판이 아니다. Windows Authenticode와 Apple Developer ID/공증을 제공하지 않는다.
+Microsoft Store가 Windows MSIX에 서명한다. Mac과 Linux는 서명되지 않은 시험판이다.
 파일 hash는 손상·바이트 일치를 확인하지만 제작자 서명을 대신하지 않는다. OS가 정상적인 사용자 확인
 절차를 제공하면 대상·버전을 확인하고 선택할 수 있지만, 보안 기능을 끄거나 quarantine·SmartScreen·
 Defender·Gatekeeper·ACL을 변경해 실행을 강제하지 않는다.
 
 설치와 업데이트는 Project 폴더나 `.gil` 기록을 삭제·이관하지 않는다. 기존 설치가 발견되면 Agent는
 출처와 버전을 먼저 보여 주고 사용자 승인 전에는 제거·교체하지 않는다. Plugin cache, Codex 설정 파일,
-Claude Desktop 설정 파일, registry를 Agent가 손으로 편집하지 않는다. Claude Desktop 설정 파일은
-Companion의 버튼(Windows) 또는 아래 절차의 사용자 승인 뒤 **Desktop을 완전히 종료한 상태**에서만 바꾼다.
+Claude Desktop 설정 파일, registry를 Agent가 손으로 편집하지 않는다. Windows에서는 `gil install`이
+Claude Desktop 종료를 기다릴 수 있다. `PENDING`이면 [종료와 등록 확인 절차](windows/INSTALL.md)를 따른다.
 기존 GIL 훅은 아래 **훅 없는 설치와 기존 훅 제거** 절차로 정리한다.
 기존 비-GIL 설정·권한·sandbox를 보존하고 원본 백업과 정확한 변경 내용을 확인한다.
 
@@ -371,7 +369,7 @@ MCP의 현재 Report 도움말은 `gil_help({project_root, topic: "close"})`로 
 (OS 내장 `curl`, HTTPS만, 64KB 한도) 새 버전이 있으면 Monitor 맨 아래 표시 모드 줄에 **“새 버전 X 있음 · 업데이트
 안내”** 버튼을 띄운다. 버튼은 OS별 절차를 글로 보여 줄 뿐 다운로드·설치·등록 변경을 하지 않는다.
 
-- Windows: 별도 MSIX 앱으로 배포할 예정이라 업데이트 피드에 Windows 항목이 없다.
+- Windows는 Microsoft Store 라이브러리에서 업데이트한다. GitHub 업데이트 피드에는 Windows 항목이 없다.
 - macOS: **업데이트할 앱**에서 Codex / Claude Desktop / 둘 다를 고르고 **요청문 복사**를 누른다.
   Mac의 파일을 다룰 수 있는 에이전트의 새 대화에 붙여넣으면 다운로드와 설정 변경을 맡길 수 있다.
   자동 복사가 안 되면 요청문 상자에서 `⌘C`로 복사한다.
