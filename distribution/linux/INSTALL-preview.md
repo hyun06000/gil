@@ -34,9 +34,10 @@ Check the archive against its published `SHA256SUMS`, extract it to a new folder
 
 `gil doctor` prints the state of the installation. Restart a registered Host before use.
 
-This build does not check for updates: the update feed has no Linux entry, the Monitor reports that
-state as unavailable, and nothing is fetched. A newer build is installed by running its own
-`./bin/gil install`.
+The Linux Monitor does not poll the update feed. Check the
+[Linux installation instructions](https://github.com/hyun06000/gil/blob/main/INSTALL.md#linux)
+for the current download and checksum. Verify and extract the new archive in a fresh directory,
+run its `./bin/gil install`, then check `~/.local/share/gil/bin/gil --version` and restart Codex.
 
 ## Using it
 
@@ -45,7 +46,7 @@ about the provided data and code in Survey, explores them before planning, and t
 Whether a given Host displays it is a property of that Host; the tool answers do not claim that a
 screen is visible.
 
-New projects record knowledge and memory with Self. Use a new folder. Older releases cannot read new Self records.
+New projects record knowledge and memory with Self. Use a new folder. Reading new Self records requires support for format 13.
 Existing projects keep the storage they were started with; installing or updating GIL never
 converts a project.
 

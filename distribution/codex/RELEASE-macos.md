@@ -1,7 +1,7 @@
 # Native MCP macOS release gates
 
-현재 macOS 검증판은 `0.2.1-preview.35`이다. [설치 안내](INSTALL.md)와
-[게시 장부](PREVIEW-35-PUBLICATION-20261217.md)에서 정확한 버전·소스·검증 범위를 확인한다.
+현재 macOS 검증판은 `0.2.1-preview.37`이다. [설치 안내](INSTALL.md)와
+[게시 장부](PREVIEW-37-PUBLICATION-20261227.md)에서 정확한 버전·소스·검증 범위를 확인한다.
 이 문서는 제작자의 배포 경계와 서명 채널 준비 절차다. 날짜가 붙은 과거 인수를 최신판에 승계하지 않는다.
 받는 사용자에게 Node·Cargo·clone·터미널 설치를 요구하지 않는다. Companion DMG는 별도 산출물이다.
 
@@ -45,9 +45,9 @@ source에서 Skill만 바꾸더라도 새 payload이므로 기존 후보를 덮�
 인증 도구가 아니다. 출처가 불명확한 binary는 입력하지 않는다.
 
 ```sh
-GIL_PREVIEW_VERSION=0.2.1-preview.35 node distribution/codex/build-preview.mjs target/codex-preview-35 --exploration-flow
-node distribution/codex/unsigned-preview.mjs prepare target/codex-preview-35/marketplace 0.2.1-preview.35 target/codex-unsigned-candidate-35 --exploration-flow
-node distribution/codex/unsigned-preview.mjs verify target/codex-unsigned-candidate-35/marketplace
+GIL_PREVIEW_VERSION=0.2.1-preview.37 node distribution/codex/build-preview.mjs target/codex-preview-37 --exploration-flow
+node distribution/codex/unsigned-preview.mjs prepare target/codex-preview-37/marketplace 0.2.1-preview.37 target/codex-unsigned-candidate-37 --exploration-flow
+node distribution/codex/unsigned-preview.mjs verify target/codex-unsigned-candidate-37/marketplace
 ```
 
 - 새 output만 사용한다. 입력·설치 cache를 덮거나 기존 `release.json`의 flag를 뒤집지 않는다.
@@ -68,15 +68,17 @@ node distribution/codex/unsigned-preview.mjs verify target/codex-unsigned-candid
 ### 게시 순서 (현재 시험판 채널)
 
 1. 게시 대상 소스 커밋과 새 버전을 정하고 `codex-preview.yml`을 수동 실행한다.
-   `unsigned_preview_version=0.2.1-preview.35`, `runtime_profile=exploration-flow`를 사용한 예시는
-   [게시 장부](PREVIEW-35-PUBLICATION-20261217.md)에 있다. 실제 실행의 커밋과 성공 결과를 확인한다.
+   `unsigned_preview_version=0.2.1-preview.37`, `runtime_profile=exploration-flow`를 사용한 예시는
+   [게시 장부](PREVIEW-37-PUBLICATION-20261227.md)에 있다. 실제 실행의 커밋과 성공 결과를 확인한다.
 2. 자동 검사 산출물의 원본 archive·SHA256SUMS·checks.json·update-record.json을 받는다.
    해시·압축 멤버·receipt를 확인하고, 이전 판과의 계약·재연결 범위를 기록한다. 로컬 재빌드로 바꾸지 않는다.
 3. 배포 저장소의 작업 브랜치에 검증한 파일·무결성 핀·안내를 반영한다. 이력 개인정보 검사와
    필수 `pinned-payload` 검사를 통과한 같은 변경을 풀 리퀘스트로 정상 병합한다.
-4. 게시 승인이 있으면 병합 커밋에 새 고정 tag와 GitHub prerelease를 만들고 네 원본 파일을 첨부한다.
+4. 게시 승인이 있으면 병합 커밋에 새 고정 tag와 GitHub prerelease를 만들고 설치 파일을 첨부한다.
+   Mac·Linux 동시 게시 시 버전별 원본 압축 파일 두 개와 이를 검증하는 `SHA256SUMS`를 올린다.
+   Mac CI의 원본 `SHA256SUMS`, `checks.json`, `update-record.json`은 같은 태그의 `evidence/`에 보존한다.
    `--prerelease --latest=false`로 정식 최신판 지정을 피한다. 기존 버전·자산을 덮어쓰지 않는다.
-5. 공개 주소에서 네 파일을 다시 받아 원본과 비교한다. 그 뒤 설치 안내·Git 없는 준비 스크립트의
+5. 공개 주소에서 릴리스 첨부 파일과 태그의 증빙 파일을 다시 받아 원본과 비교한다. 그 뒤 설치 안내·Git 없는 준비 스크립트의
    핀·업데이트 피드·로드맵·게시 장부를 소스 풀 리퀘스트로 갱신한다. 필수 자동 검사를 기다린 뒤 병합한다.
 6. 게시와 사용자 앱 적용은 별개다. 설치가 보류됐다면 플러그인·앱 설정·사용자 프로젝트를 바꾸지 않는다.
 
