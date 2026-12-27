@@ -39,6 +39,12 @@ for (const kind of ['shared']) {
   const record = join(process.env.LOCALAPPDATA, 'GIL', 'project-state-v1', key, '.gil', 'state.yaml');
   const bytes = await readFile(record);
   assert.ok(bytes.length > 0, 'new project record must be visible outside the package');
+  if (process.env.GIL_MSIX_FEATURES) {
+    const state = bytes.toString('utf8');
+    assert.match(state, /^format: 13\r?\n/, 'preview projects must use Self with visual reports');
+    assert.match(state, /\bsurvey\b/i, 'the first cycle must be a Survey');
+    evidence.preview = {core_version: version, storage_format: 13, first_cycle: 'survey'};
+  }
   evidence.projects.push({directory: join(process.env.LOCALAPPDATA, 'GIL', 'project-state-v1', key),
     file: record, sha256: createHash('sha256').update(bytes).digest('hex')});
   const binding = join(process.env.LOCALAPPDATA, 'GIL', 'monitor-bindings-v1', `${scope.slice(8)}.json`);
