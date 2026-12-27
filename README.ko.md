@@ -120,8 +120,8 @@ Mac과 Linux에서는 다운로드한 파일의 SHA-256을 확인합니다. 운�
 | 환경 | 상태 | 직접 설치 |
 |---|---|---|
 | Windows 11 x64 | [0.3.6.0 · Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68) | [Windows 안내](distribution/windows/INSTALL.md) — Codex 또는 Claude Desktop |
-| macOS Apple Silicon | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Mac 안내](distribution/codex/INSTALL.md) — Codex 플러그인 또는 Claude Desktop |
-| Linux x86-64 (glibc 2.39 이상) | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Linux 안내](distribution/linux/INSTALL-preview.md) — Codex |
+| macOS Apple Silicon | [0.2.1-preview.37](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.37) | [Mac 안내](distribution/codex/INSTALL.md) — Codex 플러그인 또는 Claude Desktop |
+| Linux x86-64 (glibc 2.39 이상) | [0.2.1-preview.37](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.37) | [Linux 안내](distribution/linux/INSTALL-preview.md) — Codex |
 
 Store에서 직접 설치했다면 [Windows 안내](distribution/windows/INSTALL.md)에 따라 패키지를 확인하고 `gil install`과 `gil doctor`를 차례로 실행하세요.
 앱을 다시 시작하고 새 대화에서 에이전트에게 `gil_help` 호출을 요청해 연결을 확인할 수 있습니다.

@@ -67,7 +67,7 @@ Windows Store 설치본의 시작 메뉴는 영어·한국어 안내를 연다. 
   `gil install`이 WindowsApps 실행 별칭을 등록한다. [Store 검증 기록](../distribution/windows/STORE.md)에는
   0.3.6.0에서 두 앱의 연결, 기존 프로젝트와 Monitor 표시를 직접 확인한 범위를 적었다.
 - [Mac Apple Silicon](../distribution/codex/INSTALL.md)과 [Linux x86-64](../distribution/linux/INSTALL-preview.md)는
-  서명되지 않은 `0.2.1-preview.35` 시험판이다. Survey·Explore·Self와 형식 13은 이 시험판 기준이다.
+  서명되지 않은 `0.2.1-preview.37` 시험판이다. Survey·Explore·Self와 형식 13은 이 시험판 기준이다.
 
 [시험판 조건](../distribution/codex/RELEASE-macos.md), [보안 제보 안내](../SECURITY.md), [개인정보 처리방침](../PRIVACY.md)을 따른다.
 

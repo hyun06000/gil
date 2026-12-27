@@ -1,4 +1,4 @@
-// The repository update feed is metadata the installed Core reads once a day. Shape only.
+// The repository update feed is metadata for macOS polling and manual Linux updates. Shape only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -10,7 +10,7 @@ test('update feed has exactly the published shape and one entry per supported pl
   assert.deepEqual(Object.keys(feed).sort(), ['note', 'platforms', 'schema', 'updated']);
   assert.equal(feed.schema, 1);
   assert.match(feed.updated, /^\d{4}-\d{2}-\d{2}$/);
-  assert.deepEqual(Object.keys(feed.platforms).sort(), ['darwin-arm64']);
+  assert.deepEqual(Object.keys(feed.platforms).sort(), ['darwin-arm64', 'linux-x64']);
   for (const [platform, entry] of Object.entries(feed.platforms)) {
     assert.deepEqual(Object.keys(entry).sort(), ['install_doc', 'notes', 'release_url', 'version'], platform);
     compareVersion(entry.version, entry.version); // strict semver, throws otherwise
@@ -23,17 +23,26 @@ test('update feed has exactly the published shape and one entry per supported pl
   }
 });
 
-test('update feed versions match the published install guide', async () => {
-  // The root INSTALL.md is the short agent procedure (2026-11-12); the detailed guide carries
-  // the per-channel pins. Either may name the published version.
-  const install = (await readFile(new URL('../../INSTALL.md', import.meta.url), 'utf8'))
-    + (await readFile(new URL('../INSTALL-GUIDE.md', import.meta.url), 'utf8'));
-  assert.ok(install.includes(`\`${feed.platforms['darwin-arm64'].version}\``), 'the install docs name the macOS version');
-  assert.ok(install.includes(feed.platforms['darwin-arm64'].release_url));
-});
-
-test('update feed names the active installer and archive pins, not a historical guide entry', async () => {
-  // Windows is not in the feed (2026-12-13): it will ship as a separate MSIX app.
+test('each feed entry links to its exact release and current installation steps', async () => {
+  const install = await readFile(new URL('../../INSTALL.md', import.meta.url), 'utf8');
+  const guide = await readFile(new URL('../INSTALL-GUIDE.md', import.meta.url), 'utf8');
   const mac = await readFile(new URL('./prepare-gitless-macos.sh', import.meta.url), 'utf8');
-  assert.equal(feed.platforms['darwin-arm64'].version, mac.match(/^version=(\S+)$/m)?.[1]);
+  for (const [platform, entry] of Object.entries(feed.platforms)) {
+    const linux = platform === 'linux-x64';
+    const tag = 'v' + entry.version;
+    const base = 'https://github.com/hyun06000/gil-marketplace/releases';
+    assert.equal(entry.release_url, `${base}/tag/${tag}`);
+    assert.equal(entry.install_doc, 'https://github.com/hyun06000/gil/blob/main/INSTALL.md' + (linux ? '#linux' : ''));
+    const archive = `gil-${linux ? 'linux-x64' : 'codex-macos-arm64'}-${entry.version}.tar.gz`;
+    const url = `${base}/download/${tag}/${archive}`;
+    if (linux) {
+      assert.ok(install.includes(url));
+      assert.ok(install.includes('## Linux'));
+      assert.ok(install.includes(`${archive}" | sha256sum -c -`));
+    } else {
+      assert.equal(entry.version, mac.match(/^version=(\S+)$/m)?.[1]);
+      assert.ok(mac.includes(`url=${url}`));
+      assert.ok(guide.includes(entry.release_url));
+    }
+  }
 });

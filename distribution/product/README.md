@@ -36,7 +36,7 @@
 | O-3 일반 Interview 보존 · 최종 종료 보호 | 종료 Synthesis 승인의 거절(`src/scope_change`) | 형식 10 | 기존 | 공통(Unix) |
 | 닫힌 실패의 보존·되돌아가기(제품 보호) | 모델의 `gil_revisit`(2026-12-11 부터 승인 없음, 출처 `agent_revisit`)과 App 전용 읽기 `gil_revisit_review` (`src/mcp/recovery.rs`, `src/session/revisit_recovery.rs`) | 형식 9 | 기존. **형식 10/11은 restore·revisit을 실행 전에 거절**(현재 제한 그대로) | **이식**: 같은 검토·같은 보존 자리(`.gil/revisit-preserved`). Linux 전제로 작업 폴더와 기록 폴더가 목록의 로컬 파일시스템(ext4·XFS·Btrfs·tmpfs·overlayfs)이어야 하며, 그 밖에서는 `supported: false`로 답한다. 형식 10/11 거절은 같다 |
 | 일반 restore · Step revisit | `gil_restore`·`gil_revisit` | — | 제품 보호로 차단(기존) | 같음 |
-| 업데이트 안내 | Monitor의 update 상태(`src/mcp/update.rs`) | — | 기존 | **없음(기존)**: feed에 Linux 항목이 없어 `unavailable`로 답하고 아무것도 받아 오지 않는다 |
+| 업데이트 안내 | Monitor의 update 상태(`src/mcp/update.rs`) | — | 기존 | **없음(기존)**: Linux Core는 피드를 조회하지 않아 `unavailable`로 답하고 아무것도 받아 오지 않는다 |
 | 런타임 저장소 계층(런처의 버전 선택) | `src/runtime_*` | — | 기존(개발) | **없음(기존)**: 확장 ACL 검사가 없어 모든 루트를 막는다(fail closed). 제품 `gil`의 기능은 이 계층에 기대지 않는다 |
 | Monitor(MCP App) | `show_gil_monitor`·`gil_monitor_*`, 내장 HTML(`src/mcp/surface.rs`) | 두 종류 모두 | 기존 | 공통. 화면 표시는 Host의 MCP App 지원에 달려 있고 이 빌드가 보증하지 않는다 |
 | 지속형 Companion 창 | `gil_companion_status`·`show_gil_companion` (`src/launcher.rs`) | — | 선택 기능(별도 설치) | **없음**: `this_machine()`이 `None`, 도구는 미지원으로 답한다. Core 기능과 Monitor는 영향받지 않는다 |

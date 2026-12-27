@@ -5,10 +5,10 @@
 > Windows 11 x64는 [Microsoft Store 설치 안내](windows/INSTALL.md), Linux x86-64는 [Linux 설치 안내](linux/INSTALL-preview.md)를 따른다.
 > 아래 Windows owner 버전은 구형 Companion을 가리킨다.
 
-이번 Mac preview.35는 승인 요구 아래 여러 작은 탐색 실험과 원본 보고서·근거 조회를 제공한다.
+이번 Mac·Linux preview.37는 승인 요구 아래 여러 작은 탐색 실험과 원본 보고서·근거 조회를 제공한다.
 실패한 시도를 닫은 뒤에는 모델이 `gil_revisit`으로 직접 되돌아가며 사람의 승인을 기다리지 않는다.
-새 프로젝트는 Survey에서 사용자에게 데이터와 코드의 배경을 묻고 Explore에서 입력을 살펴본 뒤 계획을 세운다. Self가 관측 근거와 기억, 이전 검증에서 남은 문제를 보여 준다. 새 기록은 형식 13을 사용하며 이전 버전으로 열 수 없다. 기존 프로젝트는 자동 변환하지 않는다.
-[이번 판의 검증 범위](codex/PREVIEW-35-PUBLICATION-20261217.md)를 확인한다.
+새 프로젝트는 Survey에서 사용자에게 데이터와 코드의 배경을 묻고 Explore에서 입력을 살펴본 뒤 계획을 세운다. Self가 이전 판단의 핵심 수치와 출처, 서로 다른 설명, 아직 달성하지 못한 목표를 다음 작업에 전달한다. 새 기록을 열려면 형식 13을 지원하는 버전이 필요하다. 기존 프로젝트는 자동 변환하지 않는다.
+[이번 판의 검증 범위](codex/PREVIEW-37-PUBLICATION-20261227.md)를 확인한다.
 
 GIL 설치는 Host 훅을 등록하지 않는다. 선택한 GIL 프로젝트에만 공통 프롬프트와 단계별 MCP 응답으로 안내한다.
 macOS preview.29와 Windows owner.15는 계획 근거 입력 안내·오류 일괄 표시와 PNG 제한값 안내를 보완한다. 훅 없는 프로젝트별 새 세션 재개와 기존 기록 보존을 유지한다.
@@ -61,10 +61,10 @@ macOS preview.29와 Windows owner.15는 프로젝트 내부 Codex/Claude 안내�
 
 macOS preview.25부터는 실제 MCP가 실행하는 Core의 `--version`, MCP initialize의
 `serverInfo.version`, agent probe의 `core_version`이 배포 버전과 일치해야 한다.
-Mac·Linux 시험판의 CLI 출력은 `gil 0.2.1-preview.35`이며 MCP·probe 버전은 `0.2.1-preview.35`다.
+Mac·Linux 시험판의 CLI 출력은 `gil 0.2.1-preview.37`이며 MCP·probe 버전은 `0.2.1-preview.37`다.
 preview.24와 그 이전 판은 수정 전이므로 `gil 0.1.0`을 출력할 수 있다.
 이는 Cargo 패키지 버전이며 **그 한 줄만으로 설치 실패나 구버전이라고 단정하지 않는다.**
-Windows Store 패키지 `0.3.6.0`의 CLI 출력은 `gil 0.3.6`이다.
+Windows Store 패키지 `0.3.6.0`의 CLI 출력은 `gil 0.3.6`이다. Store에서 `0.3.8.0`이 제공되면 해당 패키지의 CLI 출력은 `gil 0.2.1-preview.37`이다.
 
 설치 Agent는 PATH의 임의 `gil` 대신 공식 설치 응답·manifest 또는 직접 MCP 등록에서 확인한
 실행 파일을 검사한다. macOS는 공개 archive의 크기·SHA-256, `release.json`의 배포 버전과
@@ -83,7 +83,7 @@ preview.25 이후에 `--version`만 구버전이면 실제 실행 경로를 다�
 |---|---|---|
 | Windows 11 x64 | [Store 0.3.6.0](windows/STORE.md) 실기기 확인 — MCP 연결, 기존 프로젝트, 채팅 안 표시와 자동 전체 화면 전환 | 같은 Store 설치본 실기기 확인 — MCP 연결, 기존 프로젝트, 채팅 안 표시와 전체 화면 전환 |
 | Linux x86-64 (glibc 2.39 이상) | [시험판 설치](linux/INSTALL-preview.md) | 지원 범위 밖 |
-| macOS Apple Silicon | **이전 판 실기기 확인 / 이번 판 사용자 확인 대기** — Plugin `0.2.1-preview.35` 또는 Git 없는 archive | **이전 판 사용자 확인(11/01) / 이번 판 확인 대기** — 같은 archive의 Core를 Desktop 설정에 직접 등록. Plugin 경로는 화면 미표시 |
+| macOS Apple Silicon | **이전 판 실기기 확인 / 이번 판 사용자 확인 대기** — Plugin `0.2.1-preview.37` 또는 Git 없는 archive | **이전 판 사용자 확인(11/01) / 이번 판 확인 대기** — 같은 archive의 Core를 Desktop 설정에 직접 등록. Plugin 경로는 화면 미표시 |
 
 상태의 뜻:
 
@@ -100,22 +100,22 @@ preview.25 이후에 `--version`만 구버전이면 실제 실행 경로를 다�
 | 환경 | 버전 | 상태 |
 |---|---|---|
 | Windows 11 x64 | `0.3.6.0` | [Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68) · `gil install`로 두 앱에 직접 등록 |
-| macOS Apple Silicon | `0.2.1-preview.35` | Self·Survey·Explore·승인 요구별 실험·기록된 근거 조회 |
-| Linux x86-64, glibc 2.39 이상 | `0.2.1-preview.35` | [사용자 단위 설치](linux/INSTALL-preview.md) |
+| macOS Apple Silicon | `0.2.1-preview.37` | Self·Survey·Explore·승인 요구별 실험·기록된 근거 조회 |
+| Linux x86-64, glibc 2.39 이상 | `0.2.1-preview.37` | [사용자 단위 설치](linux/INSTALL-preview.md) |
 
 Mac·Linux 시험판은 승인 저장과 최신 상태 조회를 구분한다. 승인 뒤 읽기가 잠시 실패하면 확인된 승인 판을 유지하고
 회색 **최신 상태 다시 확인 중** 안내를 보인다. 연속 실패 때는 조회 실패로 알리며 **다시 읽기**를 제공한다.
 저장 응답을 확인하지 못한 경우에는 **저장 결과 불확실**로 표시하고 승인을 자동 재전송하지 않는다.
 이전 판의 승인을 새 제안에 적용하지 않는다. 조회는 2/4/8/15초 간격으로 재시도한다.
 
-Mac과 Linux preview.35는 `exploration-flow`, `world-cycles`, `self-model`, `visual-authoring`, `product-safety`를 포함한다.
+Mac과 Linux preview.37는 `exploration-flow`, `world-cycles`, `self-model`, `visual-authoring`, `product-safety`를 포함한다.
 Survey → Explore → 인터뷰와 요구 승인 → 작은 예·아니요 실험 → 원본 근거 확인 → 종료 인터뷰 승인을 시험한다. Windows Store 0.3.6은 인터뷰로 시작한다.
 새 프로젝트는 형식 13을 쓴다. 기존 체인은 자동 전환하지 않는다.
 탐색 프로젝트용 이번 실행 파일을 보존한다. 설치본을 되돌리는 것은 기록 변환이 아니다.
 닫힌 실패 실험에서는 모델이 `gil_revisit`으로 보존 후 되돌아가며 승인을 기다리지 않는다. 일반 restore와 Step revisit는 계속 차단한다.
 Step 수준의 실패 Outcome에서는 반성에서 세계를 유지하고 새 가설로 나아갈 수도 있다(`carry_forward`). Cycle·Chain 되돌리기는 그대로다.
 모든 새 프로젝트가 Survey와 Explore를 거친다. 사용자가 제공할 정보가 없어도 입력을 직접 살펴본다.
-검증 범위는 [Mac preview.35 게시 장부](codex/PREVIEW-35-PUBLICATION-20261217.md)와 [Windows Store 기록](windows/STORE.md)을 따른다.
+검증 범위는 [Mac·Linux preview.37 게시 장부](codex/PREVIEW-37-PUBLICATION-20261227.md)와 [Windows Store 기록](windows/STORE.md)을 따른다.
 
 Microsoft Store가 Windows MSIX에 서명한다. Mac과 Linux는 서명되지 않은 시험판이다.
 파일 hash는 손상·바이트 일치를 확인하지만 제작자 서명을 대신하지 않는다. OS가 정상적인 사용자 확인
@@ -131,14 +131,14 @@ Claude Desktop 종료를 기다릴 수 있다. `PENDING`이면 [종료와 등록
 
 ## macOS Apple Silicon
 
-릴리스: [v0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35)
+릴리스: [v0.2.1-preview.37](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.37)
 
 - Plugin: `gil-companion-prototype@gil-preview-macos-arm64`
-- marketplace tag: `v0.2.1-preview.35`
-- marketplace commit: `af4ff73645a6fe0e04d240a64283f1cfb954d002`
-- Git 없는 설치 archive: `gil-codex-macos-arm64-0.2.1-preview.35.tar.gz`
-- archive 크기: `5,093,062` bytes
-- archive SHA-256: `7bac0237704ec396588ebf48984ac398910d639a0099b8ad74e514231d33e403`
+- marketplace tag: `v0.2.1-preview.37`
+- marketplace commit: `adba3bb2347c1444b59a94906209931a1815dd86`
+- Git 없는 설치 archive: `gil-codex-macos-arm64-0.2.1-preview.37.tar.gz`
+- archive 크기: `5,179,523` bytes
+- archive SHA-256: `f5043c2c0e6e5059dca5b90abd61f62677613fa771223ec7966adad9307bb5b8`
 - 지원: Apple Silicon(`arm64`)만. Intel Mac에는 설치하지 않는다.
 
 archive 하나가 Codex용 `.agents/plugins/marketplace.json`과 Claude Code용 `.claude-plugin/marketplace.json`,
@@ -160,7 +160,7 @@ macOS에는 아직 고정 런처와 Companion 버튼이 없다. Codex는 Plugin 
 
 Agent는 실제 Plugin 설치 응답의 `installedPath`와 MCP manifest, 또는 Claude의 `mcpServers.gil.command`에서
 Core의 절대경로·버전을 확인한다. 캐시 경로나 PATH의 `gil`을 추측하지 않는다.
-macOS preview.35에서는 그 경로를 `GIL_CORE`로 사용한다. Windows owner.15는 `current.json`의 버전·해시로
+macOS preview.37에서는 그 경로를 `GIL_CORE`로 사용한다. Windows owner.15는 `current.json`의 버전·해시로
 검증한 Core를 사용하며 [Windows의 기존 훅 확인](windows/INSTALL.md#기존-gil-훅-확인)을 따른다.
 preview.23 이하나 Windows owner.14 이하의 Core에는 이 제거 명령을 실행하지 않는다.
 
@@ -196,7 +196,7 @@ GIL Core의 승인·전이·Report·증거·dirty 검사는 유지한다. 프롬
 ### Codex에 붙여넣을 요청
 
 ```text
-GIL unsigned preview 0.2.1-preview.35를 훅 없이 설치해 줘. 사용자가 터미널을 직접 조작하게 하지 마.
+GIL unsigned preview 0.2.1-preview.37를 훅 없이 설치해 줘. 사용자가 터미널을 직접 조작하게 하지 마.
 플러그인 관리 MCP 도구만 보고 설치 불가라고 결론내리지 말고, 이 로컬 Codex 작업의 셸에서
 앱에 포함된 codex CLI를 사용해. 프로젝트를 초기화·이관하거나 .gil 기록을 바꾸지 마.
 
@@ -212,21 +212,21 @@ GIL unsigned preview 0.2.1-preview.35를 훅 없이 설치해 줘. 사용자가 
 GIL 훅은 새로 만들거나 복구하지 마. 기존 GIL 훅만 위 제거 절차에 따라 백업·정리해.
 
 Git이 실제로 동작하면 다음 고정 tag 경로를 사용해:
-codex plugin marketplace add https://github.com/hyun06000/gil-marketplace.git --ref v0.2.1-preview.35 --json
+codex plugin marketplace add https://github.com/hyun06000/gil-marketplace.git --ref v0.2.1-preview.37 --json
 codex plugin add gil-companion-prototype@gil-preview-macos-arm64 --json
 
 Git 또는 Xcode Command Line Tools를 찾지 못하면 개발 도구 설치를 제안하지 말고 Git 없는 경로로 전환해.
 다음 archive를 임시 파일로 받은 뒤 압축 해제 전에 크기와 SHA-256을 모두 확인해:
-https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.35/gil-codex-macos-arm64-0.2.1-preview.35.tar.gz
-크기: 4815761 bytes
-SHA-256: 7bac0237704ec396588ebf48984ac398910d639a0099b8ad74e514231d33e403
+https://github.com/hyun06000/gil-marketplace/releases/download/v0.2.1-preview.37/gil-codex-macos-arm64-0.2.1-preview.37.tar.gz
+크기: 5179523 bytes
+SHA-256: f5043c2c0e6e5059dca5b90abd61f62677613fa771223ec7966adad9307bb5b8
 
 값이 다르면 아무것도 풀지 말고 중단해. 일치하면 tar 목록에서 절대경로, .. 경로 이동,
 심볼릭 링크, 하드 링크와 특수 파일이 없는지 확인해. 문제가 없으면 기존 폴더를 덮어쓰지 말고
-$HOME/Library/Application Support/GIL/preview.35-local 이라는 새 사용자 전용 폴더에 풀어.
-그 폴더의 .agents/plugins/marketplace.json, release.json, Plugin version 0.2.1-preview.35,
+$HOME/Library/Application Support/GIL/preview.37-local 이라는 새 사용자 전용 폴더에 풀어.
+그 폴더의 .agents/plugins/marketplace.json, release.json, Plugin version 0.2.1-preview.37,
 core/darwin-arm64/gil 실행 권한을 확인한 뒤 다음 공식 CLI 명령을 사용해:
-codex plugin marketplace add "$HOME/Library/Application Support/GIL/preview.35-local" --json
+codex plugin marketplace add "$HOME/Library/Application Support/GIL/preview.37-local" --json
 codex plugin add gil-companion-prototype@gil-preview-macos-arm64 --json
 
 네트워크나 Codex 설정 저장 권한이 필요하면 정상 승인 창으로 요청하고, 승인 뒤에는
@@ -235,7 +235,7 @@ codex plugin list --json으로 상태를 다시 읽어 끝나지 않은 단계�
 
 Git·Git 없는 경로 모두 실제 설치 결과에서 Core 절대경로·버전을 확인해.
 위 훅 제거 절차를 적용하고 다른 Host는 바꾸지 마. 원본 백업·비-GIL 설정·권한·sandbox를 보존해.
-마지막으로 codex plugin list --json에서 설치 버전이 0.2.1-preview.35인지 확인해 알려줘.
+마지막으로 codex plugin list --json에서 설치 버전이 0.2.1-preview.37인지 확인해 알려줘.
 앱 재시작·새 세션에서 일반 프로젝트 비간섭과 선택한 GIL 프로젝트의 단계별 안내를 확인하도록 안내해.
 연결·설정, 실제 Host 필드테스트, Monitor 표시를 구분해 보고해. 파일 쓰기를 강제 차단한다고 말하지 마.
 화면이 실제로 보이기 전에는 Monitor가 열렸다고 말하지 마.
@@ -264,7 +264,7 @@ inline 카드가 주변 대화와 어울린다고 확인했다. 반면 **Plugin�
 보는 경로는 직접 등록이다. 자세한 근거는 [호출 경로별 진단](../mcp-app/CLAUDE-DESKTOP-ROUTES.md)을 본다.
 
 **1단계 — archive 준비(공통).** 위 Git 없는 경로 그대로 archive를 받아 크기·SHA-256·멤버 목록을 검증하고
-사용자 전용 새 폴더(`$HOME/Library/Application Support/GIL/<버전>-local`, 0700)에 푼다. preview.35 archive는 최상위에 Codex용 `.agents/plugins/marketplace.json`과 Claude Code용
+사용자 전용 새 폴더(`$HOME/Library/Application Support/GIL/<버전>-local`, 0700)에 푼다. preview.37 archive는 최상위에 Codex용 `.agents/plugins/marketplace.json`과 Claude Code용
 `.claude-plugin/marketplace.json`을 함께 담는다. 이전 `0.2.1-preview.7` archive에는 `.claude-plugin`이 없다.
 
 **2단계 — 직접 등록(현재 화면이 성립하는 경로).** 먼저 Claude Desktop을 **완전히 종료**한다(Dock에서
@@ -291,9 +291,9 @@ Desktop 종료 뒤 로컬 설치 Agent에서 이어간다. 실행 중 Desktop �
 Claude Code 탭에 붙여넣어 Agent에게 맡길 수 있는 요청문:
 
 ```text
-GIL unsigned preview 0.2.1-preview.35를 Claude Desktop에 훅 없이 직접 등록해 줘. 내가 터미널을 직접 조작하게 하지 마.
+GIL unsigned preview 0.2.1-preview.37를 Claude Desktop에 훅 없이 직접 등록해 줘. 내가 터미널을 직접 조작하게 하지 마.
 위 Git 없는 경로 그대로 archive를 받아 크기·SHA-256·tar 멤버를 검증하고
-$HOME/Library/Application Support/GIL/preview.35-local 에 풀어. 기존 폴더는 덮어쓰지 마.
+$HOME/Library/Application Support/GIL/preview.37-local 에 풀어. 기존 폴더는 덮어쓰지 마.
 그다음 ~/Library/Application Support/Claude/claude_desktop_config.json 을 읽어 지금 mcpServers 에 무엇이
 있는지 보여 주고, gil 항목이 이미 있으면 어떤 실행 파일을 가리키는지 알려 준 뒤 내 승인을 기다려.
 내가 승인하면: Claude Desktop 이 완전히 종료됐는지(주 프로세스 Claude 가 없는지) 확인하고, 설정 파일을
@@ -365,10 +365,11 @@ MCP의 현재 Report 도움말은 `gil_help({project_root, topic: "close"})`로 
 
 ## Monitor의 업데이트 안내
 
-설치된 Core는 저장소의 [업데이트 피드](update-feed.json)를 **하루 한 번, metadata만** 읽어
+macOS에 설치된 Core는 저장소의 [업데이트 피드](update-feed.json)를 **하루 한 번, metadata만** 읽어
 (OS 내장 `curl`, HTTPS만, 64KB 한도) 새 버전이 있으면 Monitor 맨 아래 표시 모드 줄에 **“새 버전 X 있음 · 업데이트
 안내”** 버튼을 띄운다. 버튼은 OS별 절차를 글로 보여 줄 뿐 다운로드·설치·등록 변경을 하지 않는다.
 
+- Linux는 피드에 버전과 안내 링크를 게시하지만 Core가 조회하지 않는다. [Linux 설치 절차](../INSTALL.md#linux)로 새 파일을 검증한 뒤 설치한다.
 - Windows는 Microsoft Store 라이브러리에서 업데이트한다. GitHub 업데이트 피드에는 Windows 항목이 없다.
 - macOS: **업데이트할 앱**에서 Codex / Claude Desktop / 둘 다를 고르고 **요청문 복사**를 누른다.
   Mac의 파일을 다룰 수 있는 에이전트의 새 대화에 붙여넣으면 다운로드와 설정 변경을 맡길 수 있다.

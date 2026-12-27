@@ -121,8 +121,8 @@ Desktop apps. On Mac and Linux, it verifies the download's SHA-256. Keep OS secu
 | Platform | Status | Manual install |
 |---|---|---|
 | Windows 11, x64 | [0.3.6.0 · Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68) | [Windows guide](distribution/windows/INSTALL.md) (Korean) — Codex or Claude Desktop |
-| macOS, Apple Silicon | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Mac guide](distribution/codex/INSTALL.md) (Korean) — Codex plugin or Claude Desktop |
-| Linux, x86-64 (glibc 2.39+) | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Linux guide](distribution/linux/INSTALL-preview.md) — Codex |
+| macOS, Apple Silicon | [0.2.1-preview.37](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.37) | [Mac guide](distribution/codex/INSTALL.md) (Korean) — Codex plugin or Claude Desktop |
+| Linux, x86-64 (glibc 2.39+) | [0.2.1-preview.37](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.37) | [Linux guide](distribution/linux/INSTALL-preview.md) — Codex |
 
 If you installed the Store app yourself, follow the [Windows guide](distribution/windows/INSTALL.md) to verify the package and run `gil install` and `gil doctor`.
 Restart your app and open a new chat. Ask the agent to call `gil_help` to check the connection. Then open a **new, empty folder** and send this request.
