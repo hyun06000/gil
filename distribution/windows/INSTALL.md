@@ -33,7 +33,8 @@ Get-AppxPackage -Name 'DavidSang-hyunPark.gil-companion' | Format-List PackageFa
 **등록과 확인**
 
 다음 명령을 한 줄씩 실행하세요. `0.3.6.0`에서 첫 결과는 `gil 0.3.6`입니다.
-버전이 일치하면 `install`로 감지된 앱의 설정에 GIL을 등록하고 `doctor`로 확인하세요.
+Store에서 `0.3.8.0`을 설치한 경우에는 첫 결과가 `gil 0.2.1-preview.37`이어야 합니다.
+패키지 번호와 Core 버전이 위 조합과 맞으면 `install`로 감지된 앱의 설정에 GIL을 등록하고 `doctor`로 확인하세요.
 
 ```powershell
 & "$env:LOCALAPPDATA\Microsoft\WindowsApps\gil.exe" --version

@@ -45,8 +45,9 @@ WinGet이 없거나 동의·로그인 등으로 진행되지 않으면 사용자
 
 패키지 패밀리가 `DavidSang-hyunPark.gil-companion_vtaekm6pzhe1y`이고
 `X64 / Store / Ok / False`인지 확인한다. 누락·불일치 시 실행하지 않는다.
-아래 명령은 **한 줄씩** 실행한다. 별칭의 버전이 패키지와 일치하고 첫 `doctor`에서
-`binary: OK`와 `[store]`가 보여야 등록할 수 있다. 예를 들어 `0.3.6.0`은 `gil 0.3.6`이다.
+아래 명령은 **한 줄씩** 실행한다. Store 패키지 버전과 실행 별칭의 Core 버전은 따로 확인한다.
+`0.3.6.0`은 `gil 0.3.6`이다. Store가 `0.3.8.0`을 제공하는 경우에는 `gil 0.2.1-preview.37`이 정상이다.
+해당 조합과 첫 `doctor`의 `binary: OK` 및 `[store]`를 확인한 뒤에만 등록한다.
 
 ```powershell
 & "$env:LOCALAPPDATA\Microsoft\WindowsApps\gil.exe" --version
