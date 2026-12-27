@@ -11,9 +11,9 @@ entry if the direct form does not open. Do not post vulnerability details in a p
 
 ## Scope
 
-The current user channels are the unsigned previews listed in [INSTALL.md](INSTALL.md): macOS Apple
-Silicon (Plugin/archive) and Windows x64 (Companion installer), each used from Codex or from the Claude
-Code tab of Claude Desktop. Neither is Apple Developer ID signed/notarized or Authenticode signed.
+[INSTALL.md](INSTALL.md) covers the Store-signed [Windows 11 x64 package](https://apps.microsoft.com/detail/9PFWKW0PPZ68)
+and unsigned previews for macOS Apple Silicon and Linux x86-64 (glibc 2.39+). Windows and macOS
+support Codex and the Claude Code tab of Claude Desktop. The Linux guide covers Codex.
 Old preview versions, other platforms, other Claude surfaces (terminal Claude Code, Chat, Cowork) and
 review-only Companion builds do not have a promised maintenance window. Reports about current source or the distribution route are also welcome;
 accepting a report does not promise a fix or support for every version.

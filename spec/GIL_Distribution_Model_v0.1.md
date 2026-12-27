@@ -417,7 +417,13 @@ Plugin 실행 파일의 서명/공증 성공으로 대체하지 않는다.
 - 게시 증거와 테스터 결과는 별도 기록한다. 자동 업데이트·사용자 설치본 교체·Mac 채널 변경은
   이번 승인에 포함되지 않는다. 재배포 조건이 미해결이면 게시하지 않는다.
 
-### 6.2c Windows 단일 실행 파일 채널 (2026-11-12)
+### 6.2c Windows 11 x64 Microsoft Store 배포
+
+현재 사용자 설치는 [Store의 gil-companion](https://apps.microsoft.com/detail/9PFWKW0PPZ68)으로 통일한다.
+[루트 안내](../INSTALL.md)를 읽은 에이전트는 WinGet의 `msstore` 또는 Store 앱으로 설치하고 서명과
+실행 별칭을 확인한 뒤 Host를 등록한다. [Store 검증 기록](../distribution/windows/STORE.md)을 따른다.
+
+**이전 단일 실행 파일 채널(2026-11-12, 현재 절차로 대체됨)**
 
 소유자의 배포 설계 결정서에 따라 Windows의 설치 프로그램(NSIS)·Authenticode 서명·Microsoft Store/MSIX·Companion을
 **중단**하고, 정적 링크한 `gil.exe` 하나를 GitHub Releases(`releases/latest/download/…`)로 배포한다. 사람은 PowerShell
@@ -427,7 +433,7 @@ MSIX 패키지 캐시와 `%APPDATA%` 두 곳)과 Codex(`config.toml`, 서식 보
 금지의 본뜻 — 보안 기능 해제, 실행 정책 변경, 관리자 권한, cache 손편집 금지 — 는 그대로다. 서명·Store는
 미서명 exe가 실기기에서 실제로 차단되거나(특히 Smart App Control) 차단·오탐 신고가 들어올 때만 재검토한다.
 
-**Windows MSIX 재검토 후보(2026-12-04 사용자 결정).** Store 후보는 Windows 11(build 22000) 이상으로
+**현재 MSIX 구성.** Store 패키지는 Windows 11(build 22000) 이상으로
 제한하고 패키지 전체 파일 가상화 해제를 제거한다. `unvirtualizedResources`는 폴더별 예외에도 필요하다.
 예외는 RoamingAppData의 `Claude`, LocalAppData의 `Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude`,
 `Claude-Data/anthropicpbc.claude_fnn82j28hfe8t`, `GIL` 네 폴더뿐이다. Claude-Data 경로는 2026-12-07 실기기의

@@ -22,6 +22,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
+[![Windows 11 x64 · Microsoft Store](https://img.shields.io/badge/Windows%2011%20x64-Microsoft%20Store-0078D4)](https://apps.microsoft.com/detail/9PFWKW0PPZ68)
 [![MCP: Codex | Claude Desktop](https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20Desktop-2563C9)](#설치)
 [![Glama: MCP server listing](https://img.shields.io/badge/Glama-MCP%20server-0E1618)](https://glama.ai/mcp/servers/hyun06000/gil)
 
@@ -99,8 +100,8 @@ AI 에이전트와 함께 프로젝트를 합니다. 다른 사람이 에이전�
   차트·스크린샷을 볼 수 있습니다.
 - **계획과 종료는 사용자가 승인합니다.** 승인은 Monitor에서 합니다. 채팅의 "응"은 승인이 아닙니다. 실험마다
   결과를 어떻게 확인할지 미리 적습니다.
-- **내 컴퓨터에, 쓰던 도구 그대로.** 모든 기록은 선택한 폴더 안 `.gil/`에 저장되고, GIL 자체는 아무것도
-  밖으로 보내지 않습니다. Codex와 Claude Desktop(Claude Code 탭)에서 동작합니다.
+- **내 컴퓨터에, 쓰던 도구 그대로.** GIL은 프로젝트 기록을 내 컴퓨터의 `.gil/`에 저장합니다.
+  Windows에서는 `%LOCALAPPDATA%\GIL`에도 저장할 수 있습니다. 업데이트 확인 방식은 [개인정보 처리방침](PRIVACY.md)을 참고하세요.
 
 ## 설치
 
@@ -112,14 +113,18 @@ GIL은 에이전트가 쓰는 도구 서버로 동작합니다. Node·Cargo·Hom
 https://raw.githubusercontent.com/hyun06000/gil/main/INSTALL.md 를 읽고 GIL을 설치해 줘.
 ```
 
-에이전트가 운영체제를 확인하고, 배포판을 받아 SHA-256을 확인한 뒤, 사용 중인 앱에 GIL을 등록합니다.
-운영체제의 보안 설정은 바꾸지 않습니다.
+Windows에서는 에이전트가 WinGet으로 설치하거나 Microsoft Store에서 **gil-companion** 설치를 마치도록 안내합니다.
+Store 서명을 확인한 뒤 감지된 Codex와 Claude Desktop에 GIL을 등록합니다.
+Mac과 Linux에서는 다운로드한 파일의 SHA-256을 확인합니다. 운영체제 보안 설정은 그대로 두세요.
 
 | 환경 | 상태 | 직접 설치 |
 |---|---|---|
+| Windows 11 x64 | [0.3.6.0 · Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68) | [Windows 안내](distribution/windows/INSTALL.md) — Codex 또는 Claude Desktop |
 | macOS Apple Silicon | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Mac 안내](distribution/codex/INSTALL.md) — Codex 플러그인 또는 Claude Desktop |
 | Linux x86-64 (glibc 2.39 이상) | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Linux 안내](distribution/linux/INSTALL-preview.md) — Codex |
 
+Store에서 직접 설치했다면 [Windows 안내](distribution/windows/INSTALL.md)에 따라 패키지를 확인하고 `gil install`과 `gil doctor`를 차례로 실행하세요.
+앱을 다시 시작하고 새 대화에서 에이전트에게 `gil_help` 호출을 요청해 연결을 확인할 수 있습니다.
 그다음 **새 빈 폴더**를 열고 에이전트에게 말합니다.
 
 ```text
@@ -152,9 +157,9 @@ GIL은 다른 도구가 파일을 쓰는 것을 막지 않습니다.
 
 ## 지금의 상태와 한계
 
-GIL은 **서명되지 않은 시험판**입니다. 먼저 밝혀 둡니다.
-
-- 지금은 Apple Silicon Mac과 Linux x86-64(glibc 2.39 이상, Codex만)를 지원합니다. Windows 앱은 따로 배포할 예정이고, Intel Mac은 지원하지 않습니다.
+- Windows 11 x64에서는 Store 서명 MSIX를 설치합니다. 0.3.6은 인터뷰로 시작합니다. 여기서 소개하는
+  Survey·Explore·Self는 Mac과 Linux 시험판에서 사용할 수 있습니다. 프로젝트를 만든 버전으로 계속 열어 주세요.
+- Mac과 Linux는 **서명되지 않은 시험판**입니다. Intel Mac과 Windows ARM64는 지원하지 않습니다.
 - 아직 Apple 공증이 없어 macOS가 실행을 막을 수 있습니다. 보안 검사를 꺼서 우회하지 마세요.
 - 새 빈 테스트 폴더에서 시작하기를 권합니다. 예전 시험판으로 만든 GIL 기록은 자동으로 새 형식이 되지 않습니다.
 - 실제 프로젝트에서의 필드 테스트가 진행 중입니다. 거친 부분은 [Issues](https://github.com/hyun06000/gil/issues)에

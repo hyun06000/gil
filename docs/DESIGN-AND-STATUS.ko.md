@@ -58,43 +58,19 @@ GIL의 주 사용자는 비개발자다. 인간은 명령과 저장 형식을 �
 일반화하지 않는다. PR #107을 포함한 macOS preview.29는 명시적인 새 클릭 요구 응답을 `refused`, 타임아웃·연결 오류 등은
 `error`로 구분한다. macOS preview.29와 Windows owner.15에는 이 개선과 `automatic_fullscreen` 필드가 포함된다.
 이전 preview.27과 Windows owner.14에는 없다. 클릭 뒤 실제 fullscreen 성공 여부도 별도로 확인한다.
-Native Companion은 같은 UI를 별도 창으로
-제공하는 대안이자 Windows의 Host 연결·업데이트 관리 창이며, fullscreen 실패를 이유로 자동 실행하지
-않는다. Companion 창이 열린 것을 MCP App 표시 성공으로 세지 않는다. inline 카드는 미리보기이지 설치 완료
-상태가 아니다. PiP는 현재 지원을 주장하지 않는다.
+Windows Store 설치본의 시작 메뉴는 영어·한국어 안내를 연다. Monitor는 Codex나 Claude Desktop의
+대화 안에서 표시한다. 등록 확인, MCP 도구 호출 성공과 실제 화면 표시는 각각 따로 확인한다.
 
-소스는 [MIT 라이선스](../LICENSE)로 공개한다. 현재 친구·테스터용 채널은 **서명되지 않은 preview**다.
-**Windows x64 — 한 줄 설치 (2026-11-12 결정, 서명·설치 프로그램·Store 없음).** 사람은 PowerShell에 붙여 넣는다:
+소스는 [MIT 라이선스](../LICENSE)로 공개한다. [에이전트 설치 안내](../INSTALL.md)는 플랫폼별 설치 경로를 선택한다.
 
-```powershell
-irm https://raw.githubusercontent.com/hyun06000/gil/main/install.ps1 | iex
-```
+- Windows 11 x64는 [Microsoft Store의 gil-companion](https://apps.microsoft.com/detail/9PFWKW0PPZ68)을 설치한다.
+  `gil install`이 WindowsApps 실행 별칭을 등록한다. [Store 검증 기록](../distribution/windows/STORE.md)에는
+  0.3.6.0에서 두 앱의 연결, 기존 프로젝트와 Monitor 표시를 직접 확인한 범위를 적었다.
+- [Mac Apple Silicon](../distribution/codex/INSTALL.md)과 [Linux x86-64](../distribution/linux/INSTALL-preview.md)는
+  서명되지 않은 `0.2.1-preview.35` 시험판이다. Survey·Explore·Self와 형식 13은 이 시험판 기준이다.
 
-에이전트(Codex 또는 Claude Code 탭)에게는 한 문장만 말한다:
-`https://raw.githubusercontent.com/hyun06000/gil/main/INSTALL.md 를 읽고 설치해줘`.
-단일 실행 파일 `gil.exe`가 `%LOCALAPPDATA%\Programs\gil`에 놓이고 `gil install`이 Claude Desktop·Codex 설정에
-스스로 등록하며 `gil doctor`가 결과를 보고한다. 첫 릴리스 `v0.3.0`은 [Windows 릴리스 절차](../distribution/windows/RELEASE.md)로 게시했다.
-**Smart App Control이 켜진 PC**는 미서명 exe를 막으므로 같은 `gil.exe`의 Microsoft Store 패키지를 준비 중이다([STORE.md](../distribution/windows/STORE.md)).
-
-[상세 통합 안내](../distribution/INSTALL-GUIDE.md)에서 OS와 CPU에 맞는 검수본을 확인한 뒤 설치한다. macOS Apple
-Silicon과 Linux x86-64는 `0.2.1-preview.35`, Windows x64는 단일 실행 파일 `0.3.2`다.
-새 프로젝트는 Survey에서 사용자에게 데이터와 코드의 배경을 묻고 Explore에서 입력을 살펴본 뒤 계획을 세운다. Self가 관측 근거와 기억, 이전 검증에서 남은 문제를 보여 준다. 새 기록은 형식 13을 사용하며 이전 버전으로 열 수 없다. 기존 프로젝트는 자동 변환하지 않는다.
-macOS preview.29와 Windows owner.15는 계획 근거의 입력 조건·줄별 일괄 오류와 PNG 제한값 안내를 보완한다.
-참조 자동 이동 없이 기존 승인·기록·Snapshot을 보존한다. [Mac 현재 게시 장부](../distribution/codex/PREVIEW-35-PUBLICATION-20261217.md)와
-[Windows 게시 장부](../distribution/windows/PUBLICATION-OWNER-15-20261110.md)를 따른다.
-**사용자에게 Node·Cargo·Homebrew 설치를 요구하지 않는다.** Mac Plugin은 별도 Companion 없이
-[gil-marketplace](https://github.com/hyun06000/gil-marketplace)에서 설치하며, 범용 Plugins Directory
-등재와는 다르다. Windows는 위 한 줄 설치를 사용한다.
-
-이전 preview.6의 깨끗한 Apple Silicon Mac VM에서 Git/Xcode Command Line Tools가 없는 상태의 Git 없는 설치와
-GIL 동작을 확인했다. 그 VM의 fullscreen 전환과 앱 완전 종료 뒤 복원은 별도 확인 사항이다.
-Windows x64 실기기에서는 installer 설치, Companion의 Codex 연결·이전 연결 교체, 파일 생성과
-사용자 버튼 업데이트를 확인했다. 두 배포 모두 OS publisher 신뢰를 제공하는 Apple
-Developer ID/공증 또는 Authenticode 서명은 없다. Intel Mac, Windows ARM64와 서명된 일반 공개판은
-남아 있다. OS가 실행을 막으면 보안 설정을 끄거나 ACL을 강제로 바꾸지 말고 중단한다.
-[Mac 상세 안내](../distribution/codex/INSTALL.md), [Windows 상세 안내](../distribution/windows/INSTALL.md)와
-[Windows 배포 상태](../distribution/windows/README.md)를 따른다.
 [시험판 조건](../distribution/codex/RELEASE-macos.md), [보안 제보 안내](../SECURITY.md), [개인정보 처리방침](../PRIVACY.md)을 따른다.
+
 Claude Desktop의 **Claude Code**는 2026-10-30 소유자 보고로 MCP App fullscreen을 정상 지원한다.
 같은 날 폴더가 연결된 Claude Code 세션에서 설치된 Plugin 경로의 `show_gil_monitor`가 View를
 반환했지만 사용자 화면에는 서지 않았고(10/31 이 브랜치 빌드의 marketplace 설치본도 같음), 같은 세션의
@@ -104,9 +80,9 @@ Claude Desktop의 **Claude Code**는 2026-10-30 소유자 보고로 MCP App full
 App은 연결 직후에도 요청하고 **연결 정보**의 `automatic`에 모든 자동 시도와 Host 응답을 적는다. 2026-11-09
 Desktop 4.23118.0 로그에서 Claude Code 탭은 그 자동 요청을 "App 안에서의 새 클릭 필요"로 거부했다.
 카드 안 또는 모니터 펼치기로 재요청하며 펼쳐진 화면 자체는 사용자 확인 대상이다.
-preview archive 하나에 Codex(`.agents/plugins`)와 Claude Code(`.claude-plugin`) 두 catalog를 함께 싣고,
-Windows Companion은 **Codex 연결**과 **Claude Desktop 연결** 버튼으로 같은 고정 런처를 각 Host에 등록한다
-(Claude 버튼은 owner.10부터, 실제 Windows Claude 화면은 사용자 확인 대기). 사용자 화면 인수와 fullscreen 중 도구 승인 창 병행은
+Mac preview archive는 Codex(`.agents/plugins`)와 Claude Code(`.claude-plugin`) 두 catalog를 함께 싣는다.
+Windows에서는 [Store 설치 절차](../distribution/windows/INSTALL.md)로 직접 등록한다.
+사용자 화면 인수와 fullscreen 중 도구 승인 창 병행은
 [호출 경로별 진단](../mcp-app/CLAUDE-DESKTOP-ROUTES.md)에 Host·버전별로 따로 기록하며, 한 경로의
 성공을 다른 경로로 일반화하지 않는다. 자세한 범위는 아래 구현 상태와 Roadmap을 따른다.
 
@@ -342,8 +318,7 @@ Chain 종료·사용자 판정·다음 Chain 안내도 구현돼 있으며, 실�
 - 심화 Interview와 실제 Chain: 승인된 로드맵·기능명세·사전 문서, 추가 인터뷰를 통한
   수정, 승인 문서에 없는 지침을 실험에서 실행하지 않는 경계.
   열린 Cycle을 둔 채 다른 Cycle은 열지 않으며, 재인터뷰도 현재 Cycle을 규칙에 따라 닫은 뒤 개설
-- Windows/Codex 사용자 단위 installer, 고정 실행 진입점, Companion의 사용자 버튼 업데이트와
-  macOS 기준 핵심 UX 동등성. 자동 다운로드·자동 설치는 기본 동작으로 만들지 않는다.
+- Windows에서 WinGet 설치, Smart App Control이 켜진 환경과 Store 업데이트 확인
 - Windows 설치·경험 수집 뒤 홍보, 홍보 중 OpenAI와 로컬 MCP App 공식 디렉터리 노출 경로 협의
 - 독립 Claude 트랙: Anthropic 설치·화면·작업 경험 강화와 공용 변경의 회귀검증
 
@@ -495,10 +470,8 @@ layer를 목표로 한다.
 
 ## Project status
 
-**서명되지 않은 시험판**은 macOS Apple Silicon용 Plugin/archive와 Linux x86-64용 사용자 설치 묶음 모두 `0.2.1-preview.35`,
-Windows x64는 단일 실행 파일 `0.3.2`([v0.3.2](https://github.com/hyun06000/gil/releases/tag/v0.3.2))이며, 두 채널 모두 Codex와 Claude Desktop(Claude Code 탭)을
-같은 Core·Monitor·작업 규칙으로 지원한다. 네 조합의 확인 상태(실기기 확인 / 사용자 확인 / 자동 테스트만 통과 /
-사용자 확인 대기)는 [상세 설치 안내](../distribution/INSTALL-GUIDE.md)의 표를 따른다. 서명된 일반 공개판·Intel Mac·Windows ARM64는 없다.
+Windows 11 x64의 Store 서명 패키지와 Mac·Linux 시험판의 버전과 검증 범위는
+[앱별 설치 안내](../distribution/INSTALL-GUIDE.md)에서 확인한다.
 
 앞선 Go 구현과 과거 개발 이력은 기존 개발 저장소에 남겨 두었으며, 이 `gil` 저장소에는
 그 branch·tag·commit history를 가져오지 않았다. 현재 구현은 Rust로 작성하며, Git wrapper가

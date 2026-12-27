@@ -1,4 +1,7 @@
-# Windows 릴리스 — 단일 실행 파일, 서명 없음 (2026-11-12)
+# 과거 Windows 단일 실행 파일 릴리스 (2026-11-12)
+
+> 이 문서는 이전 GitHub 배포 기록이다. 현재 설치는 [Microsoft Store 안내](INSTALL.md),
+> 제출용 MSIX 준비는 [수동 빌드 절차](STORE.md)를 따른다. 아래 태그 명령은 사용하지 않는다.
 
 배포에 필요한 것은 공개 GitHub 저장소와 그 Releases뿐이다. 서명·Store·NSIS·Companion은 쓰지 않는다
 (결정서 §3; 재검토 조건은 [TRUST-STRATEGY](TRUST-STRATEGY-20261112.md) 머리말).

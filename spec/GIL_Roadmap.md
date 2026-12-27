@@ -504,7 +504,7 @@ job 138456298309(`confirmed_world` 26, 신규 boundary 2), tracking-start run 45
 | 인터뷰·종료·인계 평가 | 인터뷰 8건·종료 10건의 합성 사례·검사기 (#140·#146), 원자료 가져오기 도구 (#149·#150) | 별도 요청으로 실제 평가. 자료 가져오기와 실제 실행·의미 판정을 구분 |
 | 승인 요구와 탐색 실험·중단 후 재계획 | 요구–실험 분리 방향 합의. 첫 실행 흐름(요구–실험 연결, 실패 뒤 복원 후 다른 Define)을 opt-in 개발 프로필 `exploration-flow`에 구현(2026-11-17 구현, 11/19 Mac preview.32 배포 반영). 11/18 결정으로 별도의 잠정 정리·요구별 ‘현재 답’ 기록은 철회하고, 요구 → 연결된 실험 → 원본 보고서·저장 증거의 읽기 경로를 같은 프로필에 구현. 기존 후보 모델 시험 (#134·#143)은 새 방향의 검증이 아님 | 원본 기록 기반 종료·인계 안내(#162)와 Monitor 요구 원문(#163), Mac 배포 구성(#164) 반영. 실제 모델·Host 평가와 관측에 따른 보완 대기 |
 
-소스와 설치본은 구분한다. 게시된 Mac 시험판은 `0.2.1-preview.35`(소스 `9c1149e`, 2026-12-17)다. Windows는 별도 MSIX 앱으로 준비 중이다.
+소스와 설치본은 구분한다. 게시된 Mac 시험판은 `0.2.1-preview.35`(소스 `9c1149e`, 2026-12-17)다. Windows 11 x64는 [Microsoft Store 0.3.6.0](../distribution/windows/STORE.md)이다.
 preview.33(2026-12-11)은 탐색 구성에 승인 없는 되돌아가기(`gil_revisit`, #346)·객체 본문·읽기 전용 Monitor 복구 패널(#349)을 더했다.
 preview.34는 Step 수준 실패 뒤 세계를 유지하고 나아가기(`carry_forward`, #359), 사용자가 고르는 Survey·Explore 시작 추가 기능(`world-cycles`, #360),
 승인 화면으로 버튼의 노드 이동(#366)을 더했다.
@@ -567,7 +567,7 @@ Chain은 하나의 큰 질문 아래 승인된 계획과 여러 실험을 묶고
 | M6-E | 제품 방향 확정. 기존 계약 안의 중단 안내·회귀 시험은 #130에 반영. 미달성 종료는 개발 프로필 `will-end-history`의 새 프로젝트(형식 8/9)에 구현·자동 검사(구현 순서 1a) — 기존 6/7 프로젝트의 명시적 전환(1b)은 같은 개발 구성에 구현·자동 검사(대화 승인). 제품 활성화·실제 화면 인수·필드 테스트는 남음. 그 밖의 새 중단 전이는 미구현 | 명시적 전체 복원·반성의 근거·새 요구–실험 연결의 구현 계약. 부분 세계 유지 후보는 미채택 |
 | M7 | 대기 | 네 유형의 실제 작업 및 가벼운 모델 반복 평가 |
 | M8 / Chain revisit / 중첩 프로젝트 / Managed Dataset | 후속·미결 | 실제 필요와 별도 계약 확정 |
-| Windows 배포 채널 (T3) | **단일 정적 `gil.exe` + 자기 등록 채택**(PR #113, v0.3.0–0.3.2). Companion/NSIS/ARM64 폐기(PR #114). 소유자 PC의 Smart App Control 차단 확인 → **Store MSIX 채널 병행**(PR #116–#118) | 소유자 Partner Center 제출·심사, SAC 켜진 PC 설치 인수, Runtime Update 트랙(U1–U5) 재편 |
+| Windows 배포 채널 (T3) | **Store MSIX 0.3.6.0 게시**. 두 Host의 실제 연결·기존 프로젝트·Monitor 확인 | WinGet 새 설치, SAC가 켜진 환경, 다음 Store 업데이트 검증 |
 | Claude Desktop (T5) | Codex와 같은 지원 Host로 정리(PR #66·#78·#81·#107) | Windows Claude 실화면, Cowork Plugin 경로, 실제 fullscreen 클릭 성공률 |
 | 다국어 | Core 응답·안내와 Monitor 화면 en·ko·zh-Hans·zh-Hant·ja(PR #112). 기본 ko, 저장 형식 번호 불변 | 쉬운 한국어 기준의 용어 정합·상태/행동/승인 의미 보완, 실제 Host 언어 전달·번역 품질 검수 |
 
@@ -577,7 +577,7 @@ Chain은 하나의 큰 질문 아래 승인된 계획과 여러 실험을 묶고
 데이터 묶음 관리·큰 작업 단위로 되돌아가기(Chain revisit)·기존 기록의 새 구조 이전·여러 실험 동시 진행은 후순위로 둔다.
 당시 변경은 명세·계획 문서에 한정했다. 이후 개별 승인으로 병합·시험판 게시를 진행했고,
 11/17 사용자 필드 테스트가 진행 중이다. 그 사실을 모든 환경의 인수 완료로 확대하지 않는다.
-M6-D는 코드·CI·시험 설치본까지 끝나 사람 인수만 남았다. 별도 잔여: Windows Store 제출(소유자),
+M6-D는 코드·CI·시험 설치본까지 끝나 사람 인수만 남았다. 별도 잔여 항목은 Windows Store 업데이트 검증,
 M6-D/M4-R Monitor 버튼의 실화면 인수, T3 U1–U5의 재편. 공유 transaction/저장/Monitor 파일은
 소유자를 나눠 동시에 수정하지 않는다. M6-E와 자아 객체·Merge는 명세 합의가 필요한 별도 과제다.
 
@@ -1352,7 +1352,7 @@ Monitor에서 전체 변경 목록을 확인하고 보존 후 되돌아가기를
   정적 `gil.exe` 하나를 PowerShell 한 줄 또는 에이전트가 읽는 루트 `INSTALL.md`로 설치하고 `gil install/doctor/uninstall`이
   Claude Desktop·Codex 설정에 자기 등록. `v0.3.0`–`v0.3.2` 릴리스, Companion/NSIS/launcher/ARM64 CI 폐기. 11/13
   소유자 PC(Smart App Control 켜짐)에서 미서명 exe 실행 차단(`NotSigned`) 확인 → **Microsoft Store MSIX 채널**을
-  병행(패키지 모드 `install`·App Execution Alias·릴리스 워크플로의 Store 업로드 아티팩트·개인정보 정책). 소유자 제출 대기.
+  구현했다. 현재 공개판은 Store 서명 MSIX 0.3.6.0이다.
   배포 모델 §6.2c, [결정서 적용판](../distribution/windows/SIMPLE-INSTALL-20261112.md),
   [신뢰 전략](../distribution/windows/TRUST-STRATEGY-20261112.md), [Store 절차](../distribution/windows/STORE.md).
 - **게시 이력:** macOS preview.8 → preview.29(11/10), Windows owner.7 → owner.15(11/10) → `v0.3.0`/`v0.3.1`/`v0.3.2`(11/12).
@@ -1778,8 +1778,8 @@ Monitor에서 전체 변경 목록을 확인하고 보존 후 되돌아가기를
 - [~] 사용자에게 개발 도구·셸 명령·별도 Companion 설치를 요구하지 않고 macOS/Codex와 같은
       폴더 선택 → 프로젝트 시작 → fullscreen 가로 DAG·채팅 → 상세/시각 자료 → 실시간 갱신을 제공한다.
       **2026-11-12:** Companion 없이 Codex·Claude Code 탭의 MCP fullscreen Monitor만 쓰는 단일 `gil.exe` 채널로
-      전환했다(T3.3). 설치는 PowerShell 한 줄 또는 에이전트가 `INSTALL.md`를 읽어 수행한다. 셸 명령이 완전히
-      없어진 것은 아니며 Store 채널이 그 자리를 맡는다. 실제 PC의 전체 흐름 인수는 남는다.
+      전환했다(T3.3). 현재는 에이전트가 `INSTALL.md`를 읽고 Microsoft Store 설치와 등록을 진행한다.
+      WinGet 새 설치와 업데이트 검증은 남는다.
 - [~] **T3.1 Windows 이미지 Report 작성 경계(단계 1, 2026-10-18):** 새 format-5 생성·Verify 첨부·
       저장 이미지 인용·재시작 보존의 Windows 핸들 기반 구현(`src/windows_fs.rs`, 저장 계약 §25)과
       계약·인수표 `spec/GIL_Windows_Visual_Support_Contract_v0.1.md`. 이관은 Windows에서 계속 거절.
@@ -1861,16 +1861,13 @@ Monitor에서 전체 변경 목록을 확인하고 보존 후 되돌아가기를
       서명 재검토 조건이 충족돼 소유자가 Store 경로를 승인했다.
 - [x] **Store MSIX 채널 구현(PR #116·#117, 2026-11-13):** 패키지 모드의 `install`은 복사 없이 App Execution Alias
       `%LOCALAPPDATA%\Microsoft\WindowsApps\gil.exe`를 등록하고 `doctor`가 `[store]`를 표시. `AppxManifest.xml`
-      (runFullTrust, 파일/registry 가상화 해제로 실제 Host 설정 기록), 릴리스 워크플로의 자체서명 사이드로드 검증과
+      (초기 구성, 현행 폴더별 예외는 아래 Store 심사 항목 참고), 릴리스 워크플로의 자체서명 사이드로드 검증과
       **무서명 Store 업로드 아티팩트** `gil-store-upload.msix`, 패키지 표시 이름은 예약된 Store 이름 `gil-companion`.
       Monitor에 Store 채널 업데이트 안내(5개 언어). 기본 Core 1,618 통과.
 - [x] **개인정보 정책(PR #118):** GIL은 수집하지 않으며 하루 1회 공개 피드 metadata 읽기가 유일한 네트워크 접근.
-- [~] **소유자 Partner Center 제출:** 계정·앱 이름 예약(`gil-companion`)은 진행. Product identity 세 값 → GitHub
-      repository variables → 다음 `v*` 태그 → `gil-store-upload.msix` 업로드 → 제출(비공개 대상 먼저) → 심사 결과를
-      `INSTALL.md`·README·`update-feed.json`에 반영. STORE.md의 7단계를 따른다.
-- [ ] **SAC 켜진 실제 PC에서 Store 설치 → `doctor` OK → 두 Host 재시작 → Monitor 표시** 인수. 사이드로드 runner
-      검증을 실기기 통과로 세지 않는다. STORE.md "알려진 미확인 사항"을 첫 심사·실기기에서 확인한다.
-- [ ] 단일 exe 경로의 비개발자 인수: SmartScreen만 있는 PC에서 한 줄 설치 → 첫 프로젝트 → Monitor. SAC PC는 Store로 안내.
+- [x] **Store 심사와 게시** — Windows 11 x64 `gil-companion` 0.3.6.0. 폴더 네 곳만 파일 가상화에서 제외하고 레지스트리 가상화는 유지한다.
+- [x] **공개 Store 설치본 확인** — `doctor`에서 두 Host 모두 OK. 두 앱에서 `gil_help`, 기존 프로젝트와 Monitor 표시·전체 화면 전환을 [직접 확인](../distribution/windows/STORE.md)했다.
+- [ ] WinGet을 통한 새 설치와 SAC가 켜진 PC에서의 Store 설치 확인. 위 실기기는 Store 앱에서 설치했고 SAC가 꺼져 있었다.
 
 **합격:** Store 또는 한 줄 설치로 보안 기능을 끄지 않고 설치한 실제 Windows PC에서 `doctor`가 두 Host `OK`를 보고하고,
 새 대화에서 폴더 선택 → 프로젝트 시작 → fullscreen Monitor까지 사용자가 확인한다.
@@ -3431,10 +3428,10 @@ Tauri shell + fixture          (닫힘)
 - [ ] Windows 10/11 feasibility build — watcher·locking·tray·single-instance·autostart
       **2026-11-12 대체:** Windows Companion 배포를 폐기(PR #114)했으므로 tray·autostart 창은 만들지 않는다.
       Windows Monitor는 Codex·Claude Code 탭의 MCP fullscreen App이다(T3.3). 항목은 기록으로 남긴다.
-- [~] Windows Store/MSIX 또는 signed installer 기본 채널 확정
+- [x] Windows 기본 채널을 Microsoft Store MSIX로 확정
       **2026-11-12:** 소유자 결정서로 서명·설치 프로그램 없는 단일 정적 `gil.exe`를 기본 채널로 채택(PR #113).
       **2026-11-13:** Smart App Control 켜진 실기에서 차단 확인 → Microsoft Store MSIX 채널을 병행 구현(PR #116·#117).
-      Authenticode 서명은 계속 하지 않는다(Store가 서명). 소유자 제출·심사 통과 뒤 [x]로 올린다(T3.3).
+      Store가 서명한 0.3.6.0을 게시하고 설치와 두 Host 연결을 확인했다(T3.3).
 - [x] Agent 용 GIL Core 의 self-contained Plugin packaging — Rust Core 를 sidecar 로 싣고
       typed MCP 인자·고정 argv·stdin 본문·종료 코드 경계로 부른다. 저장소·Cargo·전역 `gil`
       없이 설치본만으로 동작함을 실측 (macOS arm64 development packaging)

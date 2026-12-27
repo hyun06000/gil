@@ -1,9 +1,10 @@
 # Help and support
 
-GIL은 공개 opt-in preview 단계다. 안정판이나 상시 지원 서비스가 아니다.
-지원 플랫폼과 검수 범위는 [설계와 구현 현황](docs/DESIGN-AND-STATUS.ko.md)과 [Roadmap](spec/GIL_Roadmap.md)을 참고한다.
-현재 채널은 macOS Apple Silicon과 Windows x64의 unsigned preview이며, Codex와 Claude Desktop(Claude Code 탭)을
-같은 지원 대상으로 둔다. [설치 안내](INSTALL.md)의 네 조합 표를 따른다.
+[설치 안내](INSTALL.md)에서 플랫폼별 지원 범위를 확인할 수 있다.
+Windows 11 x64는 [Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68)에서,
+macOS Apple Silicon과 Linux x86-64(glibc 2.39 이상)는 서명되지 않은 시험판으로 배포한다.
+Windows와 macOS는 Codex와 Claude Desktop의 Claude Code 탭, Linux는 Codex를 안내한다.
+[Windows 연결 확인표](distribution/windows/TESTER-CHECK.md)와 [설계와 구현 현황](docs/DESIGN-AND-STATUS.ko.md)을 참고한다.
 
 ## 일반 질문·화면 문제·기능 제안
 

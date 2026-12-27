@@ -22,6 +22,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![preview](https://img.shields.io/github/v/release/hyun06000/gil-marketplace?include_prereleases&label=preview&color=C8641E)](https://github.com/hyun06000/gil-marketplace/releases)
+[![Windows 11 x64 · Microsoft Store](https://img.shields.io/badge/Windows%2011%20x64-Microsoft%20Store-0078D4)](https://apps.microsoft.com/detail/9PFWKW0PPZ68)
 [![MCP: Codex | Claude Desktop](https://img.shields.io/badge/MCP-Codex%20%7C%20Claude%20Desktop-2563C9)](#install)
 [![Glama: MCP server listing](https://img.shields.io/badge/Glama-MCP%20server-0E1618)](https://glama.ai/mcp/servers/hyun06000/gil)
 
@@ -100,8 +101,8 @@ What you see in the **GIL Monitor**, next to the chat:
   read its report, with the charts and screenshots it produced.
 - **You approve the plan and the end.** Approval happens in the Monitor; a "yes" in the chat is not an
   approval. Each experiment states in advance how it will be checked.
-- **Local, in the tools you already use.** Everything is stored in `.gil/` inside the folder you chose,
-  and GIL itself sends nothing anywhere. Works in Codex and Claude Desktop (the Claude Code tab).
+- **Local, in the tools you already use.** GIL keeps project records on your computer, in `.gil/`
+  or, on Windows, under `%LOCALAPPDATA%\GIL`. See the [privacy policy](PRIVACY.md) for update checks.
 
 ## Install
 
@@ -113,15 +114,18 @@ GIL runs as a tool server for your agent. You do not need Node, Cargo or Homebre
 Read https://raw.githubusercontent.com/hyun06000/gil/main/INSTALL.md and install GIL.
 ```
 
-Your agent checks your OS, downloads the release, verifies its SHA-256 and registers GIL with the app
-you are using. It does not change your OS security settings.
+On Windows, your agent uses WinGet or asks you to finish installing **gil-companion** in the
+Microsoft Store. It checks the Store signature and registers GIL with detected Codex and Claude
+Desktop apps. On Mac and Linux, it verifies the download's SHA-256. Keep OS security settings on.
 
 | Platform | Status | Manual install |
 |---|---|---|
+| Windows 11, x64 | [0.3.6.0 · Microsoft Store](https://apps.microsoft.com/detail/9PFWKW0PPZ68) | [Windows guide](distribution/windows/INSTALL.md) (Korean) — Codex or Claude Desktop |
 | macOS, Apple Silicon | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Mac guide](distribution/codex/INSTALL.md) (Korean) — Codex plugin or Claude Desktop |
 | Linux, x86-64 (glibc 2.39+) | [0.2.1-preview.35](https://github.com/hyun06000/gil-marketplace/releases/tag/v0.2.1-preview.35) | [Linux guide](distribution/linux/INSTALL-preview.md) — Codex |
 
-Then open a **new, empty folder** and tell your agent:
+If you installed the Store app yourself, follow the [Windows guide](distribution/windows/INSTALL.md) to verify the package and run `gil install` and `gil doctor`.
+Restart your app and open a new chat. Ask the agent to call `gil_help` to check the connection. Then open a **new, empty folder** and send this request.
 
 ```text
 Start a GIL project in this folder.
@@ -153,9 +157,10 @@ It is guidance plus checks, not a sandbox: GIL does not block other tools from w
 
 ## Status and limits
 
-GIL is an **unsigned preview**, and we say so up front:
-
-- macOS on Apple Silicon and Linux on x86-64 (glibc 2.39+, Codex only) for now. A Windows app will be released separately; no Intel Mac.
+- Windows 11 x64 uses a Store-signed MSIX. Version 0.3.6 starts with an interview. Survey,
+  Explore and Self described here are available in the Mac and Linux previews. Keep projects
+  with the version that created them.
+- Mac and Linux builds are **unsigned previews**. Intel Macs and Windows ARM64 are unsupported.
 - No Apple notarization yet. macOS may block it. Do not disable its security checks to get around that.
 - Start in a new, empty test folder. GIL records made with earlier previews are not converted
   automatically.

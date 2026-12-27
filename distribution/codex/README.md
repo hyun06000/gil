@@ -6,7 +6,7 @@
 현재 공개 macOS 검증판은 `0.2.1-preview.35`이다. 사용자 절차는
 [통합 설치 안내](../../INSTALL.md)와 [macOS 상세 안내](INSTALL.md), 정확한 소스·CI·해시·인수 범위는
 [preview.35 게시 장부](PREVIEW-35-PUBLICATION-20261217.md)를 따른다.
-Windows x64의 별도 installer는 [Windows 안내](../windows/INSTALL.md)에 있다.
+Windows 11 x64는 [Microsoft Store 설치 안내](../windows/INSTALL.md)를 따른다.
 날짜별 과거 게시 장부는 해당 버전의 증거이며 최신 설치 절차로 사용하지 않는다.
 
 기본 산출물은 `development_unsigned`, `publishable: false`인 **개발 검수물**이다.
