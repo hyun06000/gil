@@ -602,6 +602,7 @@ new:
   - {kind: knowledge, text: 'count 3', source: {path: run.txt, at: L2}}
 "#)).unwrap();
     let before = gil::context(session.project());
+    assert!(before.contains("재검증 후보") && before.contains("knowledge:K3 @ snapshot:"), "{before}");
     assert!(before.contains("knowledge:K1, knowledge:K2의 입력"), "{before}");
     open(session.project_mut(), NodeKind::Analysis);
     session.commit().unwrap();
@@ -615,6 +616,44 @@ new:
     assert_eq!(record.item(id("K1")).unwrap().text, "count 2");
     assert_eq!(record.pool()[&id("K4")], Tier::Short);
     let after = gil::context(session.project());
-    assert!(after.contains("knowledge:K4") && after.contains("run.txt L2"));
+    assert!(after.contains("knowledge:K4 @ snapshot:") && after.contains("run.txt L2"));
+    assert!(!after.contains("knowledge:K3 @"), "{after}");
     assert!(!after.contains("수치 표현이 다르다") && !after.contains("knowledge:K1"));
+}
+
+#[test]
+fn matching_measurements_across_files_are_candidates_not_revisions() {
+    let (root, mut session) = setup("cross-file-review");
+    std::fs::write(root.join("a.txt"), "batch7 peak=3 Hz").unwrap();
+    std::fs::write(root.join("b.txt"), "batch7 peak=30 Hz, batch8 peak=4 Hz").unwrap();
+    session.close_step_with_self(verify_report("a.txt"), None, &update(r#"
+new:
+  - {kind: knowledge, text: 'batch7 peak=3 Hz', source: {path: a.txt, at: L1}}
+  - {kind: knowledge, text: 'batch7 peak=30 Hz', source: {path: b.txt, at: L1}}
+  - {kind: knowledge, text: 'batch8 peak=4 Hz', source: {path: b.txt, at: L1}}
+"#)).unwrap();
+    let context = gil::context(session.project());
+    let line = context.lines().find(|s| s.contains("출처 간 대조")).expect("compare separate observations");
+    assert!(line.contains("knowledge:K1") && line.contains("knowledge:K2") && !line.contains("knowledge:K3"));
+    assert_eq!(context, gil::context(session.project()));
+}
+
+#[test]
+fn changed_knowledge_points_to_the_citing_step_after_reload() {
+    let (root, mut session) = setup("dependency-review");
+    std::fs::write(root.join("run.txt"), "estimate 3\nrecount 2\n").unwrap();
+    session.close_step_with_self(verify_report("run.txt"), None, &update(
+        "new: [{kind: knowledge, text: estimate, source: {path: run.txt, at: L1}}]")).unwrap();
+    open(session.project_mut(), NodeKind::Analysis);
+    session.commit().unwrap();
+    let report = common::full_report(&common::spec(), CycleKind::Experiment, NodeKind::Analysis)
+        .with("interpretation", "Based on knowledge:K1, not knowledge:K10");
+    session.close_step_with_self(report, None, &update(
+        "manage: {revise: [{id: K1, text: recount, source: {path: run.txt, at: L2}}]}")).unwrap();
+    session.commit().unwrap();
+    drop(session);
+    let session = ProjectSession::open(common::spec(), root.join(gil::STATE_PATH)).unwrap();
+    let context = gil::context(session.project());
+    assert!(context.contains("knowledge:K1 → knowledge:K2 @ step:C") && context.contains("run.txt L2"), "{context}");
+    assert!(context.contains("knowledge:K1 → step:C") && !context.contains("knowledge:K10 →"), "{context}");
 }

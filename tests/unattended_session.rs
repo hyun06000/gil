@@ -101,6 +101,10 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
         assert!(!everything(&closed).contains("원자 단위") && !everything(&closed).contains("Atomic check"), "{closed}");
     }
     let opened = ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    let synthesis_text = everything(&opened);
+    for wrong in ["제안에 대한 사용자의 답을 기다린다", "작은 항목이 첫 항목이다", "done_when은 사용자가"] {
+        assert!(!synthesis_text.contains(wrong), "conflicting synthesis instruction: {wrong}");
+    }
     let synthesis = step_ref(&opened, "synthesis");
     if first {
         // The first plan is a tree under the major problems the Interpretation listed: the receipt
@@ -144,7 +148,10 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
     let outcome = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "open outcome");
     let outcome_ref = step_ref(&outcome, "outcome");
     ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 합의한 요구를 기록했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 승인된 요구를 탐색한다\n")})), "close outcome");
-    ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome_ref}\nhandoff_summary: 합성 요구를 무인 실행자의 응답으로 승인받았다\nnext_direction.action: open_child\nnext_direction.reason: 다음 단계로 간다\n")})), "close interview cycle");
+    let boundary = ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome_ref}\nhandoff_summary: 합성 요구를 무인 실행자의 응답으로 승인받았다\nnext_direction.action: open_child\nnext_direction.reason: 다음 단계로 간다\n")})), "close interview cycle");
+    let instructions = everything(&boundary);
+    assert!(instructions.contains("Next Experiment,"));
+    assert!(!instructions.contains("요구 id를 읽고, 지금 판정"));
 }
 
 #[test]
@@ -719,12 +726,15 @@ fn an_unjudged_result_hands_on_and_a_failed_chain_goes_back_to_a_named_world() {
     ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "failure")])})), "closing proposal");
     let waits = pending(&mut r);
     ok(decide(&mut r, "plan", &waits[0]["digest"], "approve"), "runner approves the closing");
-    let read = r.read();
+    let approval = ok(r.model("gil_plan_read", json!({})), "read closing receipt");
+    let read = structured(&approval);
+    let guidance = &approval["result"]["content"][0]["text"];
     ok(r.model("gil_close", json!({"report":read["close_report"]})), "close synthesis");
     let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "open outcome"), "outcome");
     ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 닫기로 했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 닫는다\n")})), "close outcome");
     let hint = everything(&ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome}\nhandoff_summary: 닫는다\nnext_direction.action: close_chain\nnext_direction.reason: 닫는다\n")})), "close the closing Interview"));
-    let _ = hint;
+    assert!(!hint.contains("Next Experiment,") && guidance.as_str().unwrap().contains("unattended_runner"),
+        "extra experiment={} closing guidance={guidance}", hint.contains("Next Experiment,"));
     let chain = |action: Value| json!({"verdict":"failure","closing_synthesis_ref":synthesis,"handoff_summary":"형식은 맞췄고 속도는 풀지 못했다",
         "analysis":"R1: 출력은 풀림, 속도는 판단할 수 없음(C2)","reflection":"측정 수단 없이 구현부터 했다","next_direction.action":action,"next_direction.reason":"C2 의 세계에서 다시 간다"});
     let no_form = refused(raw(&mut r, json!({"verdict":"failure","closing_synthesis_ref":synthesis,"handoff_summary":"끝"})), "a Chain Report without the form");
@@ -1242,5 +1252,56 @@ fn world_first_self_carries_a_provisional_rule_and_verified_knowledge() {
     assert!(context.contains("knowledge:K1") && context.contains("evidence/count.txt L1")
         && context.contains("memory:M1 rule"), "{context}");
     let analysis = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    assert!(said(&analysis).contains("evidence/count.txt L1") && said(&analysis).contains("two rows"), "lost knowledge at analysis");
     assert!(said(&analysis).contains("Compare the observation"), "{analysis}");
+}
+
+#[cfg(all(feature = "tracking-policy", unix, not(feature = "world-cycles")))]
+#[test]
+fn unknown_with_unachieved_will_can_close_without_rewriting_analysis() {
+    for at_analysis in [true, false] {
+        let mut r = rig("unachieved-unknown", &[("app.py", "print('first')\n")], json!({"start_kind":"tracked_scope"}));
+        ok(r.model("gil_start_prepare", json!({"rules":"node_modules/\n"})), "prepare");
+        let waits = pending(&mut r);
+        ok(decide(&mut r, "start", &waits[0]["digest"], "approve"), "runner approves the start");
+        interview(&mut r, &["R1"]);
+        let raw = |r: &mut Rig, report: Value| r.c.request("tools/call", json!({"name":"gil_close","arguments":{"project_root":r.root,"report":report}}));
+        let verify = |r: &mut Rig, n: u32, app: &str| {
+            r.open_verify("R1", "합의한 형식으로 출력하는가?");
+            r.write("app.py", app);
+            r.write(&format!("evidence/C{n}.md"), "관측\n");
+            ok(r.model("gil_close", json!({"report":format!("execution: 관측했다\nresult: 남겼다\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C{n}.md\n")})), "close verify");
+            ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+        };
+
+        // C2: the deciding observation could not be made.
+        let c2 = r.open_experiment("R1");
+        verify(&mut r, c2, "print('second')\n");
+
+        let active = |r: &mut Rig| {
+            let context = everything(&ok(r.model("gil_context", json!({})), "context"));
+            let id = context.split("will:W").skip(1)
+                .filter_map(|s| s.chars().take_while(char::is_ascii_digit).collect::<String>().parse::<u64>().ok())
+                .max().expect("active will");
+            format!("will:W{id}")
+        };
+        let mut analysis = json!({"report":{"hypothesis_fit":"unknown","problem_solved":"unknown",
+            "success_condition_met":"unknown","unverified":"no timing reference",
+            "against_item":"missing the timing check","guardrail_triggered":"none","interpretation":"no reference"}});
+        if at_analysis { analysis["unachieved_will"] = json!(active(&mut r)); }
+        ok(r.model("gil_close", analysis), "unknown analysis");
+        let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome"), "outcome");
+        let mut end = json!({"report":{"verdict":"failure","lesson":"reference missing",
+            "next_direction.action":"close_cycle","next_direction.reason":"unfinished action"}});
+        if !at_analysis { end["unachieved_will"] = json!(active(&mut r)); }
+        refused(r.model("gil_close", end.clone()), "changed remains mandatory");
+        end["report"]["changed"] = json!("app.py");
+        let mut wrong = end.clone();
+        wrong["report"]["verdict"] = json!("inconclusive");
+        refused(r.model("gil_close", wrong), "unachieved cannot hand on");
+        ok(r.model("gil_close", end), "unachieved closes failure");
+        ok(raw(&mut r, json!({"verdict":"failure","outcome_ref":outcome,"handoff_summary":"missing reference",
+            "analysis":"not measured","reflection":"get the reference first","next_direction.action":"revisit",
+            "next_direction.target_cycle_ref":"cycle:C1","next_direction.reason":"restore"})), "failure cycle");
+    }
 }

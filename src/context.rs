@@ -42,6 +42,8 @@ use crate::locale::text;
 use crate::tr;
 
 mod resume;
+#[cfg(feature = "world-cycles")]
+pub(crate) mod handoff;
 
 /// 지금 자리에서 이어 걷기 위해 알아야 하는 것 전부.
 ///
@@ -52,7 +54,11 @@ pub fn context(project: &Project) -> String {
     write_preamble(&mut out);
     resume::write(&mut out, project);
     out.push_str(&format!("\n{}\n{}\n", text("context.next_call_heading"), next_call(project)));
-    out.push_str(text("ctx.file_scope"));
+    #[cfg(feature = "world-cycles")]
+    let world = project.world_first();
+    #[cfg(not(feature = "world-cycles"))]
+    let world = false;
+    out.push_str(text(if world { "ctx.world_scope" } else { "ctx.file_scope" }));
     // 형식 10/11 의 보관 대기·보관 중단 — 세 값을 따로 말한다. 그 밖의 상태에서는 아무것도 더하지 않는다.
     #[cfg(feature = "tracking-policy")]
     out.push_str(&project.tracking_note());
@@ -93,6 +99,8 @@ pub fn context(project: &Project) -> String {
         out.push_str(&tr!("ctx.chain_current", id = chain.id(), state = if chain.is_closed() { "closed" } else { "open" }, existence = chain.existence(), entry = chain.entry_snapshot(), cycle = chain.current_cycle()));
         if let Some(report) = chain.report() {
             out.push_str(&tr!("ctx.chain_report", verdict = report.get("verdict").unwrap(), exit = chain.exit_snapshot().unwrap(), basis = report.get("closing_synthesis_ref").unwrap(), handoff = report.get("handoff_summary").unwrap()));
+            #[cfg(feature = "approved-plan")]
+            out.push_str(&crate::command::final_review(project, false));
         } else { out.push_str(text("ctx.chain_open_note")); }
     }
     for previous in project.chains().iter().filter(|chain| Some(chain.id()) != project.current_chain().map(|current| current.id())) {
@@ -101,6 +109,8 @@ pub fn context(project: &Project) -> String {
     }
     #[cfg(feature = "self-model")]
     write_self(&mut out, project);
+    #[cfg(feature = "world-cycles")]
+    handoff::write(&mut out, project, cycles.current().step_now_open().and_then(|id| cycles.current().steps().node(id)).map_or(NodeKind::CycleEntry, |step| step.kind));
     write_previous_cycles(&mut out, cycles);
     write_failed_cycles(&mut out, cycles);
     write_current_cycle(&mut out, project);
@@ -363,19 +373,29 @@ fn plan_next_call(project: &Project, kind: NodeKind) -> Option<String> {
                 // 탐색 계약의 제안은 실행 순서가 아니라 승인받을 요구다. 입력 모양은 같다.
                 let brief = if plan.exploration() { text("guide.propose_requirements") } else { text("guide.propose_brief") };
                 // After executed Experiments this proposal may be the one that closes the Chain.
-                let closing = if project.cycles().has_closed_experiment() { format!(" {}", text("guide.closing_proposal")) } else { String::new() };
+                let closing = if plan.exploration() && project.current_chain().is_some_and(|c| plan.active(c).is_none()) {
+                    format!(" {}", text("ctx.plan.first_proposal"))
+                } else if project.cycles().has_closed_experiment() { format!(" {}", text("guide.closing_proposal")) } else { String::new() };
                 return Some(format!("{} {brief}{closing} {}", text("ctx.plan.synthesis_propose"), text("cycle.basis_refs_rules")));
             };
             // The exact proposal the receipt belongs to says whether it closes the Chain. An
             // unknown verdict value is not interpreted: the plain sentence sends the reader to the record.
             let chain_verdict = proposal.draft.synthesis.get("chain_verdict").map(String::as_str)
                 .filter(|verdict| matches!(*verdict, "success" | "failure"));
-            Some(match (proposal.receipt.as_ref().map(|r| &r.decision), chain_verdict) {
+            let decision = match (proposal.receipt.as_ref().map(|r| &r.decision), chain_verdict) {
                 (None, _) => tr!("ctx.plan.waiting", revision = proposal.revision),
+                (Some(crate::approved_plan::Decision::Approve), Some(verdict))
+                    if proposal.receipt.as_ref().is_some_and(|r| r.source == crate::approval_source::UNATTENDED) =>
+                        tr!("ctx.plan.runner_approved_closing", revision = proposal.revision, verdict = verdict),
                 (Some(crate::approved_plan::Decision::Approve), Some(verdict)) => tr!("ctx.plan.approved_closing", revision = proposal.revision, verdict = verdict),
                 (Some(crate::approved_plan::Decision::Approve), None) => tr!("ctx.plan.approved", revision = proposal.revision),
                 (Some(crate::approved_plan::Decision::RequestChanges), Some(_)) => tr!("ctx.plan.changes_closing", revision = proposal.revision),
                 (Some(crate::approved_plan::Decision::RequestChanges), None) => tr!("ctx.plan.changes", revision = proposal.revision),
+            };
+            // The persisted receipt determines who decided, even after a mode change.
+            Some(match &proposal.receipt {
+                Some(receipt) => format!("[{}] {decision}", receipt.source),
+                None => decision,
             })
         }
         NodeKind::Verify if project.plan_document().is_some() => Some(text("ctx.plan.verify_doc").into()),
@@ -639,10 +659,21 @@ fn write_one_previous_cycle(out: &mut String, cycle: &Cycle) {
         }
     }
     if cycle.kind() == crate::CycleKind::Explore {
-        if let Some(read) = cycle.steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref()) {
-            for field in ["given", "ran", "reference", "only_at_run_time", "before_judged", "how_much", "input_kinds", "by_answer", "measure", "cannot_be_seen", "told_vs_seen", "unanswered"] {
-                if let Some(said) = read.get(field) { projected.push((field, said.to_string())); }
+        let mut found = false;
+        if let Some(here) = cycle.steps().current() {
+            for node in cycle.steps().lineage(here).unwrap_or_default() {
+                if node.kind != NodeKind::Analysis { continue; }
+                let Some(read) = node.report.as_ref() else { continue };
+                found = true;
+                let source = cycle.step_ref(node.id);
+                for field in ["given", "ran", "reference", "only_at_run_time", "before_judged", "how_much", "input_kinds", "by_answer", "measure", "not_seen", "cannot_be_seen", "told_vs_seen", "unanswered"] {
+                    if let Some(said) = read.get(field) {
+                        projected.push((field, format!("{source} {field} = {said}")));
+                    }
+                }
             }
+        }
+        if found {
             // What the Explore's closing receipt said once, kept where every later Define and
             // Analysis reads it: answers are judged apart, and the work is judged where it is called.
             projected.push((text("ctx.label.held"), text("ctx.world.held").to_string()));
@@ -833,15 +864,154 @@ fn self_line(record: &crate::self_model::SelfRecord, id: crate::self_model::Item
     format!("  {}{kind} ({source}{confirmed}) {when}{}\n", item.id, indent_more(&item.text))
 }
 
+/// Compare scalar claims without losing numbers in subject identifiers. Keep units,
+/// population and qualifiers. Ambiguous comparisons are prompts, never verdicts.
+#[cfg(feature = "self-model")]
+fn scalar_frame(claim: &str) -> Option<(String, &str)> {
+    static NUMBER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+        regex::Regex::new(r"(?:^|[\s=:<>])([-+]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)").unwrap());
+    let mut numbers = NUMBER.captures_iter(claim);
+    let value = numbers.next()?.get(1)?;
+    if numbers.next().is_some() { return None; }
+    let prefix = claim[..value.start()].trim_end_matches([' ', ':', '=']);
+    if !prefix.chars().any(char::is_alphabetic) { return None; }
+    let suffix = claim[value.end()..].trim().trim_end_matches('.');
+    Some((format!("{prefix} = # {suffix}"), value.as_str()))
+}
+
+#[cfg(feature = "self-model")]
+pub(crate) fn closing_review(project: &Project) -> Option<String> {
+    project.current_existence().journey().self_record()?;
+    let chain = project.current_chain().filter(|c| !c.is_closed() && !c.awaiting_report())?;
+    let state = project.approved_plan().filter(|s| s.exploration())?;
+    state.active(chain)?;
+    // Use the exact success predicate used when accepting a closing proposal.
+    let missing = project.unsolved_items().into_iter().map(|(item, _)| item.id).collect::<Vec<_>>();
+    Some(if missing.is_empty() {
+        text("ctx.review_covered").to_owned()
+    } else {
+        tr!("ctx.review_needed", ids = missing.join(", "))
+    })
+}
+
+// Prose may capitalize the kind at the start of a sentence. The wire format stays strict.
+#[cfg(feature = "self-model")]
+fn knowledge_mentions(value: &str) -> impl Iterator<Item = crate::self_model::ItemId> + '_ {
+    static REF: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+        regex::Regex::new(r"\b(?i:knowledge):(K[0-9]+)\b").unwrap());
+    REF.captures_iter(value).filter_map(|hit| crate::self_model::ItemId::parse(&hit[1]))
+}
+
+// Short labels are ambiguous. Only use them to suggest a review, never to certify use.
+#[cfg(feature = "self-model")]
+fn review_candidates(value: &str) -> impl Iterator<Item = crate::self_model::ItemId> + '_ {
+    static SHORT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+        regex::Regex::new(r"(?:^|[^:\w])(K[0-9]+)\b").unwrap());
+    knowledge_mentions(value).chain(SHORT.captures_iter(value).filter_map(|hit|
+        crate::self_model::ItemId::parse(&format!("knowledge:{}", &hit[1]))))
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn decision_citations_preserve_the_id_in_sentence_case() {
+    let ids: Vec<_> = knowledge_mentions("Knowledge:K2 and knowledge:K6. K1 xknowledge:K3 knowledge:K4x memory:M2")
+        .map(|id| id.to_string()).collect();
+    assert_eq!(ids, ["knowledge:K2", "knowledge:K6"]);
+}
+
+// Follow explicit citations across cycles and local decision parents. A mention
+// or a graph edge suggests a review, never a verdict about the dependent claim.
+#[cfg(feature = "self-model")]
+#[derive(Default)]
+struct ReviewGraph {
+    children: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+}
+
+#[cfg(feature = "self-model")]
+fn review_claims(value: &str) -> String {
+    value.lines().filter(|line| {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix("Mention ")
+            && let Some((id, reason)) = rest.split_once('|')
+            && id.trim().strip_prefix("knowledge:K").or_else(|| id.trim().strip_prefix("Knowledge:K")).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            && !reason.trim().is_empty() {
+            return false;
+        }
+        if let Some(rest) = line.strip_prefix("Lead ")
+            && let Some((key, prior)) = rest.split_once('|')
+            && !key.trim().is_empty() && !prior.trim().is_empty() {
+            return false;
+        }
+        !["Recheck knowledge:", "Retest knowledge:", "Update knowledge:", "Contrast knowledge:"]
+            .iter().any(|prefix| line.starts_with(prefix))
+    }).collect::<Vec<_>>().join("\n")
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn review_distinguishes_mentions_from_support() {
+    let value = "Mention knowledge:K1 | excluded\nUses knowledge:K2\nRetest knowledge:K3 step:C2/S1 | e";
+    assert_eq!(review_claims(value), "Uses knowledge:K2");
+    assert_eq!(review_claims("Mention knowledge:K2 | "), "Mention knowledge:K2 | ");
+    assert!(review_claims("Mention knowledge:K2 | excluded\nknowledge:K2").contains("knowledge:K2"));
+}
+
+#[cfg(feature = "self-model")]
+impl ReviewGraph {
+    fn sources(&mut self, step: &str, parent: Option<String>, value: &str) {
+        static STEP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(||
+            regex::Regex::new(r"\bstep:C[0-9]+/S[0-9]+\b").unwrap());
+        for source in parent.into_iter().chain(STEP.find_iter(value).map(|m| m.as_str().to_owned())) {
+            self.children.entry(source).or_default().insert(step.to_owned());
+        }
+    }
+
+    fn downstream(&self, roots: &std::collections::BTreeSet<String>) -> std::collections::BTreeSet<String> {
+        let mut seen = roots.clone();
+        let mut todo: Vec<_> = roots.iter().collect();
+        while let Some(step) = todo.pop() {
+            for child in self.children.get(step).into_iter().flatten() {
+                if seen.insert(child.clone()) { todo.push(child); }
+            }
+        }
+        seen.retain(|s| !roots.contains(s));
+        seen
+    }
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn review_reaches_upper_decisions_once_across_a_cycle() {
+    let mut graph = ReviewGraph::default();
+    graph.sources("step:C1/S2", Some("step:C1/S1".into()), "");
+    graph.sources("step:C2/S1", None, "based on step:C1/S2 and step:C1/S2");
+    graph.sources("step:C1/S2", None, "step:C2/S1");
+    graph.sources("step:C3/S1", None, "xstep:C1/S1 step:C1/S1x");
+    let result = graph.downstream(&["step:C1/S1".to_owned()].into());
+    assert_eq!(result, ["step:C1/S2".to_owned(), "step:C2/S1".to_owned()].into());
+}
+
 // Rebuild from the active Chain on every read. Keep the latest recorded gap even if a
 // later local check succeeds. Only a person can settle the requirement at Closing.
 #[cfg(feature = "self-model")]
 fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     use crate::self_model::Source;
     let Some(record) = project.current_existence().journey().self_record() else { return };
+    if project.current_cycle().approved_chain_verdict().is_some() {
+        out.push_str(text("ctx.closing_review_only"));
+        #[cfg(feature = "approved-plan")]
+        out.push_str(&crate::command::closing_statement(project, None));
+        return;
+    }
+    if kind == Some(NodeKind::Hypothesis) {
+        out.push_str(text("ctx.review_first_test"));
+    }
     let pool = record.pool();
     let world = project.world_snapshot();
     let mut knowledge = Vec::new();
+    let mut numeric = Vec::new();
+    let mut scalars = std::collections::BTreeMap::new();
+    let mut cross = std::collections::BTreeSet::new();
     // Narrow candidate detector. Matching sentence frames and file coordinates can
     // surface a changed count, but cannot establish equivalence of the two inputs.
     let mut observations = std::collections::BTreeMap::new();
@@ -861,6 +1031,16 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
         let Some(item) = record.item(id) else { continue };
         if let Source::World { snapshot, path, at } = &item.source {
             if item.text.bytes().any(|b| b.is_ascii_digit()) {
+                // One observation is enough to warrant a check. A second matching
+                // observation, promotion or a new Snapshot cannot certify it.
+                numeric.push(format!("{id} @ {}", item.source));
+                for claim in item.text.split([';', '\n']) {
+                    if let Some((frame, value)) = scalar_frame(claim.trim())
+                        && let Some((other, previous, source)) = scalars.insert(frame, (id, value, &item.source))
+                        && other != id && source != &item.source && previous != value {
+                        cross.extend([other, id]);
+                    }
+                }
                 let frame = item.text.trim().split(|c: char| c.is_ascii_digit() || matches!(c, '+' | '-' | '.'))
                     .filter(|part| !part.is_empty()).collect::<Vec<_>>();
                 let key = (path, at.as_ref().map(|r| (r.first, r.last)), frame);
@@ -877,8 +1057,21 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
             results.push(format!("{id} ← {step}"));
         }
     }
+    if !pool.iter().any(|(id, tier)| id.is_knowledge() && tier.is_held())
+        && matches!(kind, Some(NodeKind::Analysis | NodeKind::Outcome))
+        && project.current_cycle().steps().nodes().iter().any(|node| node.kind == NodeKind::Verify
+            && node.report.as_ref().and_then(|r| r.get("result")).is_some_and(|s| s.chars().any(|c| c.is_ascii_digit()))) {
+        out.push_str(text("ctx.review_capture"));
+    }
     if !knowledge.is_empty() && !matches!(kind, Some(NodeKind::Question | NodeKind::Interpretation)) {
         out.push_str(&tr!("ctx.review_sources", ids = knowledge.join(", ")));
+    }
+    if !numeric.is_empty() && matches!(kind, None | Some(NodeKind::Define | NodeKind::Hypothesis
+        | NodeKind::Verify | NodeKind::Synthesis)) {
+        out.push_str(&tr!("ctx.review_numeric", ids = numeric.join(", ")));
+    }
+    if !cross.is_empty() {
+        out.push_str(&tr!("ctx.review_cross", ids = cross.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")));
     }
     if !compare.is_empty() {
         out.push_str(&tr!("ctx.review_compare", ids = compare.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ")));
@@ -886,35 +1079,279 @@ fn write_review(out: &mut String, project: &Project, kind: Option<NodeKind>) {
     if !results.is_empty() {
         out.push_str(&tr!("ctx.review_results", ids = results.join(", ")));
     }
+    // Reconstruct citation candidates, never infer a causal link from a mention.
+    // Do not bring back the text of a released item.
+    if let Some(chain) = project.current_chain() {
+        use std::collections::{BTreeMap, BTreeSet};
+        let mut graph = ReviewGraph::default();
+        let mut steps = BTreeSet::new();
+        let mut roots = BTreeMap::<_, BTreeSet<String>>::new();
+        let mut affected = BTreeSet::new();
+        let mut decisions = BTreeSet::new();
+        for cycle in chain.cycles().nodes() {
+            for node in cycle.steps().nodes() {
+                let Some(report) = &node.report else { continue };
+                let step = cycle.step_ref(node.id).to_string();
+                steps.insert(step.clone());
+                // A Verify connects a prediction to its interpretation. Its output
+                // may quote arbitrary data, so carry the edge without parsing it.
+                if node.kind == NodeKind::Verify {
+                    graph.sources(&step, node.parent.map(|n| cycle.step_ref(n).to_string()), "");
+                    continue;
+                }
+                if !matches!(node.kind, NodeKind::Interpretation | NodeKind::Analysis |
+                    NodeKind::Define | NodeKind::Hypothesis | NodeKind::Outcome | NodeKind::Synthesis) { continue; }
+                decisions.insert(step.clone());
+                graph.sources(&step, node.parent.map(|n| cycle.step_ref(n).to_string()), "");
+                for field in report.field_names() {
+                    let Some(value) = report.get(field) else { continue };
+                    if field.ends_with("_ref") || field.ends_with("_refs") { continue; }
+                    let claims = review_claims(value);
+                    graph.sources(&step, None, &claims);
+                    for id in review_candidates(&claims) {
+                        roots.entry(id).or_default().insert(step.clone());
+                    }
+                }
+            }
+        }
+        write_successors(out, record, |old| roots.contains_key(&old));
+        for item in record.items().iter().filter(|i| pool.get(&i.id).is_some_and(|t| t.is_held())) {
+            let id = item.id;
+            let cites = roots.get(&id).map(|s| s.iter().cloned().collect::<Vec<_>>()).unwrap_or_default();
+            if !cites.is_empty() || item.replaces.is_some() {
+                let _ = writeln!(out, "  {id} @ {} ({}) · refs? [{}]", item.formed_at, item.source, cites.join(", "));
+            }
+            if !id.is_knowledge() && matches!(kind, Some(NodeKind::Analysis | NodeKind::Hypothesis))
+                && let Some(form @ (crate::self_model::MemoryForm::Rule | crate::self_model::MemoryForm::When)) = item.form {
+                let _ = writeln!(out, "  {id} · {} @ {} ({}) · when={:?} · {:?}",
+                    form.as_str(), item.formed_at, item.source, item.when.as_deref().map(review_excerpt), review_excerpt(&item.text));
+            }
+        }
+        // Show held evidence at the point of use. Prefer cited items and
+        // successors, then the most recent observations. Never quote released text.
+        if matches!(kind, Some(NodeKind::Define | NodeKind::Hypothesis | NodeKind::Analysis)) {
+            let mut reuse: Vec<_> = record.items().iter().rev().filter(|item| {
+                item.id.is_knowledge() && pool.get(&item.id).is_some_and(|t| t.is_held())
+                    && (kind == Some(NodeKind::Analysis) || pool[&item.id] == crate::self_model::Tier::Short)
+            }).collect();
+            reuse.sort_by_key(|item| (item.replaces.is_none(), !roots.contains_key(&item.id)));
+            for item in reuse.into_iter().take(6) {
+                let _ = writeln!(out, "  > {} @ {} ({}) {:?}", item.id, item.formed_at, item.source, review_excerpt(&item.text));
+            }
+        }
+        for item in record.items() {
+            let id = item.id;
+            if !matches!(id, crate::self_model::ItemId::Knowledge(_)) { continue; }
+            let Some(tier) = pool.get(&id) else { continue };
+            if *tier == crate::self_model::Tier::Forgotten { continue; }
+            if tier.is_held() && !cross.contains(&id) && !compare.contains(&id) { continue; }
+            let mut direct = roots.remove(&id).unwrap_or_default();
+            for step in &direct { affected.insert(format!("{id} → {step}")); }
+            let formed = item.formed_at.to_string();
+            if tier.is_held() && steps.contains(&formed) { direct.insert(formed.clone()); }
+            for step in graph.downstream(&direct) {
+                if decisions.contains(&step) { affected.insert(format!("{id} @ {formed} ⇢ {step}")); }
+            }
+        }
+        if !affected.is_empty() {
+            out.push_str(&tr!("ctx.review_dependencies", refs = affected.into_iter().collect::<Vec<_>>().join(", ")));
+        }
+    }
     let Some(plan) = project.approved_plan().filter(|p| p.exploration()) else { return };
     let Some(chain) = project.current_chain() else { return };
     let Some(active) = plan.active(chain) else { return };
+    if let Some(first) = plan.initial_plan(chain) {
+        let scope = &first.draft.scope;
+        out.push_str(&tr!("ctx.review_original", revision = first.revision,
+            goal = indent_more(&scope.goal), criteria = indent_more(&scope.success_criteria)));
+        for item in &first.draft.items {
+            let request = if item.source.trim().is_empty() { &item.question } else { &item.source };
+            out.push_str(&tr!("ctx.review_request", id = item.id, request = indent_more(request)));
+        }
+        if first.draft.scope != active.draft.scope {
+            out.push_str(&tr!("ctx.review_current", revision = active.revision,
+                goal = indent_more(&active.draft.scope.goal),
+                criteria = indent_more(&active.draft.scope.success_criteria)));
+        }
+    }
+    if let Some(review) = closing_review(project) { out.push_str(&review); }
     out.push_str(text("ctx.review_goals"));
+    // Use the same world identity and closed-Experiment rule as Interpretation.
+    // A matching world alone never certifies the scope of the check or approval.
+    if kind.is_none() || kind == Some(NodeKind::Outcome) {
+        let now = project.world_manifest(project.world_snapshot());
+        let mut worked = false;
+        let mut matching = Vec::new();
+        for cycle in chain.cycles().nodes() {
+            if cycle.kind() != CycleKind::Experiment || !cycle.is_closed() { continue; }
+            worked = true;
+            if now.is_some() && now == project.world_manifest(cycle.world_snapshot()) {
+                matching.push(cycle.id().to_ref().to_string());
+            }
+        }
+        if worked {
+            out.push_str(text("ctx.review_before_interview"));
+            out.push_str(&format!("  whole_check · [{}]\n", matching.join(", ")));
+        }
+    }
     let cycles = chain.cycles().nodes().iter()
         .map(|c| (c.id().to_ref().to_string(), c)).collect::<std::collections::BTreeMap<_, _>>();
     for item in &active.draft.items {
         let mut latest = None;
         let mut gap = None;
+        let mut concern = None;
+        let mut alternative = None;
+        let mut recent = None;
+        let mut open = OpenQuestions::default();
+        let mut original = None;
+        let focused = project.current_plan_item().is_some_and(|current| current.id == item.id);
         for link in plan.linked(&item.id) {
             let Some(cycle) = cycles.get(&link.cycle_ref) else { continue };
-            for node in cycle.steps().nodes().iter().filter(|n| n.kind == NodeKind::Analysis) {
+            for node in cycle.steps().nodes() {
                 let Some(report) = node.report.as_ref() else { continue };
+                if node.kind == NodeKind::Hypothesis && original.is_none()
+                    && let Some(claim) = report.get("hypothesis") {
+                    original = Some((cycle.step_ref(node.id), indent_more(claim),
+                        indent_more(report.get("guardrail").unwrap_or("—"))));
+                }
+                if node.kind == NodeKind::Hypothesis
+                    && let Some(trigger) = report.get("switch_when") {
+                    let other = report.get("other_ways").or_else(|| report.get("rationale")).unwrap_or("—");
+                    let proposal = (cycle.step_ref(node.id), indent_more(other), indent_more(trigger));
+                    if alternative.is_none() { alternative = Some(proposal); }
+                    else { recent = Some(proposal); }
+                }
+                if node.kind != NodeKind::Analysis { continue; }
+                if let Some(value) = report.get("interpretation") {
+                    open.observe(&cycle.step_ref(node.id).to_string(), value);
+                }
+                // A successful local check can still describe an unresolved interpretation.
+                // Surface the author's words as history, without changing the closing predicate.
+                if let Some(note) = report.get("guardrail_triggered")
+                    && !matches!(note.trim().to_ascii_lowercase().as_str(), "" | "no" | "false" | "none" | "없음") {
+                    concern = Some((cycle.step_ref(node.id), indent_more(note)));
+                }
                 let solved = report.get("problem_solved").unwrap_or("?");
                 let met = report.get("success_condition_met").unwrap_or("?");
                 let label = format!("r{} {} [{solved}/{met}]", link.revision, link.cycle_ref);
                 let missing = report.get("unverified").unwrap_or("?");
                 let scope = report.get("against_item").unwrap_or("?");
-                if solved != "true" || met != "true" || !missing.trim().eq_ignore_ascii_case("none")
-                    || !scope.trim().eq_ignore_ascii_case("same") {
+                if solved != "true" || met != "true" || crate::approved_plan::said_none(missing).is_none()
+                    || !crate::approved_plan::says_same(scope) {
                     gap = Some(format!("{label} unverified={} · against_item={}",
-                        review_excerpt(missing), review_excerpt(scope)));
+                        indent_more(missing), indent_more(scope)));
                 }
                 latest = Some(label);
             }
         }
-        out.push_str(&tr!("ctx.review_item", id = item.id, target = review_excerpt(&item.done_when),
+        out.push_str(&tr!("ctx.review_item", id = item.id, target = format!("{} → {}", indent_more(&item.question), indent_more(&item.done_when)),
             latest = latest.as_deref().unwrap_or("—"), gap = gap.as_deref().unwrap_or("—")));
+        let deciding = focused && matches!(kind, Some(NodeKind::Define | NodeKind::Hypothesis | NodeKind::Verify | NodeKind::Analysis));
+        if matches!(kind, Some(NodeKind::Hypothesis | NodeKind::Analysis))
+            && let Some((first, claim, guard)) = original {
+            out.push_str(&format!("  {first} · hypothesis={claim} · guardrail={guard}\n"));
+            if focused { out.push_str(text("ctx.review_combinations")); }
+        }
+        if !open.0.is_empty() {
+            out.push_str(text("ctx.review_next_test"));
+            for (key, (step, cue)) in open.0.iter().filter(|(k, _)| k.starts_with("decision/"))
+                .chain(open.0.iter().filter(|(k, _)| !k.starts_with("decision/"))) {
+                out.push_str(&format!("  {step} · {key} · {cue}\n"));
+            }
+        }
+        if let Some((step, note)) = &concern
+            && (deciding || matches!(kind, None | Some(NodeKind::Outcome | NodeKind::Interpretation | NodeKind::Synthesis))) {
+            out.push_str(&tr!("ctx.review_concern", step = step, note = note));
+        }
+        if (deciding || (kind.is_none() && (gap.is_some() || concern.is_some())))
+            && let Some((step, other, trigger)) = alternative {
+            out.push_str(&format!("  {step} · other_ways={other} · switch_when={trigger}\n"));
+            if let Some((new_step, new_other, new_trigger)) = recent
+                && new_step != step {
+                out.push_str(&format!("  {new_step} · other_ways/rationale={new_other} · switch_when={new_trigger}\n"));
+            }
+            out.push_str(text("ctx.review_rival"));
+        }
     }
+}
+
+// Optional decision lines in accepted Analysis prose. They guide exploration only.
+// Rebuild per active item so a resolution cannot clear another item's question.
+#[cfg(feature = "self-model")]
+#[derive(Default)]
+struct OpenQuestions(std::collections::BTreeMap<String, (String, String)>);
+
+#[cfg(feature = "self-model")]
+impl OpenQuestions {
+    fn remember(&mut self, key: String, step: &str, mut cue: String) {
+        if let Some((prior, earlier)) = self.0.get(&key) {
+            // Preserve the initial scope and the latest reason without growing on every retry.
+            let original = earlier.split_once("\n    ↳ ").map(|(_, first)| first.to_owned())
+                .unwrap_or_else(|| format!("{prior} · {}", review_excerpt(earlier)));
+            cue.push_str(&format!("\n    ↳ {original}"));
+        }
+        self.0.insert(key, (step.to_owned(), cue));
+    }
+
+    fn observe(&mut self, step: &str, interpretation: &str) {
+        for line in interpretation.lines() {
+            let line = line.trim();
+            let conflict = line.starts_with("Conflict ");
+            let disposition = line.starts_with("Disposition ");
+            let Some(rest) = line.strip_prefix("Resolve ").or_else(|| line.strip_prefix("Conflict "))
+                .or_else(|| line.strip_prefix("Disposition ")) else { continue };
+            let fields: Vec<_> = rest.split('|').map(str::trim).collect();
+            let [key, state, claim, why, impact] = fields.as_slice() else { continue };
+            if fields.iter().any(|v| v.is_empty()) || key.len() > 48
+                || !key.starts_with(|c: char| c.is_ascii_alphabetic())
+                || !key.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b)) {
+                continue;
+            }
+            // Plain Resolve describes a comparison, not the separate output decision.
+            let decision = format!("decision/{key}");
+            if conflict {
+                let cue = [state, claim, why, impact].map(|v| indent_more(v)).join(" · ");
+                self.remember(decision, step, cue);
+                continue;
+            }
+            if disposition {
+                if *state == "open" {
+                    self.remember(decision, step, [claim, why, impact].map(|v| indent_more(v)).join(" · "));
+                } else if matches!(*state, "retain" | "revise") {
+                    self.0.remove(&decision);
+                }
+                continue;
+            }
+            match *state {
+                "open" => {
+                    let cue = format!("{} · {} · {}", indent_more(claim), indent_more(why), indent_more(impact));
+                    self.remember(key.to_string(), step, cue);
+                }
+                "retain" | "revise" => { self.0.remove(*key); }
+                _ => {}
+            }
+        }
+    }
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn open_questions_survive_other_analyses_until_explicitly_resolved() {
+    let mut open = OpenQuestions::default();
+    open.observe("s1", "Resolve h | open | first | tie | file\nResolve g | open | second | missing | choice");
+    open.observe("s2", "local success\nResolve h | retain | incomplete\nResolve h | other | X | X | X");
+    assert_eq!(open.0.len(), 2);
+    open.observe("s3", "Resolve g | revise | updated | evidence | choice");
+    assert_eq!(open.0["h"].0, "s1");
+    assert_eq!(open.0.len(), 1);
+    open.observe("s3a", "Conflict h | threshold | opposite ranking | new split | labels");
+    open.observe("s3b", "Resolve h | retain | stable | evidence | file");
+    assert!(open.0.contains_key("decision/h"));
+    open.observe("s3c", "Disposition h | open | no test | gap | file");
+    assert_eq!(open.0.len(), 1);
+    open.observe("s3d", "Disposition h | revise | independent check | new conclusion | file");
+    open.observe("s4", "Resolve h | retain | first | direct test | file");
+    assert!(open.0.is_empty());
 }
 
 #[cfg(feature = "self-model")]
@@ -959,10 +1396,27 @@ pub(crate) fn self_open(project: &Project, kind: crate::NodeKind) -> Option<Stri
         _ => None,
     }.unwrap_or_default();
     if matches!(kind, crate::NodeKind::Define | crate::NodeKind::Hypothesis | crate::NodeKind::Analysis
-        | crate::NodeKind::Outcome | crate::NodeKind::Interpretation | crate::NodeKind::Question) {
+        | crate::NodeKind::Outcome | crate::NodeKind::Interpretation | crate::NodeKind::Question
+        | crate::NodeKind::Verify | crate::NodeKind::Synthesis) {
         write_review(&mut receipt, project, Some(kind));
     }
     (!receipt.is_empty()).then_some(receipt)
+}
+
+#[cfg(feature = "self-model")]
+fn write_successors(out: &mut String, record: &crate::self_model::SelfRecord, include: impl Fn(crate::self_model::ItemId) -> bool) {
+    let pool = record.pool();
+    for item in record.items() {
+        if !item.id.is_knowledge() || !pool.get(&item.id).is_some_and(|t| t.is_held()) { continue; }
+        let mut prior = item.replaces;
+        while let Some(old) = prior {
+            if include(old) {
+                let _ = writeln!(out, "  > {old} → {} @ {}", item.id, item.formed_at);
+                let _ = writeln!(out, "    {} · {:?}", item.source, review_excerpt(&item.text));
+            }
+            prior = record.item(old).and_then(|previous| previous.replaces);
+        }
+    }
 }
 
 /// The self part of a Step close receipt: short-term items held until a decision, or,
@@ -976,6 +1430,8 @@ pub(crate) fn self_receipt(project: &Project, failed_outcome: bool) -> Option<St
         true => text("receipt.self_failed_outcome").to_owned(),
         false => String::new(),
     };
+    write_successors(&mut out, record, |old| record.items().iter().any(|item| item.replaces == Some(old)
+        && project.current_cycle().steps().current().is_some_and(|step| item.formed_at == project.current_cycle().step_ref(step))));
     let short: Vec<_> = record.pool().into_iter().filter(|(_, tier)| *tier == Tier::Short).map(|(id, _)| id).collect();
     if short.is_empty() {
         out.push_str(text("receipt.self_empty"));
@@ -1018,7 +1474,7 @@ fn write_self(out: &mut String, project: &Project) {
         out.push_str(&tr!("ctx.self_released", count = released));
     }
     let answer = short.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
-    write_review(out, project, None);
+    if !project.current_chain().is_some_and(|c| c.is_closed()) { write_review(out, project, None); }
     out.push_str(&tr!("ctx.self_how", short = if answer.is_empty() { "-".to_owned() } else { answer }));
 }
 
@@ -1156,6 +1612,9 @@ fn write_rules_here(out: &mut String, project: &Project) {
         }
         let _ = writeln!(out, "{}", contract.subject());
         out.push_str(&contract.constraints("  "));
+        if let Some(node) = here.filter(|node| !node.is_closed()) {
+            crate::command::write_extra_fields(out, &contract, node.kind, project);
+        }
     }
 }
 
@@ -1358,4 +1817,41 @@ mod plan_guidance_tests {
         assert!(line.contains("gil_open") && line.contains("question"), "{line}");
         assert!(!line.contains("experiment"), "{line}");
     }
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn correction_history_is_not_new_support() {
+    let claims = review_claims("Lead signal | knowledge:K2 step:C1/S1\nRecheck knowledge:K2 | evidence/check.json | disagree\nMention Knowledge:K2 | old scope\nActual support knowledge:K8");
+    assert_eq!(claims, "Actual support knowledge:K8");
+    assert!(review_claims("Lead knowledge:K2").contains("knowledge:K2"));
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn correction_reaches_analysis_through_measurement() {
+    let mut graph = ReviewGraph::default();
+    graph.sources("step:C1/S3", Some("step:C1/S2".into()), "");
+    graph.sources("step:C1/S4", Some("step:C1/S3".into()), "");
+    graph.sources("step:C2/S2", None, "based on step:C1/S4");
+    let roots = ["step:C1/S2".to_owned()].into();
+    assert!(graph.downstream(&roots).contains("step:C2/S2"));
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn v28_reopening_retains_prior_switch_and_scope() {
+    let mut open = OpenQuestions::default();
+    open.observe("step:C5/S4", "Resolve mix | open | both | opposite signs | labels");
+    open.observe("step:C6/S4", "Resolve mix | open | subset | boundary | unchanged");
+    let history = &open.0["mix"].1;
+    assert!(history.contains("opposite signs") && history.contains("step:C5/S4"));
+    assert!(history.contains("boundary"));
+}
+
+#[cfg(all(test, feature = "self-model"))]
+#[test]
+fn v28_bare_citation_is_a_review_candidate_only() {
+    assert_eq!(review_candidates("K2, K3. xK4 K5x memory:M2").count(), 2);
+    assert_eq!(knowledge_mentions(&review_claims("Mention knowledge:K2 | historical")).count(), 0);
 }

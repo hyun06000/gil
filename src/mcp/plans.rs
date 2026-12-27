@@ -93,14 +93,17 @@ pub(super) fn accept(name: &str, input: &mut Value) -> Result<(), String> {
     // A later proposal keeps the approved scope and items: left out, they are filled in as they
     // stand. Retyping them cost two refusals over one changed word (2026-12-09).
     #[cfg(feature = "world-cycles")]
-    if approved.is_some() && input.pointer("/draft/items").is_none() && input.get("draft").is_some_and(Value::is_object) {
+    if approved.is_some() && (input.pointer("/draft/items").is_none() || input.pointer("/draft/scope").is_none()) && input.get("draft").is_some_and(Value::is_object) {
         let kept = (|| { let s = session(input.get("project_root")?.as_str()?).ok()?; let p = s.project();
             if !p.world_first() { return None; }
             Some(p.approved_plan()?.active(p.current_chain()?)?.draft.clone()) })();
         if let (Some(kept), Some(draft)) = (kept, input.get_mut("draft").and_then(Value::as_object_mut)) {
-            draft.insert("items".into(), serde_json::to_value(&kept.items).map_err(|e| e.to_string())?);
             if !draft.contains_key("scope") { draft.insert("scope".into(), serde_json::to_value(&kept.scope).map_err(|e| e.to_string())?); }
-            return Ok(());
+            if !draft.contains_key("items") {
+                // Already in storage form. Explicit wire items still need validation below.
+                draft.insert("items".into(), serde_json::to_value(&kept.items).map_err(|e| e.to_string())?);
+                return Ok(());
+            }
         }
     }
     let listed = (|| session(input.get("project_root")?.as_str()?).ok()?.project().listed_major_problems())();
@@ -152,8 +155,11 @@ pub(super) fn next_link(root: &str) -> Option<String> {
     let s = session(root).ok()?;
     let p = s.project();
     if !p.exploration_contract() || !p.current_cycle().is_closed() { return None; }
-    // A closed Chain has no next Experiment: its Report said what follows.
-    let chain = p.current_chain().filter(|chain| !chain.is_closed())?;
+    // A closing Interview still has an active revision until the Chain Report.
+    let chain = p.current_chain().filter(|chain| !chain.is_closed() && !chain.awaiting_report())?;
+    let cycles = p.cycles();
+    if cycles.pending_revisit().is_none() && cycles.why_not_open_child().is_some() { return None; }
+    if !p.offered_cycle_kinds().contains(&crate::CycleKind::Experiment) { return None; }
     let state = p.approved_plan()?;
     let plan = state.active(chain)?;
     let ids = |items: &[crate::approved_plan::Item]| items.iter().map(|item| item.id.as_str()).collect::<Vec<_>>().join(", ");

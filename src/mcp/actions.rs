@@ -92,7 +92,7 @@ pub fn call(name: &str, input: &Value, headless: bool) -> CallToolResult {
         }
         out
     };
-    if headless && name == "gil_context" {
+    if headless && (name == "gil_context" || (name == "gil_help" && root.is_some() && input.get("topic").is_none())) {
         let root = Path::new(root.expect("validated root"));
         return announce(match crate::command::headless_context(root) {
             Ok((said, next)) => {

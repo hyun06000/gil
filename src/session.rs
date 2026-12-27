@@ -616,7 +616,7 @@ impl ProjectSession {
         // 「닫을 자리가 없다」로 거절되는데, 그 말은 사실이지만 무엇을 해야 하는지
         // 알려 주지 않는다. 판정은 `Project` 의 그 함수 하나가 한다.
         self.project.no_pending_revisit().map_err(SessionError::Action)?;
-        let report = self.link_learning(report)?;
+        let report = self.link_learning(report, unachieved.is_some())?;
         let cycle = self.project.cycles().current();
         let opened = cycle
             .step_now_open()
@@ -786,7 +786,7 @@ impl ProjectSession {
             self.check_unachieved_request(will)?;
         }
         self.project.no_pending_revisit().map_err(SessionError::Action)?;
-        let report = self.link_learning(report)?;
+        let report = self.link_learning(report, unachieved.is_some())?;
         let cycle = self.project.current_cycle();
         let mut next = self.project.clone();
         if let Some(opened) = cycle.step_now_open() {

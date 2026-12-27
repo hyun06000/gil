@@ -76,6 +76,18 @@ impl ProjectSession {
         // declared evidence and nothing else. Nothing is put back; the model moves or removes
         // what it wrote and closes again.
         if self.project.current_cycle().kind() == CycleKind::Explore {
+            // Declaring an input as evidence does not authorize overwriting it.
+            // Reuse evidence created during this Explore, never a file it started with.
+            let entry = self.project.current_cycle().entry_snapshot();
+            let manifest = self.project.world_manifest(entry)
+                .ok_or(SessionError::UnknownWorld { world: entry })?;
+            let original = objects.read_manifest(manifest)
+                .map_err(|e| SessionError::Manifest { world: entry, said: e.to_string() })?;
+            for path in original.paths() {
+                if before.get(path) != found.get(path) && declared_paths.contains(&path.to_string()) {
+                    return Err(refused(crate::tr!("evidence.explore_input", path = path)));
+                }
+            }
             let mut changed: Vec<String> = found.paths().filter(|path| before.get(path) != found.get(path))
                 .chain(before.paths().filter(|path| found.get(path).is_none()))
                 .map(ToString::to_string)
@@ -120,7 +132,7 @@ impl ProjectSession {
     }
 
     /// These references are structural facts, not invented learning or retrospective reports.
-    pub(super) fn link_learning(&self, mut report: Report) -> Result<Report, SessionError> {
+    pub(super) fn link_learning(&self, mut report: Report, _ending_unachieved: bool) -> Result<Report, SessionError> {
         let cycle = self.project.current_cycle();
         let Some(here) = cycle.step_now_open() else { return Ok(report); };
         let node = cycle.steps().node(here).expect("open step");
@@ -284,8 +296,8 @@ impl ProjectSession {
             }
         }
         if cycle.kind() != CycleKind::Experiment { return Ok(report); }
-        // Exploration contract: the Analysis answers the Define's one observation with a boolean,
-        // true or false, and an Outcome is a success only when neither answer was false. The Core
+        // Exploration contract: the Analysis answers the Define's one observation with true, false or
+        // unknown. Success requires two affirmative answers. The Core
         // reads the two declared values; whether they are honest is not something it can check.
         #[cfg(feature = "approved-plan")]
         if self.project.exploration_contract() {
@@ -327,6 +339,9 @@ impl ProjectSession {
                 // unknown says the deciding observation was not made; then what was not seen is named.
                 if nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("unknown")) {
                     return Err(refused(crate::locale::text("evidence.unknown_needs_unverified")));
+                }
+                if plain(report.get(ANSWERS[0])) != plain(report.get(ANSWERS[1])) {
+                    return Err(refused(crate::locale::text("handoff.mismatch")));
                 }
                 // How what was seen compares with the approved item's own observation. A Define may
                 // decide a smaller part of an item; then this says what of the item it left out, and
@@ -451,7 +466,12 @@ impl ProjectSession {
                     let any = |answer: &str| ANSWERS.iter().any(|field| plain(analysis.get(field)) == Some(answer));
                     match report.get("verdict") {
                         Some("success") if any("false") || any("unknown") => return Err(refused(crate::locale::text("evidence.success_needs_yes"))),
-                        Some("failure") if !any("false") && any("unknown") => return Err(refused(crate::locale::text("evidence.failure_needs_false"))),
+                        Some("failure") if !any("false") && !any("unknown") && !_ending_unachieved
+                            && self.project.unachieved_in(cycle.id().to_ref()).is_none() => return Err(refused(crate::locale::text("handoff.mismatch"))),
+                        // E8 also covers a Will ended by this very close. The attempt failed,
+                        // while the unobserved scientific result remains unknown.
+                        Some("failure") if !any("false") && any("unknown") && !_ending_unachieved
+                            && self.project.unachieved_in(cycle.id().to_ref()).is_none() => return Err(refused(crate::locale::text("evidence.failure_needs_false"))),
                         Some(crate::rules::INCONCLUSIVE) if any("false") || !any("unknown") => return Err(refused(crate::locale::text("evidence.inconclusive_needs_unknown"))),
                         _ => {}
                     }

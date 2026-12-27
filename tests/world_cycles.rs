@@ -96,7 +96,16 @@ fn no_background_and_a_refused_outcome_still_lead_to_explore() {
 
 #[test]
 fn a_chain_reads_the_world_before_it_defines_the_problem() {
-    let mut r = rig("world-first", &[("data/dates.csv", "id,date\n1,2026-01-02\n2,02/01/2026\n")]);
+    walk_world(false);
+}
+
+#[test]
+fn tied_observations_do_not_identify_the_mechanism() {
+    walk_world(true);
+}
+
+fn walk_world(ask_cause: bool) {
+    let mut r = rig(if ask_cause { "world-tie" } else { "world-first" }, &[("data/dates.csv", "id,date\n1,2026-01-02\n2,02/01/2026\n")]);
     // The Chain opened with a Survey, and the next call says so.
     let context = r.context();
     assert!(context.contains("cycle:C1") && context.contains("survey"), "{context}");
@@ -146,6 +155,11 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let report = "execution: data/dates.csv 를 읽고 형식을 셌다\nresult: 두 형식이 섞여 있다\ncommand: cat data/dates.csv\nobserved: 2026-01-02 와 02/01/2026\nevidence_files: evidence/C2-look.md\n";
     let touched = refused(r.c.call("gil_close", verify_args(&r.root, &verify, report)), "an Explore that changed the world");
     assert!(everything(&touched).contains("data/dates.csv"), "{touched}");
+    let mut disguised = verify_args(&r.root, &verify, report);
+    disguised["report"] = json!({"execution":"read input","result":"two dates","observed":"two dates",
+        "command":"cat data/dates.csv","evidence_files":["evidence/C2-look.md","data/dates.csv"]});
+    let protected = refused(r.c.call("gil_close", disguised), "declaring an input as evidence cannot authorize overwrite");
+    assert!(everything(&protected).contains("data/dates.csv") && everything(&protected).contains("Explore"), "{protected}");
     assert_eq!(fs::read_to_string(r.root.join("data/dates.csv")).unwrap(), "id,date\n1,2026-01-02\n", "nothing is put back");
     r.write("data/dates.csv", "id,date\n1,2026-01-02\n2,02/01/2026\n");
     ok(r.c.call("gil_close", verify_args(&r.root, &verify, report)), "close explore verify");
@@ -160,8 +174,10 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     assert!(everything(&bare).contains("before_judged"), "{bare}");
     assert!(everything(&bare).contains("unseen input kind") && everything(&bare).contains("in Experiment"), "{bare}");
     let read_with = |not_seen: &str, by_answer: &str, empty: &str| format!("given: data/dates.csv 한 파일\nran: cat 으로 두 행을 읽었다 (evidence/C2-look.md)\nreference: none named\nonly_at_run_time: 채점 때 시험이 변환기를 직접 부른다. 그 밖에 떠 있는 것은 없다\nbefore_judged: 시험은 재기 전에 변환기 객체를 먼저 만든다\nhow_much: not said\ninput_kinds: ISO 형식 — seen in evidence/C2-look.md; 일/월/년 형식 — seen in evidence/C2-look.md; 빈 값 — {empty}\nby_answer: {by_answer}\nmeasure: none\nnot_seen: {not_seen}\ncannot_be_seen: none\ntold_vs_seen: 두 형식이 섞여 있다는 말은 확인됐다\nunanswered: 어느 형식으로 맞출지\n");
-    let read = |not_seen: &str| read_with(not_seen, "none: 값을 돌려준다", "seen in evidence/C2-look.md");
-    let next = ok(r.model("gil_close", json!({"report":read("빈 값 — 다음 Verify 에서 빈 값 행을 만들어 읽는다")})), "close explore analysis with a kind left");
+    let read = |not_seen: &str| read_with(not_seen, "none: 값을 돌려준다", "seen in evidence/C2-look.md").replace("measure: none", "measure: EARLY_PATTERN sample only, violations concentrated in ISO; zero rejections in sample evidence/C2-look.md");
+    let mut missing = Vec::new();
+    if !said(&v).contains("look_first = data/dates.csv") { missing.push("survey to verify"); }
+    let next = ok(r.model("gil_close", json!({"report":read("none; 빈 값 — 다음 Verify 에서 빈 값 행을 만들어 읽는다")})), "close explore analysis with a kind left");
     assert!(said(&next).contains("열 수 있는 것: verify") && !next.to_string().contains("verify, outcome"), "{next}");
     // A kind that was not seen and can be seen here keeps the Outcome shut; another Verify opens.
     let shut = refused(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "an Explore's Outcome with a kind left unseen");
@@ -173,7 +189,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "second explore analysis");
     assert!(everything(&bare).contains("by_answer"), "{bare}");
     // A line that still says "not seen" keeps the Outcome shut even when not_seen says none.
-    let next = ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — not seen", "seen in evidence/C2-empty.md")})), "close explore analysis with an answer left");
+    let next = ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — not seen", "seen in evidence/C2-empty.md").replace("cannot_be_seen: none", "cannot_be_seen: 숨은 기준 — 제공되지 않음")})), "close explore analysis with an answer left");
     assert!(said(&next).contains("열 수 있는 것: verify") && !next.to_string().contains("verify, outcome"), "{next}");
     let shut = refused(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "an Explore's Outcome with an answer left unseen");
     assert!(everything(&shut).contains("변환 안 됨"), "{shut}");
@@ -184,8 +200,13 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "third explore analysis");
     let next = ok(r.model("gil_close", json!({"report":read_with("none", "변환됨 — seen in evidence/C2-look.md; 변환 안 됨 — seen in evidence/C2-answers.md", "seen in evidence/C2-empty.md")})), "close explore analysis with nothing left");
     assert!(said(&next).contains("  outcome ") && next.to_string().contains("verify, outcome"), "{next}");
+    if !said(&next).contains("문제 정의") { missing.push("coverage"); }
     let closed = close_cycle(&mut r, "explore", 2);
     assert!(everything(&closed).contains("interview"), "the receipt names the Interview as next: {closed}");
+    let blocked = refused(r.model("gil_open", json!({"kind":"experiment"})), "no approved plan");
+    assert!(!everything(&blocked).is_empty());
+    assert!(!said(&closed).lines().any(|line| line.split_whitespace().next() == Some("experiment")),
+        "unapproved experiment offered");
     // The closing receipt says the three things the plan must keep: answers judged apart, the
     // work judged where it is called, and a one-answer question being a confirmation.
     assert!(everything(&closed).contains("따로 판정") && everything(&closed).contains("띄우지 않는") && everything(&closed).contains("확인"), "{closed}");
@@ -194,6 +215,11 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let opened = ok(r.model("gil_open", json!({"kind":"interview"})), "open interview");
     assert_eq!(cycle_number(&opened), 3);
     let context = r.context();
+    for source in ["step:C2/S2", "step:C2/S4", "step:C2/S6"] {
+        if !context.contains(&format!("{source} not_seen =")) { missing.push("analysis versions"); }
+    }
+    if !context.contains("gil_report_read") { missing.push("read source"); }
+    if !context.contains("EARLY_PATTERN sample only, violations concentrated in ISO; zero rejections in sample") { missing.push("history"); }
     // What the two Cycles read is in front of the Interview.
     assert!(context.contains("일/월/년") && context.contains("data/dates.csv"), "{context}");
 
@@ -209,6 +235,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
             assert!(everything(&shut).contains("글자 그대로") && everything(&shut).contains("step:C1/S1") && everything(&shut).contains("said_again"), "{shut}");
         }
         if kind == "interpretation" {
+            if !everything(&opened).contains("EARLY_PATTERN") { missing.push("interpretation"); }
             // The plan is drawn where the work will be judged: the receipt says so again here, and
             // the Interpretation names what must be running there and what the work measures itself.
             assert!(everything(&opened).contains("needs_running") && everything(&opened).contains("띄우지 않는") && everything(&opened).contains("대역을 또 만들기 전에"), "{opened}");
@@ -222,12 +249,16 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
             // The line is read again beside every later check: a sentence that means none is written as none.
             let loose = refused(r.model("gil_close", json!({"report":format!("{report}needs_running: 따로 띄울 것은 없다\nchecks_itself: 행 수를 센다\n")})), "a needs_running that neither says none nor lists");
             assert!(everything(&loose).contains("none 으로 시작"), "{loose}");
-            ok(r.model("gil_close", json!({"report":format!("{report}needs_running: none\nchecks_itself: 변환하지 못한 행 수를 세어 0 이 아니면 그 행을 알린다\n")})), kind);
+            ok(r.model("gil_close", json!({"report":format!("{report}edge_cases: |\n  [goal:M1] EDGE_A\n  [goal:M2] OTHER_RISK\nanti_goals: COMMON_BAD abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc abc END_OF_RISK\nhardest: [item:R1] HARD_A\nneeds_running: none\nchecks_itself: 변환하지 못한 행 수를 세어 0 이 아니면 그 행을 알린다\n")})), kind);
             continue;
         }
         ok(r.model("gil_close", json!({"report":report})), kind);
     }
     let opened = ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    if !everything(&opened).contains("EDGE_A") { missing.push("synthesis"); }
+    assert!(!everything(&opened).contains("Monitor 버튼") && !everything(&opened).contains("gil_await_user"), "{opened}");
+    let hint = everything(&ok(r.model("gil_context", json!({})), "first Synthesis context"));
+    assert!(hint.contains("첫 계획") && hint.contains("chain_verdict"), "{hint}");
     let synthesis = step_ref(&opened, "synthesis");
     ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[])})), "propose after the world was read");
     let review = ok(r.model("gil_unattended_review", json!({})), "runner review");
@@ -242,15 +273,33 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome_ref}\nhandoff_summary: 합성 요구를 승인받았다\nnext_direction.action: open_child\nnext_direction.reason: 다음 단계로 간다\n")})), "close interview cycle");
 
     // ── Experiments: what the work wrote is read again where it is used.
+    let selection = r.context();
+    if !selection.contains("END_OF_RISK") || !selection.contains("HARD_A") { missing.push("before selection"); }
     let c4 = r.open_experiment("R1");
     assert_eq!(c4, 4);
     let define = ok(r.model("gil_open", json!({"kind":"define","contract":CONTRACT})), "define");
+    // Full history can still quote other items. Only the active handoff is scoped.
+    for v in [said(&define).to_owned(), r.context()] {
+        let notes = v.lines().filter(|line| line.contains("> step:")).collect::<Vec<_>>().join("\n");
+        if !notes.contains("END_OF_RISK") || !notes.contains("EDGE_A") || !notes.contains("COMMON_BAD") || !notes.contains("HARD_A") || notes.contains("OTHER_RISK") {
+            missing.push("define risks");
+        }
+    }
     // Naming every answer in each Define was a form that changed no measurement: it is gone.
     assert!(!everything(&define).contains("by_answer"), "{define}");
-    let condition = "problem: 허용 날짜 형식을 벗어나는 값이 존재하는가?\nsuccess_condition: 지정한 파일의 관측 증거가 위 명제의 긍정 답을 뒷받침한다\n";
+    // The same measurements decide a threshold, but cannot distinguish two mechanisms.
+    let scores = [0_i32, 0];
+    let evidence = format!("A={} B={}\n", scores[0], scores[1]);
+    let (question, criterion) = if ask_cause {
+        ("허용 날짜 형식을 인식한 원인은 A인가?", "지정한 파일의 관측으로 A만 식별된다")
+    } else {
+        ("허용 날짜 형식을 벗어난 수가 기준을 넘는가?", "지정한 파일의 관측에서 한 방법 이상 0건 초과")
+    };
+    let condition = format!("problem: {question}\nsuccess_condition: {criterion}\n");
     ok(r.model("gil_close", json!({"report":condition})), "close define");
     let method = "hypothesis: 합성 자료만으로 판정할 수 있다\nrationale: 자료가 제공됐다\nguardrail: 외부 데이터를 쓰지 않는다\nchange: evidence 파일만 쓴다\n";
     let h = ok(r.model("gil_open", json!({"kind":"hypothesis","contract":CONTRACT})), "first hypothesis");
+    if !everything(&h).contains("허용 날짜 형식을") || !everything(&h).contains("지정한 파일의 관측") { missing.push("hypothesis"); }
     // The first Hypothesis of an item is asked for the ways of another kind, and is shown what
     // the Explore saw happen before the judged part.
     assert!(everything(&h).contains("other_ways") && everything(&h).contains("switch_when") && everything(&h).contains("종류가 다른 길"), "{h}");
@@ -275,6 +324,10 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     let finish = |r: &mut Rig, n: u32, failed: bool, back: Option<&str>| {
         let o = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
         let outcome_ref = step_ref(&o, "outcome");
+        assert!(everything(&o).contains("허용 날짜 형식을"), "Outcome lost Define");
+        if !failed {
+            refused(r.model("gil_close", json!({"report":format!("{}changed: evidence 파일만 썼다\n", outcome_report(true))})), "failure after true/true");
+        }
         let changed = if failed { "changed: evidence 파일만 썼다\n" } else { "" };
         ok(r.model("gil_close", json!({"report":format!("{}{changed}", outcome_report(failed))})), "close outcome");
         ok(r.model("gil_close", json!({"report":cycle_report(n, &outcome_ref, back)})), "close experiment");
@@ -286,7 +339,7 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
         assert!(said(&v).contains("check_checked") && said(&v).contains("기댓값") && said(&v).contains("spread"), "{v}");
         assert!(everything(&v).contains("changed_unplanned"), "{v}");
         let verify_ref = step_ref(&v, "verify");
-        r.write("evidence/C4.md", "벗어나는 값 1건\n");
+        r.write("evidence/C4.md", &evidence);
         r.write("src/convert.txt", "모양 검사를 조였다\n");
         let report = format!("execution: 합성 자료를 관측했다\nresult: 관측했다\nplan_document: {PLAN_DOCUMENT}\nevidence_files: evidence/C4.md\n");
         let silent = refused(r.c.call("gil_close", verify_args(&r.root, &verify_ref, &report)), "a Verify that changed an unnamed file");
@@ -294,7 +347,12 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
         ok(r.c.call("gil_close", verify_args(&r.root, &verify_ref, &format!("{report}changed_unplanned: src/convert.txt 의 모양 검사를 조였다. 그 뒤 항목이 든 입력으로 돌린 확인은 없다\n"))), "close verify");
     }
     let opened = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    if !said(&opened).contains("HARD_A") { missing.push("risk at analysis"); }
+    if !everything(&opened).contains("허용 날짜 형식을") || !everything(&opened).contains("지정한 파일의 관측") { missing.push("analysis"); }
+
     assert!(everything(&opened).contains("항목이 든 입력으로 돌린 확인은 없다") && everything(&opened).contains("on_arrival"), "{opened}");
+    #[cfg(feature = "self-model")]
+    assert!(everything(&opened).contains("하나라도 나오면 해석기로 옮긴다"), "{opened}");
     // The plan's own line is set beside the check, with the three things a check says of itself.
     assert!(everything(&opened).contains("needs_running") && everything(&opened).contains("started_or_replaced"), "{opened}");
     assert!(everything(&opened).contains("spread") && everything(&opened).contains("check_checked") && everything(&opened).contains("넘나들면"), "{opened}");
@@ -309,6 +367,21 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     // The check is held against what the Explore read: the receipt shows those lines, and a check
     // that says how it differs is not the item's own observation.
     assert!(everything(&opened).contains("check_differs") && everything(&opened).contains("변환기 객체를 먼저 만든다") && everything(&opened).contains("not said"), "{opened}");
+    assert!(everything(&opened).contains(question) && everything(&opened).contains(criterion));
+    if ask_cause {
+        assert_eq!(scores[0], scores[1]);
+        assert!(missing.is_empty(), "{missing:?}");
+        let report = format!("hypothesis_fit: unknown\nproblem_solved: unknown\nsuccess_condition_met: unknown\nunverified: 두 원인을 구분하는 입력\nguardrail_triggered: no\ninterpretation: 동률이라 원인을 구별할 수 없다\nagainst_item: 원인 미확인\nstarted_or_replaced: none\n{own}");
+        ok(r.model("gil_close", json!({"report":report})), "unknown cause");
+        ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "outcome");
+        for verdict in ["success", "failure"] {
+            let report = format!("verdict: {verdict}\nchanged: evidence/C4.md\nlesson: 동률\nnext_direction.action: close_cycle\nnext_direction.reason: 후속 실험\n");
+            refused(r.model("gil_close", json!({"report":report})), "unsupported verdict");
+        }
+        ok(r.model("gil_close", json!({"report":"verdict: inconclusive\nlesson: 두 설명의 예측이 갈리는 입력이 필요하다\nnext_direction.action: close_cycle\nnext_direction.reason: 후속 실험\n"})), "inconclusive cause");
+        return;
+    }
+    assert!(!scores.iter().any(|&score| score > 0));
     let unsaid = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: none: data/dates.csv 요청의 자료 그대로다\n", analysis_report(true))})), "an Analysis that does not say how its check differs");
     assert!(everything(&unsaid).contains("check_differs"), "{unsaid}");
     let other = refused(r.model("gil_close", json!({"report":format!("{}started_or_replaced: none\nspread: none\ncheck_checked: none: data/dates.csv 요청의 자료 그대로다\ncheck_differs: 변환기 객체를 만들지 않고 함수만 불렀다\n", analysis_report(true))})), "same over a check that differs");
@@ -340,19 +413,34 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
     verify(&mut r, c5);
     ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
     // What was named unverified does not become none over the same Verify.
-    let good = format!("{}started_or_replaced: none\n{own}", analysis_report(false));
+    let good = format!("{}started_or_replaced: none\n{own}", analysis_report(false).replace("hypothesis_fit: yes", "hypothesis_fit: no").replace("guardrail_triggered: no", "guardrail_triggered: 두 설명이 같은 값을 예측한다"));
+    for (question, criterion, gap) in [
+        ("yes", "no", "none"), ("no", "yes", "none"),
+        ("unknown", "no", "missing"), ("no", "unknown", "missing"),
+        ("unknown", "yes", "none"), ("yes", "unknown", "none"),
+        ("unknown", "unknown", "none"),
+    ] {
+        let report = good.replace("problem_solved: yes", &format!("problem_solved: {question}"))
+            .replace("success_condition_met: yes", &format!("success_condition_met: {criterion}"));
+        refused(r.model("gil_close", json!({"report":format!("{report}unverified: {gap}\n")})), "opposed or unsupported answers");
+    }
     let named = refused(r.model("gil_close", json!({"report":format!("{good}unverified: 빈 값 행은 보지 못했다\n")})), "true over something unverified");
     assert!(everything(&named).contains("unverified"), "{named}");
     let dropped = refused(r.model("gil_close", json!({"report":good})), "none over the same Verify after naming something unverified");
     assert!(everything(&dropped).contains("새로 본 것이 없습니다") && everything(&dropped).contains("빈 값 행은 보지 못했다"), "{dropped}");
     ok(r.model("gil_close", json!({"report":good.replace("against_item: same", "against_item: 빈 값 행은 이 Define 이 묻지 않았다")})), "close analysis");
     finish(&mut r, c5, false, None);
+    assert!(missing.is_empty(), "{missing:?}");
     assert_eq!(r.experiments("R1"), vec![("cycle:C4".to_owned(), "failure".to_owned()), ("cycle:C5".to_owned(), "success".to_owned())]);
     #[cfg(feature = "self-model")]
     {
         let before = r.context();
+        assert!(before.contains("성공 종료 전 직접 검증 필요") && before.contains("R1"), "{before}");
+        assert!(before.contains("최초 승인 r1") && before.contains("항목마다 파일 증거가 남는다"), "{before}");
+        assert!(before.contains("원래 요구 R1") && before.contains("항목 R1을 합성 자료로 확인한다"), "{before}");
         assert!(before.contains("cycle:C5 [true/true]"), "{before}");
         assert!(before.contains("과거 검증 공백") && before.contains("against_item=빈 값 행은 이 Define 이 묻지 않았다"), "{before}");
+        assert!(before.contains("두 설명이 같은 값을 예측한다") && before.contains("하나라도 나오면 해석기로 옮긴다"), "{before}");
         // Rig::restart normally changes the approval policy to interactive.
         let old = std::mem::replace(&mut r.c, Client::serve_with_env(&r.settings, UNATTENDED));
         let (status, noise) = old.eof();
@@ -361,11 +449,19 @@ fn a_chain_reads_the_world_before_it_defines_the_problem() {
         let review = |s: &str| s.lines().filter(|line| line.contains("과거 검증 공백"))
             .map(str::to_owned).collect::<Vec<_>>();
         assert_eq!(review(&r.context()), review(&before));
+        assert!(r.context().contains("두 설명이 같은 값을 예측한다"));
     }
     // A later proposal may leave out scope and items: the approved ones are kept, so the call is
     // read as a proposal and refused only for where it stands (no Synthesis is open here).
     let kept = refused(r.model("gil_plan_propose", json!({"draft":{"synthesis":{"statement":"닫는다","basis_refs":"step:C3/S1","exploration_checklist":"R1"}}})), "a proposal outside a Synthesis");
     assert!(everything(&kept).contains("먼저 Synthesis"), "{kept}");
+    let full = draft(&["R1"], &basis, &[]);
+    for omit in [vec!["items","scope"], vec!["items"], vec!["scope"], vec![]] {
+        let mut candidate = full.clone();
+        for key in omit { candidate.as_object_mut().unwrap().remove(key); }
+        let reply = r.model("gil_plan_propose", json!({"draft":candidate}));
+        assert!(everything(&reply).contains("먼저 Synthesis"), "{reply}");
+    }
     // A later session still reads what the Survey and the Explore recorded.
     let context = r.context();
     assert!(context.contains("survey") && context.contains("explore"), "{context}");
@@ -407,4 +503,14 @@ fn the_start_names_survey_only_and_an_unknown_value_creates_nothing() {
     let answer = c.request("tools/call", json!({"name":"gil_start","arguments":args}));
     assert!(answer.to_string().contains("begin_with"), "{answer}");
     assert!(!root.join(".gil").exists(), "a refused start left a record");
+}
+
+#[test]
+fn refusal_preserves_the_already_open_step() {
+    let mut r = rig("v26-refusal", &[("data/in.txt", "input")]);
+    ok(r.model("gil_open", json!({"kind":"question","contract":CONTRACT})), "open");
+    let err = refused(r.model("gil_open", json!({"kind":"interpretation","contract":CONTRACT})), "already open");
+    let text = everything(&err);
+    assert!(text.contains("step:C1/S1") && !text.contains("열린 것은 없다"), "{text}");
+    assert!(r.context().contains("step:C1/S1"));
 }

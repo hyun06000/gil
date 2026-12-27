@@ -496,7 +496,12 @@ impl Project {
     pub fn offered_cycle_kinds(&self) -> Vec<CycleKind> {
         let world = self.world_first();
         CycleKind::ALL.into_iter().filter(|&kind| {
-            if kind.reads_world() { world } else { self.world_read_first(kind).is_ok() }
+            if kind.reads_world() { return world; }
+            if kind == CycleKind::Experiment && self.exploration_contract()
+                && self.plan_ready().is_err() {
+                return false;
+            }
+            self.world_read_first(kind).is_ok()
         }).collect()
     }
 
@@ -1399,7 +1404,7 @@ impl Project {
         if kind == NodeKind::Outcome && self.current_cycle().kind() == CycleKind::Explore {
             let last = self.current_cycle().steps().nodes().iter().rev().find(|node| node.kind == NodeKind::Analysis).and_then(|node| node.report.as_ref());
             let left = last.and_then(|report| report.get("not_seen")).map(str::trim).unwrap_or("");
-            let none = left.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
+            let none = crate::approved_plan::said_none(left).is_some();
             if !left.is_empty() && !none {
                 return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = left)));
             }
@@ -1409,10 +1414,8 @@ impl Project {
             // answer no into one line, and the work was judged on the answer it had not run
             // (2026-12-07).
             let said = |field: &str| last.and_then(|report| report.get(field)).map(str::trim).unwrap_or("");
-            let is_none = |value: &str| value.is_empty() || value.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("none"));
-            let unseen: Vec<String> = ["input_kinds", "by_answer"].iter().flat_map(|field| said(field).split(['\n', ';']))
-                .map(str::trim).filter(|line| line.to_ascii_lowercase().contains("not seen")).map(str::to_owned).collect();
-            if !unseen.is_empty() && is_none(said("cannot_be_seen")) {
+            let unseen = missing_observations(said("input_kinds"), said("by_answer"), said("cannot_be_seen"));
+            if !unseen.is_empty() {
                 return Err(ActionError::Plan(crate::tr!("explore.err.not_seen", left = unseen.join("\n"))));
             }
         }
@@ -2384,3 +2387,33 @@ impl std::fmt::Display for ProjectError {
 }
 
 impl std::error::Error for ProjectError {}
+
+#[cfg(test)]
+#[test]
+fn observation_exceptions_are_local_to_the_named_kind() {
+    let unseen = "A — not seen; B — not seen";
+    assert_eq!(missing_observations(unseen, "", "A — no input"), ["B — not seen"]);
+    assert!(missing_observations(unseen, "", "- A — no input\n- B — hidden").is_empty());
+    assert_eq!(missing_observations("", "- A — not seen", "AA — hidden"), ["A — not seen"]);
+    assert_eq!(missing_observations("A — not seen", "", "A — none"), ["A — not seen"]);
+    assert!(missing_observations("A — seen in file; this phrase was not seen previously", "", "none").is_empty());
+}
+
+// Only the explicit status in the report grammar is a gate. A named
+// exception cannot cover another kind, even when the labels share a prefix.
+fn missing_observations<'a>(inputs: &'a str, answers: &'a str, exceptions: &str) -> Vec<&'a str> {
+    fn entries(text: &str) -> impl Iterator<Item = &str> {
+        text.split(['\n', ';']).map(str::trim).map(|line| {
+            line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")).unwrap_or(line).trim()
+        })
+    }
+    let reasons = entries(exceptions).filter_map(|line| line.split_once(" — "))
+        .filter(|(_, why)| !why.trim().is_empty() && crate::approved_plan::said_none(why).is_none())
+        .map(|(label, _)| label.trim()).collect::<std::collections::BTreeSet<_>>();
+    entries(inputs).chain(entries(answers)).filter(|line| {
+        let (label, status) = line.rsplit_once(" — ").unwrap_or(("", *line));
+        let status = status.trim();
+        let pending = status.eq_ignore_ascii_case("not seen") || status.to_ascii_lowercase().starts_with("not seen:");
+        pending && (label.is_empty() || !reasons.contains(label.trim()))
+    }).collect()
+}
