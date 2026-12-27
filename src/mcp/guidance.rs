@@ -455,7 +455,7 @@ mod tests {
         let mut open = refusal_of(&before_approval);
         after("gil_open", &mut open);
         let hint = text(&open);
-        assert!(hint.starts_with("GIL 거절: 열린 것은 없다."), "{hint}");
+        assert!(hint.starts_with("GIL 거절: 새로 열린 단계가 없다."), "{hint}");
         assert!(hint.contains("gil_plan_read"), "{hint}");
         assert!(!hint.contains("행동 계약(objective") && !hint.contains("한 번 다시 보낸다"), "{hint}");
 

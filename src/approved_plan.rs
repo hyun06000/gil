@@ -53,7 +53,10 @@ pub struct Item {
 /// or `;` ("SPEED: none"). Each entry is a none by the same rule; a reason beside any of them is the
 /// reason, and none of them having one returns an empty reason.
 pub fn said_none(answer: &str) -> Option<&str> {
-    if let Some(why) = said_none_alone(answer) { return Some(why); }
+    // A leading none must not consume other labelled entries.
+    if !answer.trim().contains([';', '\n']) {
+        if let Some(why) = said_none_alone(answer) { return Some(why); }
+    }
     let entries: Vec<&str> = answer.split(['\n', ';']).map(str::trim).filter(|entry| !entry.is_empty()).collect();
     if entries.is_empty() { return None; }
     let mut why = "";
@@ -1249,4 +1252,11 @@ mod copy_tests {
         let short = super::around_difference("abc", "abd");
         assert_eq!(short, ("\"abc\"".to_string(), "\"abd\"".to_string()));
     }
+}
+
+#[test]
+fn mixed_none_cannot_erase_an_open_item() {
+    assert!(said_none("none; R2: unmeasured").is_none());
+    assert!(said_none("none\nR2: unmeasured").is_none());
+    assert!(said_none("none — reason; R2: none").is_some());
 }

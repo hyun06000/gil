@@ -101,6 +101,10 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
         assert!(!everything(&closed).contains("원자 단위") && !everything(&closed).contains("Atomic check"), "{closed}");
     }
     let opened = ok(r.model("gil_open", json!({"kind":"synthesis","contract":CONTRACT})), "synthesis");
+    let synthesis_text = everything(&opened);
+    for wrong in ["제안에 대한 사용자의 답을 기다린다", "작은 항목이 첫 항목이다", "done_when은 사용자가"] {
+        assert!(!synthesis_text.contains(wrong), "conflicting synthesis instruction: {wrong}");
+    }
     let synthesis = step_ref(&opened, "synthesis");
     if first {
         // The first plan is a tree under the major problems the Interpretation listed: the receipt
@@ -144,7 +148,10 @@ fn interview_sending(r: &mut Rig, ids: &[&str], listed: usize) {
     let outcome = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "open outcome");
     let outcome_ref = step_ref(&outcome, "outcome");
     ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 합의한 요구를 기록했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 승인된 요구를 탐색한다\n")})), "close outcome");
-    ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome_ref}\nhandoff_summary: 합성 요구를 무인 실행자의 응답으로 승인받았다\nnext_direction.action: open_child\nnext_direction.reason: 다음 단계로 간다\n")})), "close interview cycle");
+    let boundary = ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome_ref}\nhandoff_summary: 합성 요구를 무인 실행자의 응답으로 승인받았다\nnext_direction.action: open_child\nnext_direction.reason: 다음 단계로 간다\n")})), "close interview cycle");
+    let instructions = everything(&boundary);
+    assert!(instructions.contains("Next Experiment,"));
+    assert!(!instructions.contains("요구 id를 읽고, 지금 판정"));
 }
 
 #[test]
@@ -719,12 +726,15 @@ fn an_unjudged_result_hands_on_and_a_failed_chain_goes_back_to_a_named_world() {
     ok(r.model("gil_plan_propose", json!({"draft":draft(&["R1"], &basis, &[("chain_verdict", "failure")])})), "closing proposal");
     let waits = pending(&mut r);
     ok(decide(&mut r, "plan", &waits[0]["digest"], "approve"), "runner approves the closing");
-    let read = r.read();
+    let approval = ok(r.model("gil_plan_read", json!({})), "read closing receipt");
+    let read = structured(&approval);
+    let guidance = &approval["result"]["content"][0]["text"];
     ok(r.model("gil_close", json!({"report":read["close_report"]})), "close synthesis");
     let outcome = step_ref(&ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "open outcome"), "outcome");
     ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 닫기로 했다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 닫는다\n")})), "close outcome");
     let hint = everything(&ok(r.model("gil_close", json!({"report":format!("verdict: success\noutcome_ref: {outcome}\nhandoff_summary: 닫는다\nnext_direction.action: close_chain\nnext_direction.reason: 닫는다\n")})), "close the closing Interview"));
-    let _ = hint;
+    assert!(!hint.contains("Next Experiment,") && guidance.as_str().unwrap().contains("unattended_runner"),
+        "extra experiment={} closing guidance={guidance}", hint.contains("Next Experiment,"));
     let chain = |action: Value| json!({"verdict":"failure","closing_synthesis_ref":synthesis,"handoff_summary":"형식은 맞췄고 속도는 풀지 못했다",
         "analysis":"R1: 출력은 풀림, 속도는 판단할 수 없음(C2)","reflection":"측정 수단 없이 구현부터 했다","next_direction.action":action,"next_direction.reason":"C2 의 세계에서 다시 간다"});
     let no_form = refused(raw(&mut r, json!({"verdict":"failure","closing_synthesis_ref":synthesis,"handoff_summary":"끝"})), "a Chain Report without the form");
@@ -1242,6 +1252,7 @@ fn world_first_self_carries_a_provisional_rule_and_verified_knowledge() {
     assert!(context.contains("knowledge:K1") && context.contains("evidence/count.txt L1")
         && context.contains("memory:M1 rule"), "{context}");
     let analysis = ok(r.model("gil_open", json!({"kind":"analysis","contract":CONTRACT})), "analysis");
+    assert!(said(&analysis).contains("evidence/count.txt L1") && said(&analysis).contains("two rows"), "lost knowledge at analysis");
     assert!(said(&analysis).contains("Compare the observation"), "{analysis}");
 }
 

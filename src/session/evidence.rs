@@ -296,8 +296,8 @@ impl ProjectSession {
             }
         }
         if cycle.kind() != CycleKind::Experiment { return Ok(report); }
-        // Exploration contract: the Analysis answers the Define's one observation with a boolean,
-        // true or false, and an Outcome is a success only when neither answer was false. The Core
+        // Exploration contract: the Analysis answers the Define's one observation with true, false or
+        // unknown. Success requires two affirmative answers. The Core
         // reads the two declared values; whether they are honest is not something it can check.
         #[cfg(feature = "approved-plan")]
         if self.project.exploration_contract() {
@@ -339,6 +339,9 @@ impl ProjectSession {
                 // unknown says the deciding observation was not made; then what was not seen is named.
                 if nothing_left && ANSWERS.iter().any(|field| plain(report.get(field)) == Some("unknown")) {
                     return Err(refused(crate::locale::text("evidence.unknown_needs_unverified")));
+                }
+                if plain(report.get(ANSWERS[0])) != plain(report.get(ANSWERS[1])) {
+                    return Err(refused(crate::locale::text("handoff.mismatch")));
                 }
                 // How what was seen compares with the approved item's own observation. A Define may
                 // decide a smaller part of an item; then this says what of the item it left out, and
@@ -463,6 +466,8 @@ impl ProjectSession {
                     let any = |answer: &str| ANSWERS.iter().any(|field| plain(analysis.get(field)) == Some(answer));
                     match report.get("verdict") {
                         Some("success") if any("false") || any("unknown") => return Err(refused(crate::locale::text("evidence.success_needs_yes"))),
+                        Some("failure") if !any("false") && !any("unknown") && !_ending_unachieved
+                            && self.project.unachieved_in(cycle.id().to_ref()).is_none() => return Err(refused(crate::locale::text("handoff.mismatch"))),
                         // E8 also covers a Will ended by this very close. The attempt failed,
                         // while the unobserved scientific result remains unknown.
                         Some("failure") if !any("false") && any("unknown") && !_ending_unachieved

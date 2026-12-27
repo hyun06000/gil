@@ -654,5 +654,6 @@ fn changed_knowledge_points_to_the_citing_step_after_reload() {
     drop(session);
     let session = ProjectSession::open(common::spec(), root.join(gil::STATE_PATH)).unwrap();
     let context = gil::context(session.project());
+    assert!(context.contains("knowledge:K1 → knowledge:K2 @ step:C") && context.contains("run.txt L2"), "{context}");
     assert!(context.contains("knowledge:K1 → step:C") && !context.contains("knowledge:K10 →"), "{context}");
 }

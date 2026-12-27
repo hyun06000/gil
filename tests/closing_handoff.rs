@@ -362,6 +362,12 @@ fn an_exploration_chain_closes_with_an_unanswered_requirement_only_as_the_user_a
     let mut basis = Vec::new();
     for (kind, report) in [("question", QUESTION), ("interpretation", INTERPRETATION)] {
         let opened = ok(r.model("gil_open", json!({"kind":kind,"contract":CONTRACT})), kind);
+        if kind=="interpretation" && opened["result"]["content"].to_string().contains("whole_check") {
+            let ctx=ok(r.model("gil_context",json!({})), "resume closing");
+            for field in ["untried","why_nothing_more","whole_check","outside_record"] {
+                if opened["result"]["content"].to_string().contains(field) {assert!(ctx["result"]["content"].to_string().contains(field), "missing {field}");}
+            }
+        }
         basis.push(step_ref(&opened, kind));
         ok(r.model("gil_close", json!({"report":report})), kind);
     }
@@ -391,6 +397,7 @@ fn an_exploration_chain_closes_with_an_unanswered_requirement_only_as_the_user_a
     let closed = ok(r.model("gil_close", json!({"report":approved["close_report"]})), "close closing synthesis");
     has(&closed["result"]["content"].to_string(), &["Closing Interview 마무리", "chain_verdict: failure", "Chain 판정이 아니다"]);
     let outcome = ok(r.model("gil_open", json!({"kind":"outcome","contract":CONTRACT})), "open outcome");
+    assert!(!outcome["result"]["content"].to_string().contains("종료 인터뷰 전에"));
     let outcome_ref = step_ref(&outcome, "outcome");
     let closed = ok(r.model("gil_close", json!({"report":format!("verdict: success\nlesson: 종료 제안을 승인받았다\nsynthesis_ref: {synthesis}\nnext_direction.action: close_cycle\nnext_direction.reason: 승인된 종료를 따른다\n")})), "close outcome");
     let text = closed["result"]["content"].to_string();
@@ -403,7 +410,11 @@ fn an_exploration_chain_closes_with_an_unanswered_requirement_only_as_the_user_a
     refused(r.model("gil_open", json!({"kind":"experiment","contract":link})), "a linked Experiment while the Chain Report is due");
     refused(r.model("gil_close", json!({"report":format!("verdict: success\nclosing_synthesis_ref: {synthesis}\nhandoff_summary: 미해결 요구를 성공으로 바꿈\n")})), "an unanswered requirement turned into success");
     let handoff = "R1: ISO 형식 확인(cycle:C2). R2: 답하지 못함. 마치는 이유: 자료 부족. 후속 후보(미승인): 원천 시스템 확인";
-    ok(r.model("gil_close", json!({"report":format!("verdict: failure\nclosing_synthesis_ref: {synthesis}\nhandoff_summary: {handoff}\n")})), "chain report");
+    let receipt = ok(r.model("gil_close", json!({"report":format!("verdict: failure\nclosing_synthesis_ref: {synthesis}\nhandoff_summary: {handoff}\n")})), "chain report");
+    for view in [receipt["result"]["content"].to_string(), r.context()] {
+        has(&view, &["closing.statement", "chain_verdict = failure", &synthesis]);
+        has(&view, &[handoff, "R2 [M1]: no Experiment", "미해결 · R2", "receipt.source = monitor_button", "unverified: none", "cycle:C2", "검증 한계"]);
+    }
 
     // The next Chain is explicit, reads the earlier record as written, and has approved nothing.
     refused(r.model("gil_open", json!({"kind":"experiment"})), "nothing opens in the closed Chain");
