@@ -15,6 +15,8 @@ if ($receipt.source_commit -ne $sourceCommit -or $receipt.package_version -ne "$
     $receipt.msix_sha256 -ne $sourceHash -or (Get-FileHash $inputPackage -Algorithm SHA256).Hash -ne $sourceHash) {
     throw 'Original candidate provenance mismatch'
 }
+# Older receipts used the numeric package version for both CLI and MCP.
+$coreVersion = if ($receipt.PSObject.Properties['core_version']) { $receipt.core_version } else { $version }
 if (Get-AppxPackage -Name 'GIL.Dev') { throw 'Existing GIL.Dev package: use a disposable runner' }
 $alias = Join-Path $env:LOCALAPPDATA 'Microsoft/WindowsApps/gil.exe'
 if (Test-Path -LiteralPath $alias) { throw 'Existing GIL alias: use a disposable runner' }
@@ -60,11 +62,12 @@ try {
     Add-AppxPackage -Path $package
     $installed = Get-AppxPackage -Name 'GIL.Dev'
     if (-not $installed -or $installed.Version.ToString() -ne "$version.0") { throw 'Device package install verification failed' }
-    node ./candidate-source/distribution/windows/msix/smoke.mjs $alias $version
+    node ./candidate-source/distribution/windows/msix/smoke.mjs $alias $coreVersion
     if ($LASTEXITCODE -ne 0) { throw 'Installed device package CLI/MCP smoke failed' }
     $info = [ordered]@{
         purpose = 'Temporary device test only; not Microsoft Store approved or signed'
         version = "$version.0"
+        core_version = $coreVersion
         identity_name = 'GIL.Dev'
         publisher = 'CN=GIL Dev'
         source_commit = $sourceCommit

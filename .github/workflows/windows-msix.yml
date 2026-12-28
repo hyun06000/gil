@@ -37,6 +37,11 @@ on:
 permissions:
   contents: read
 
+# Store package versions increase independently of the cross-platform CLI/MCP version.
+env:
+  GIL_MSIX_CORE_VERSION: '0.2.1-preview.35'
+  GIL_MSIX_FEATURES: 'exploration-flow,world-cycles,visual-authoring,product-safety,self-model'
+
 jobs:
   prepare-device-test:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.prepare_device_test && !inputs.verify_only && !inputs.build_store_package }}
@@ -144,10 +149,10 @@ jobs:
       - name: Build static x64 product and Start-menu guide
         shell: pwsh
         env:
-          GIL_BUILD_VERSION: ${{ inputs.version }}
+          GIL_BUILD_VERSION: ${{ env.GIL_MSIX_CORE_VERSION }}
           RUSTFLAGS: -C target-feature=+crt-static
         run: |
-          cargo build --locked --release --target x86_64-pc-windows-msvc -p gil --bin gil --bin gil-start --features approved-plan,visual-authoring,product-safety
+          cargo build --locked --release --target x86_64-pc-windows-msvc -p gil --bin gil --bin gil-start --features $env:GIL_MSIX_FEATURES
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $exe = 'target\x86_64-pc-windows-msvc\release\gil.exe'
           $dumpbin = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue |
@@ -161,7 +166,7 @@ jobs:
       - name: Verify installed development MSIX through its execution alias
         shell: pwsh
         run: |
-          ./distribution/windows/msix/test-msix-ci.ps1 -Exe 'target\x86_64-pc-windows-msvc\release\gil.exe' -StartExe 'target\x86_64-pc-windows-msvc\release\gil-start.exe' -Version $env:VERSION
+          ./distribution/windows/msix/test-msix-ci.ps1 -Exe 'target\x86_64-pc-windows-msvc\release\gil.exe' -StartExe 'target\x86_64-pc-windows-msvc\release\gil-start.exe' -Version $env:VERSION -ExpectedBinaryVersion $env:GIL_MSIX_CORE_VERSION
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package unsigned Store submission and provenance
         shell: pwsh
@@ -180,7 +185,8 @@ jobs:
             source_commit = $env:GITHUB_SHA
             workflow_run = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
             run_attempt = $env:GITHUB_RUN_ATTEMPT
-            profile = 'approved-plan,visual-authoring,product-safety'
+            profile = $env:GIL_MSIX_FEATURES
+            core_version = $env:GIL_MSIX_CORE_VERSION
             executable_sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
             start_executable_sha256 = (Get-FileHash -LiteralPath 'target\x86_64-pc-windows-msvc\release\gil-start.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
             msix_sha256 = $hash
@@ -230,6 +236,7 @@ jobs:
           $receipt = Get-Content 'target/msix-submission/build-info.json' -Raw | ConvertFrom-Json
           $package = 'target/msix-submission/gil-store-upload.msix'
           if ($receipt.source_commit -ne $env:GITHUB_SHA -or $receipt.version -ne $env:VERSION -or
+              $receipt.core_version -cne $env:GIL_MSIX_CORE_VERSION -or $receipt.profile -cne $env:GIL_MSIX_FEATURES -or
               (Get-FileHash $package -Algorithm SHA256).Hash -ne $receipt.msix_sha256) { throw 'Store candidate provenance mismatch' }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           [System.IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $package).Path, "$pwd/target/msix-candidate")
@@ -238,7 +245,7 @@ jobs:
           if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $receipt.executable_sha256 -or
               (Get-FileHash $start -Algorithm SHA256).Hash -ne $receipt.start_executable_sha256) { throw 'Candidate binary hash mismatch' }
           New-Item -ItemType Directory -Path 'target/msix-verification' -Force | Out-Null
-          ./distribution/windows/msix/test-msix-ci.ps1 -Exe $exe -StartExe $start -Version $env:VERSION -EvidencePath "$pwd/target/msix-verification/evidence.json"
+          ./distribution/windows/msix/test-msix-ci.ps1 -Exe $exe -StartExe $start -Version $env:VERSION -ExpectedBinaryVersion $env:GIL_MSIX_CORE_VERSION -EvidencePath "$pwd/target/msix-verification/evidence.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload candidate Windows 11 verification evidence
         if: always()
@@ -296,11 +303,11 @@ jobs:
       - name: Build verification product and run installer tests
         shell: pwsh
         run: |
-          cargo build --locked -p gil --bin gil --bin gil-start --features approved-plan,visual-authoring,product-safety
+          cargo build --locked -p gil --bin gil --bin gil-start --features $env:GIL_MSIX_FEATURES
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked -p gil --lib install:: --features approved-plan,visual-authoring,product-safety
+          cargo test --locked -p gil --lib install:: --features $env:GIL_MSIX_FEATURES
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked -p gil --test install_diagnostics --test start_menu --features approved-plan,visual-authoring,product-safety
+          cargo test --locked -p gil --test install_diagnostics --test start_menu --features $env:GIL_MSIX_FEATURES
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Save verified compiler dependencies before installed-package checks
         if: steps.verification_cache.outputs.cache-hit != 'true'

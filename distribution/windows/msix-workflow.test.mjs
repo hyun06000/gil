@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {cargoFeatures} from '../codex/compatibility.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
@@ -44,7 +45,7 @@ test('Windows 11 validates the exact Store candidate binaries with provenance an
   assert.match(job, /\$receipt.source_commit -ne \$env:GITHUB_SHA/);
   assert.match(job, /\$receipt.version -ne \$env:VERSION/);
   for (const hash of ['msix_sha256', 'executable_sha256', 'start_executable_sha256']) assert.ok(job.includes(`$receipt.${hash}`));
-  assert.match(job, /test-msix-ci\.ps1 -Exe \$exe -StartExe \$start -Version \$env:VERSION -EvidencePath/);
+  assert.match(job, /test-msix-ci\.ps1 -Exe \$exe -StartExe \$start -Version \$env:VERSION -ExpectedBinaryVersion \$env:GIL_MSIX_CORE_VERSION -EvidencePath/);
   assert.match(job, /path: target\/msix-verification\/evidence\.json/);
   assert.doesNotMatch(job, /cargo build|build-msix\.ps1|gh release|secrets\./);
 });
@@ -77,8 +78,11 @@ test('manual MSIX build cannot publish a release or use a development Store iden
 });
 
 test('tested product build precedes unsigned packaging, and artifact allowlist excludes certificates', () => {
-  assert.match(workflow, /GIL_BUILD_VERSION: \$\{\{ inputs.version \}\}/);
-  assert.match(workflow, /--features approved-plan,visual-authoring,product-safety/);
+  assert.equal(workflow.match(/GIL_MSIX_FEATURES: '([^']+)'/)[1], cargoFeatures('exploration-flow'));
+  assert.match(workflow, /GIL_BUILD_VERSION: \$\{\{ env.GIL_MSIX_CORE_VERSION \}\}/);
+  assert.match(workflow, /cargo build .*--release .*--features \$env:GIL_MSIX_FEATURES/);
+  assert.match(workflow, /core_version = \$env:GIL_MSIX_CORE_VERSION/);
+  assert.match(workflow, /\$receipt.core_version -cne \$env:GIL_MSIX_CORE_VERSION/);
   const check = workflow.indexOf('./distribution/windows/msix/test-msix-ci.ps1');
   const pack = workflow.indexOf('./distribution/windows/msix/build-msix.ps1');
   assert.ok(check >= 0 && check < pack);
